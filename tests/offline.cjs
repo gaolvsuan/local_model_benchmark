@@ -78,12 +78,12 @@ test('format requirements and repeated JSON keys respect the report version', ()
   assert.equal(grade(q, duplicate, legacyVersion), 100);
   assert.equal(grade(q, JSON.stringify(q.answer)), 100);
 });
-test('re-import both full banks with their original prompts and grading rules', () => {
+test('re-import all three full banks with their original prompts and grading rules', () => {
   assert.equal(legacyVersion, '1.0-fe537ac32f');
   assert.throws(() => bankFor('../unknown'));
   const old = bankFor(legacyVersion).questions;
   assert.deepEqual(old.map(q => [q.id,q.answer]), bank.questions.map(q => [q.id,q.answer]));
-  for (const v of [legacyVersion, version]) {
+  for (const v of [legacyVersion, '1.1-c8a64dab2e', version]) {
     const job = create({ ...config, mode:'deep', version:v }, machine, [fixture]);
     job.status = 'completed';
     const answers = select(job).map(q => ({

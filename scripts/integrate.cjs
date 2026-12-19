@@ -7,6 +7,24 @@ const { randomUUID } = require('node:crypto');
 const base = path.resolve(__dirname, '../../01_工作台');
 const reverse = process.argv.includes('--remove');
 const changes = {
+  'src/engine.cjs': [
+    ["const {llamaPlan,limitFor,defaultsFor}=require('./sizing.cjs');",
+      "const {llamaPlan,limitFor,defaultsFor}=require('./sizing.cjs');\nconst benchmarkWindow=Symbol('benchmarkWindow');"],
+    ["  plan(input,hw=this.probe(),m=this.model(input.model)){", [
+      "  planBenchmark(input){return this.plan({...input,[benchmarkWindow]:true})}",
+      "  startBenchmark(input){return this.start({...input,[benchmarkWindow]:true})}",
+      "  plan(input,hw=this.probe(),m=this.model(input.model)){",
+    ].join('\n')],
+    ["    integer(ctx,512,limitFor(m),'上下文');", [
+      "    const longBench=input[benchmarkWindow]===true&&ctx===1048576&&m.engine==='llama'&&Number.isSafeInteger(m.contextTrain)&&m.contextTrain>=ctx;",
+      "    integer(ctx,512,longBench?1048576:limitFor(m),'上下文');",
+    ].join('\n')],
+    ["    if(!this.runtimes.llama)p.blocks.push('未找到可用的 llama-server');", [
+      "    if(input[benchmarkWindow]&&!(p.ngl>0))p.blocks.push('显存预算不足，无法分配 GPU 层');",
+      "    if(longBench&&![p.budgetMiB,p.ramBudgetMiB,p.estimate.vramMiB,p.estimate.ramMiB].every(Number.isFinite))p.blocks.push('无法核验 1M 显存和内存预算');",
+      "    if(!this.runtimes.llama)p.blocks.push('未找到可用的 llama-server');",
+    ].join('\n')],
+  ],
   'src/server.cjs': [
     ["  const csrf=", [
       "  const benchFile=path.resolve(app,'../05_Benchmark/src/api.cjs');",

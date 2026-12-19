@@ -3,7 +3,7 @@ const os = require('node:os');
 const { promisify } = require('node:util');
 const run = promisify(require('node:child_process').execFile);
 const { setTimeout: delay } = require('node:timers/promises');
-const { detect, ensure, sha, settings, legacyVersion, InputError } = require('./suite.cjs');
+const { detect, ensure, sha, settings, legacyVersion, InputError, UnsupportedContext } = require('./suite.cjs');
 const { counter, tokenFields } = require('./usage.cjs');
 
 function snapshot(gpus, cpu, ram) {
@@ -72,7 +72,7 @@ function describe(m) {
 function luma(engine) {
   let owned;
   return {
-    integrated: true,
+    integrated: true, tokenize,
     models: () => engine.models.map(describe),
     async inspect() { await engine.poll(); return machineFromLuma(engine.hw); },
     sample: machine,
@@ -82,11 +82,21 @@ function luma(engine) {
       ensure(selected.length === 1, '无法唯一匹配模型，请核对模型库');
       const m = selected[0];
       const input = { model: m.id, ctx: job.ctx, ngl: -1, threads: 0, kvType: m.engine === 'strata' ? 'int8' : 'f16', vision: false };
-      const plan = engine.plan(input);
+      const context = job.mode === 'context';
+      const dedicated = context && engine.planBenchmark && engine.startBenchmark;
+      if (context && m.contextTrain > 0 && job.ctx > m.contextTrain)
+        throw new UnsupportedContext('超出模型声明的 ' + m.contextTrain + ' Token 上限');
+      if (job.ctx > 524288 && (!dedicated || job.ctx !== 1048576 || m.engine !== 'llama' ||
+          !Number.isSafeInteger(m.contextTrain) || m.contextTrain < job.ctx))
+        throw new UnsupportedContext('1M 需要模型声明支持并安装 Luma 评测专用集成');
+      const plan = dedicated ? engine.planBenchmark(input) : engine.plan(input);
+      if (context && (plan.blocks.length || !(plan.ngl > 0)))
+        throw new UnsupportedContext(plan.blocks.join(' · ') || '显存预算不足，无法分配 GPU 层');
       ensure(!plan.blocks.length, plan.blocks.join(' · '));
       ensure(plan.ngl > 0, '无法分配 GPU 层，纯 CPU 结果不纳入此榜');
       signal.throwIfAborted();
-      await engine.start(input);
+      if (dedicated) await engine.startBenchmark(input);
+      else await engine.start(input);
       owned = engine.proc;
       while (engine.status === 'starting' && engine.proc === owned) await delay(350, undefined, { signal });
       ensure(engine.status === 'ready' && owned && engine.proc === owned, '引擎未就绪，请查看 Luma 日志');
@@ -108,7 +118,7 @@ function external({ name, port = 8080, engine = 'openai-compatible', quant = '',
   const model = name && describe({ name, engine, quant });
   let cached;
   return {
-    integrated: false, idle: () => true, sample: machine,
+    integrated: false, idle: () => true, sample: machine, tokenize,
     models: () => model ? [model] : [],
     async inspect() {
       if (!model) return machineFromLuma();
@@ -117,16 +127,51 @@ function external({ name, port = 8080, engine = 'openai-compatible', quant = '',
     },
     async open(row, job, signal) {
       ensure(row.model === model.id, '本机模型与评测记录不匹配');
+      if (job.ctx > 524288) throw new UnsupportedContext('1M 需要 Luma 核验模型、显存及内存，独立服务跳过');
       const response = await fetch('http://127.0.0.1:' + port + '/v1/models', {
         headers: key ? { Authorization: 'Bearer ' + key } : {}, redirect: 'error',
         signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
       });
-      ensure(response.ok && (await response.json()).data?.some(m => m.id === name), '本机接口没有返回所选模型 ID');
+      const record = response.ok && (await response.json()).data?.find(m => m.id === name);
+      ensure(record, '本机接口没有返回所选模型 ID');
+      if (job.mode === 'context' && [record.max_model_len, record.context_length, record.meta?.n_ctx_train,
+          record.n_ctx_train, record.n_ctx].some(n => Number.isSafeInteger(n) && n > 0 && n < job.ctx))
+        throw new UnsupportedContext('接口声明的窗口低于所选档位');
       return { port, name, key, loadMs: null, runtime: { mode: 'external', requestedCtx: job.ctx } };
     },
     // A pre-existing service is never owned by the benchmark.
     async close() {},
   };
+}
+
+// Calibration is optional. Its result is never used as a substitute for usage.
+async function tokenize(endpoint, content, signal) {
+  if (endpoint.noTokenizer) return null;
+  const headers = { 'Content-Type':'application/json' };
+  if (endpoint.key) headers.Authorization = 'Bearer ' + endpoint.key;
+  try {
+    const response = await fetch('http://127.0.0.1:' + endpoint.port + '/tokenize', {
+      method:'POST', headers, redirect:'error', signal:AbortSignal.any([signal,AbortSignal.timeout(60000)]),
+      body:JSON.stringify({ content, add_special:false, parse_special:false }),
+    });
+    if (!response.ok) {
+      if ([404,405,501].includes(response.status)) endpoint.noTokenizer = true;
+      await response.body?.cancel();
+      return null;
+    }
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of response.body) {
+      size += chunk.length;
+      if (size > 24 * 1024 * 1024) return null;
+      chunks.push(chunk);
+    }
+    const data = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    return Array.isArray(data.tokens) ? data.tokens.length : null;
+  } catch {
+    signal.throwIfAborted();
+    return null;
+  }
 }
 
 function positive(value) { return Number.isFinite(value) && value > 0 ? value : null; }
@@ -142,7 +187,7 @@ function reportedTokens(usage, timings, version) {
 async function completion(endpoint, engine, job, content, signal, limit, onUsage) {
   const body = { model: endpoint.name, messages: [{ role: 'user', content }],
     temperature: settings.temperature, seed: settings.seed, stream: true, stream_options: { include_usage: true },
-    max_tokens: limit || (job.mode === 'performance' ? settings.perfMax : settings.maxTokens) };
+    max_tokens: limit || (['performance','context'].includes(job.mode) ? settings.perfMax : settings.maxTokens) };
   if (engine === 'strata') body.reasoning_effort = job.thinking ? 'high' : 'off';
   else body.chat_template_kwargs = { enable_thinking: job.thinking };
   const headers = { 'Content-Type': 'application/json' };
@@ -170,7 +215,7 @@ async function completion(endpoint, engine, job, content, signal, limit, onUsage
     } else await response.body?.cancel();
     throw new InputError('本机模型接口返回 HTTP ' + response.status);
   }
-  let output = '', first = null, last = null, finished = false, finishReason;
+  let output = '', first = null, last = null, finished = false, finishReason, inputTruncated = false;
   const usage = Object.create(null), timings = Object.create(null);
   const stream = response.headers.get('content-type')?.includes('text/event-stream');
   function read(data) {
@@ -185,6 +230,7 @@ async function completion(endpoint, engine, job, content, signal, limit, onUsage
     }
     ensure(!packet.error, '推理服务返回异常');
     const choice = packet.choices?.[0];
+    if (packet.truncated === true || packet.input_truncated === true || choice?.truncated === true) inputTruncated = true;
     const delta = choice?.delta || choice?.message;
     if (choice?.finish_reason) { finished = true; finishReason = choice.finish_reason; }
     if (delta?.content || delta?.reasoning_content || delta?.reasoning) {
@@ -218,9 +264,9 @@ async function completion(endpoint, engine, job, content, signal, limit, onUsage
   const { tokens } = fields;
   const fallback = first && last > first && tokens > 1 ? (tokens - 1) * 1000 / (last - first) : null;
   return { output: output.replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, ''),
-    finishReason, ...fields,
+    finishReason, ...fields, ...(job.mode === 'context' && {inputTruncated}),
     elapsedMs: performance.now() - start, ttftMs: first ? first - start : null,
     tps: positive(timings?.predicted_per_second) || fallback, promptTps: positive(timings?.prompt_per_second) };
 }
 
-module.exports = { luma, external, machineFromLuma, completion, describe, createGpuReader };
+module.exports = { luma, external, machineFromLuma, completion, describe, createGpuReader, reportedTokens };

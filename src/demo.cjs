@@ -8,7 +8,7 @@ const devices = [
   { profile:'4070-laptop', gpu:'NVIDIA GeForce RTX 4070 Laptop GPU', totalMiB:8192 },
   { profile:'5080-desktop', gpu:'NVIDIA GeForce RTX 5080', totalMiB:16384 },
 ];
-const modes = ['standard','performance','deep','quick'];
+const modes = ['standard','performance','deep','quick','local','context','harness'];
 const models = [
   { name:'Luna 3B', mb:2090, ngl:28, vram:3280, strengths:['zh','instruction'] },
   { name:'Vega 4B', mb:2480, ngl:32, vram:3765, strengths:['en','math','science'] },
@@ -54,9 +54,48 @@ function performanceAnswer(q, trace, i) {
     cachedTokens:0, reasoningTokens:0, elapsedMs, ttftMs, tps, promptTps };
 }
 
+function contextAnswer(q, row, model, i, gpu, trace) {
+  const ctx = q.ctxTarget, depth = Math.log2(ctx/131072);
+  const a = { model:row.model, question:q.id, output:'', status:'ok' };
+  if (depth > [[2,1,1,0],[3,3,2,1]][gpu][i]) {
+    a.status = 'unsupported';
+    a.error = i === 3 ? '模拟模型声明的窗口不足' : '模拟显存或内存预算不足';
+  } else {
+    const uncertain = i === 1 && depth === (gpu ? 3 : 1) && q.trial === 2;
+    const answer = q.answer.slice();
+    if (depth + q.trial > 3 + i % 2) answer[1]++;
+    const [, , tps, promptTps] = trace.requests[16+q.trial];
+    const preparedTokens = ctx - 750 - q.trial*11;
+    const inputTokens = uncertain ? ctx/2 : preparedTokens + 29;
+    const ttftMs = Math.ceil(inputTokens*1000/promptTps);
+    Object.assign(a,{ output:JSON.stringify(answer), finishReason:'stop', tps,promptTps,ttftMs,
+      runtime:{ctx,ngl:model.ngl,kvType:'f16'}, preparedTokens, inputTokens, inputTruncated:uncertain,
+      cachedTokens:0, tokens:13, reasoningTokens:0, elapsedMs:Math.ceil(ttftMs+12000/tps) });
+  }
+  evaluateAnswer(q,a,version);
+  return a;
+}
+
+function harnessAnswer(q,index,i,trace) {
+  const events = [{tool:'list_files',path:'',ok:true},
+    ...q.requiredReads.map(path=>({tool:'read_file',path,ok:true}))];
+  if ((i+index)%(3+index)===0) events.splice(1,0,{tool:'read_file',path:'notes.txt',ok:false});
+  if (q.write) events.push({tool:'write_json',ok:true,...q.write});
+  const wrong = (i*5+index)%12 >= 6+index*1.6;
+  if (wrong && i%3===1) events.splice(events.findIndex(e=>e.ok&&e.tool==='read_file'),1);
+  if (wrong && i%3===2 && q.write) events.at(-1).value={};
+  const turns = events.length+1, tokens = turns*(47-index*3)+17+i, inputTokens = (590+index*9)*turns+85*turns*(turns-1);
+  const [, , tps, promptTps] = trace.requests[i];
+  return {output:JSON.stringify(wrong && (i%3===0 || (i%3===2 && !q.write))?{}:q.answer),
+    finishReason:'stop',inputTokens,tokens,cachedTokens:Math.floor(inputTokens*0.31),reasoningTokens:0,
+    elapsedMs:Math.ceil(1900+1000*(tokens/tps+inputTokens*0.69/promptTps)),harness:{events,turns}};
+}
+
 function makeReport(device, mode, gpuIndex) {
   const perf = mode === 'performance';
-  const config = options({ profile:device.profile, mode, ctx:8192, repeats:5, thinking:!perf });
+  const config = options(mode === 'context' ? { profile:device.profile, mode, tiers:[131072,262144,524288,1048576] } :
+    { profile:device.profile, mode, ctx:8192, repeats:5, thinking:!perf && mode!=='harness' });
+  if (mode==='harness') config.dshVersion='0.3.0-rc.4';
   const questions = select(config);
   const total = questions.length * models.length;
   const job = { ...config, demo:true, source:'demo', imported:false, version, status:'completed',
@@ -71,10 +110,13 @@ function makeReport(device, mode, gpuIndex) {
       runtime:{ngl:model.ngl,kvType:'f16',ctx:config.ctx},
       metrics:{loadMs:1310 + index*392 - gpuIndex*580, vramMiB:model.vram + gpuIndex*1030,
         ramMiB:8460 + index*591 + gpuIndex*2500, gpuPct:[96,98,99,100][index]} };
+    if (mode === 'context') delete row.runtime;
     const session = '00000000-0000-4000-8000-000000000' + (100 + gpuIndex*10 + index + modes.indexOf(mode)*100);
     let startMs = 0, tick = 0;
     const list = questions.map((q,i) => {
-      const result = perf ? performanceAnswer(q,trace,i) : abilityAnswer(q,model,index,trace);
+      if (mode === 'context') return contextAnswer(q,row,model,index,gpuIndex,trace);
+      const result = perf ? performanceAnswer(q,trace,i) :
+        mode === 'harness' ? harnessAnswer(q,index,i,trace) : abilityAnswer(q,model,index,trace);
       const durationMs = result.elapsedMs+1, samples = [];
       while (510 + tick*periodMs < startMs + durationMs) {
         // Longer ability runs reuse the simulated load pattern, keeping the

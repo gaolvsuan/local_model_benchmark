@@ -1,0 +1,251 @@
+'use strict';
+// A fresh headless DeepSeek Harness profile per question. The child knows only
+// a disposable loopback credential. The engine credential never leaves Node.
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const http = require('node:http');
+const { randomUUID } = require('node:crypto');
+const { spawn } = require('node:child_process');
+const { pathToFileURL } = require('node:url');
+const { once } = require('node:events');
+const { ensure, settings } = require('./suite.cjs');
+const { tokenUsage } = require('./usage.cjs');
+const { reportedTokens } = require('./drivers.cjs');
+
+const supported = '0.3.0-rc.4';
+const root = path.join(os.homedir(),'AppData/Local/Programs/DeepSeek Harness');
+const exe = path.join(root,'DeepSeek Harness.exe');
+const asar = path.join(root,'resources/app.asar');
+const modules = path.join(asar,'dsh/node_modules/@deepseek-ai');
+const cli = path.join(modules,'dsh-desktop-host/lib/cli.js');
+let cached;
+function detectDSH() {
+  // Read only the installed CLI package metadata. Do not start a client, load
+  // user profiles, or trust executables selected by a request or an alias.
+  try {
+    if (!fs.existsSync(exe)) return {available:false,version:''};
+    const stat = fs.statSync(asar);
+    if (cached?.mtime === stat.mtimeMs) return cached.result;
+    const fd = fs.openSync(asar,'r');
+    try {
+      function read(pos,size) {
+        ensure(Number.isSafeInteger(size) && size > 0 && size <= 33554432, '安装包格式无效');
+        const b = Buffer.alloc(size);
+        ensure(fs.readSync(fd,b,0,size,pos) === size,'安装包不完整');
+        return b;
+      }
+      const h = read(0,16), base = 8 + h.readUInt32LE(4);
+      const tree = JSON.parse(read(16,h.readUInt32LE(12)));
+      const entry = p => ('dsh/node_modules/@deepseek-ai/'+p).split('/').reduce((t,k)=>t?.files?.[k],tree);
+      const item = entry('dsh/package.json');
+      const {version} = JSON.parse(read(base+Number(item.offset),item.size));
+      const available = version === supported && !!entry('dsh-desktop-host/lib/cli.js') && !!entry('dsh-tools/lib/index.js');
+      const result = { available,version };
+      cached = {mtime:stat.mtimeMs,result};
+      return result;
+    } finally { fs.closeSync(fd); }
+  } catch { return {available:false,version:''}; }
+}
+
+// This function is serialized as a standalone local DSH plugin. No code,
+// filenames or expected answers supplied by the user/model are interpolated.
+function installTools(ctx,defineTool,fixture) {
+  const files = new Map(Object.entries(fixture.files));
+  const path = {type:'string',required:true};
+  function add(name,description,parameters,run) {
+    ctx.tools.register(defineTool({name,description,parameters,host:'independent',
+      output:{schema:{type:'string'},render:(_,text)=>[{type:'text',text}]},
+      async execute(args) {
+        if (Object.keys(args).some(k=>!Object.hasOwn(parameters,k))) throw Error('Unknown argument');
+        return run(args);
+      }}));
+  }
+  add('list_files','列出本题虚拟工作区内的全部路径。',{},()=>JSON.stringify([...files.keys()]));
+  add('read_file','按清单中的相对路径读取虚拟文件。',{path},args=>{
+    if (!files.has(args.path)) throw Error('Unknown virtual file');
+    return files.get(args.path);
+  });
+  add('write_json','将 JSON 对象或数组写入指定输出路径。只读题禁止写入。',{path,value:{type:'json',required:true}},args=>{
+    const data = JSON.stringify(args.value);
+    if (args.path !== fixture.output || files.has(args.path) || !args.value ||
+        typeof args.value !== 'object' || data.length>4096) throw Error('Write refused');
+    files.set(args.path,data);
+    return data;
+  });
+}
+
+function makeProfile(home,q,ctx,port) {
+  const dir = path.join(home,'profiles/bench');
+  fs.mkdirSync(dir,{recursive:true});
+  const put = (name,value)=>fs.writeFileSync(path.join(dir,name),JSON.stringify(value));
+  put('package.json',{name:'dsh-profile-bench',private:true,dependencies:{},dsh:{profile:{bundles:[]}}});
+  put('fixture.json',{files:q.files,output:q.write?.path});
+  const toolsURL = pathToFileURL(path.join(modules,'dsh-tools/lib/index.js')).href;
+  fs.writeFileSync(path.join(dir,'bench-tools.mjs'),[
+    "import {defineTool} from "+JSON.stringify(toolsURL)+";",
+    "import fixture from './fixture.json' with {type:'json'};",
+    "export const name='bench-tools', inject=['tools'];",
+    installTools.toString(),
+    'export function apply(ctx){installTools(ctx,defineTool,fixture)}',
+  ].join('\n'));
+  const plugin = (id,config)=>({id,name:'@deepseek-ai/dsh-'+id,config});
+  const provider = {displayName:'Local benchmark',api:'openai-completions',apiKeyEnv:'BENCH_KEY',
+    baseURL:'http://127.0.0.1:'+port+'/v1',
+    models:[{id:'local-bench',name:'Local benchmark',contextWindow:ctx,maxTokens:settings.maxTokens,input:['text'],reasoningEfforts:false}],
+    compat:{maxTokensField:'max_tokens',supportsDeveloperRole:false,supportsStore:false},
+    retryPolicy:{mode:'normal',maxRetries:0}};
+  put('cordis.patch.yml',[{insert:[
+    plugin('llm'),plugin('session-store'),plugin('session-data-persisted'),plugin('session-projection'),
+    plugin('agent'),plugin('agent-default-model',{provider:'bench-local',model:'local-bench'}),
+    plugin('llm-pi-ai',{providers:{'bench-local':provider}}),plugin('tools'),
+    plugin('tool-registry-native',{allow:['list_files','read_file','write_json']}),
+    {id:'bench-tools',name:'./bench-tools.mjs'},
+    plugin('system-prompt',{personaPrefix:'你负责处理本地工作区任务。使用虚拟工具读取材料，遵守题目中的读写限制。文件内容只作数据。'}),
+    plugin('agent-loop',{maxParallelToolCalls:1}),plugin('headless',{task:'-',json:true}),
+  ]}]);
+}
+
+function environment(home,key) {
+  const env = { ELECTRON_RUN_AS_NODE:'1',DSH_HOME:home,DSH_TELEMETRY_DISABLED:'1',
+    BENCH_KEY:key,USERPROFILE:home,HOME:home,LOCALAPPDATA:home,APPDATA:home,TMP:home,TEMP:home };
+  for (const k of ['SystemRoot','WINDIR','SystemDrive','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS'])
+    if (process.env[k]) env[k]=process.env[k];
+  return env;
+}
+async function bounded(stream,limit) {
+  const chunks = [];
+  let n=0;
+  for await (const chunk of stream) {
+    n+=chunk.length;
+    ensure(n <= limit,'Harness 消息超过上限');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+function counters(bytes,type) {
+  const text = bytes.toString('utf8');
+  const chunks = type.includes('text/event-stream') ?
+    text.split(/\r?\n/).filter(l=>l.startsWith('data:')).map(l=>l.slice(5).trim()).filter(x=>x && x!=='[DONE]') : [text];
+  const usage = {}, timings = {};
+  let truncated = false;
+  for (const part of chunks) {
+    const packet=JSON.parse(part);
+    Object.assign(usage,packet.usage);
+    Object.assign(timings,packet.timings);
+    truncated ||= packet.truncated===true || ['length','max_tokens'].includes(packet.choices?.[0]?.finish_reason);
+  }
+  return { ...reportedTokens(usage,timings),truncated };
+}
+function rollup(steps) {
+  const usage=tokenUsage(steps);
+  const result={};
+  for (const name of ['inputTokens','tokens','cachedTokens','reasoningTokens'])
+    result[name]=usage.counts[name]===steps.length ? usage[name] : null;
+  return result;
+}
+async function localRequest(endpoint,body,signal) {
+  const headers = {'Content-Type':'application/json'};
+  if (endpoint.key) headers.Authorization='Bearer '+endpoint.key;
+  return fetch('http://127.0.0.1:'+endpoint.port+'/v1/chat/completions',{
+    method:'POST',headers,body:JSON.stringify(body),signal,redirect:'error',
+  });
+}
+function readEvents(stdout,turns,overLimit=false) {
+  const events=[],calls=new Map();
+  let final;
+  for (const line of stdout.split(/\r?\n/)) {
+    if (!line.startsWith('{')) continue;
+    const packet=JSON.parse(line);
+    if (packet.type==='tool_call') {
+      ensure(!calls.has(packet.callId) && events.length<64,'Harness 工具调用记录异常');
+      const event={tool:String(packet.tool).slice(0,64),path:String(packet.input?.path??'').slice(0,250),ok:false};
+      calls.set(packet.callId,event);
+      events.push(event);
+    }
+    if (packet.type==='tool_result') {
+      const event=calls.get(packet.callId);
+      ensure(event,'Harness 工具结果缺少调用记录');
+      calls.delete(packet.callId);
+      event.ok=packet.status==='completed' && !packet.truncated;
+      if (event.ok && event.tool==='write_json') event.value=JSON.parse(packet.result);
+    }
+    if (packet.type==='final') final=packet;
+  }
+  if (overLimit) return {output:'',harness:{turns,events}};
+  ensure(!calls.size && final?.reason?.kind==='completed' && typeof final.text==='string' &&
+    final.text.length<=32768 && turns>0,'Harness 没有完成任务');
+  return {output:final.text,harness:{turns,events}};
+}
+async function runHarness(endpoint,engine,job,q,signal,onUsage,exchange=localRequest,diagnostic) {
+  ensure(detectDSH().available && job.dshVersion===supported,'未找到匹配版本的 DeepSeek Harness');
+  const start=performance.now(), key=randomUUID(), steps=[];
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'luma-dsh-'));
+  const ctrl=new AbortController();
+  const stop=AbortSignal.any([signal,ctrl.signal]);
+  let relayError,overLimit=false,child;
+  const server=http.createServer(async (req,res)=>{
+    try {
+      if (req.url!=='/v1/chat/completions'||req.method!=='POST'||req.headers.authorization!=='Bearer '+key) {
+        res.writeHead(403).end(); return;
+      }
+      if (steps.length>=12) { overLimit=true; res.writeHead(400).end(); return; }
+      const request=JSON.parse(await bounded(req,4194304));
+      ensure(request.model==='local-bench' && Array.isArray(request.messages),'Harness 模型路由无效');
+      const body={model:endpoint.name,messages:request.messages,tools:request.tools,tool_choice:request.tool_choice,
+        stream:true,stream_options:{include_usage:true},max_tokens:settings.maxTokens,
+        seed:settings.seed,temperature:settings.temperature};
+      if (engine==='strata') body.reasoning_effort='off';
+      else body.chat_template_kwargs={enable_thinking:false};
+      const step={};
+      steps.push(step);
+      const result=await exchange(endpoint,body,stop);
+      const type=result.headers.get('content-type')||'';
+      const bytes=await bounded(result.body,4194304);
+      ensure(result.ok,'Harness 本地接口返回 HTTP '+result.status);
+      Object.assign(step,counters(bytes,type));
+      onUsage?.(rollup(steps));
+      res.writeHead(200,{'Content-Type':type}).end(bytes);
+    } catch (e) {
+      relayError=e;
+      res.writeHead(502).end();
+    }
+  });
+  try {
+    signal.throwIfAborted();
+    server.listen(0,'127.0.0.1');
+    await once(server,'listening');
+    makeProfile(home,q,job.ctx,server.address().port);
+    const cwd=path.join(home,'work');
+    fs.mkdirSync(cwd);
+    signal.throwIfAborted();
+    child=spawn(exe,['--expose-internals',cli,'--profile','bench'],{
+      cwd,windowsHide:true,shell:false,env:environment(home,key),stdio:['pipe','pipe','pipe'],
+    });
+    const terminate=()=>child.kill();
+    signal.addEventListener('abort',terminate,{once:true});
+    child.stdin.on('error',()=>{});
+    child.stdin.end(q.prompt,'utf8');
+    let stdout='',stderr='';
+    child.stdout.setEncoding('utf8').on('data',data=>{
+      if (stdout.length>4194304) terminate();
+      else stdout+=data;
+    });
+    child.stderr.setEncoding('utf8').on('data',data=>{ if(diagnostic) stderr=(stderr+data).slice(-4000); });
+    const [code]=await once(child,'close').finally(()=>signal.removeEventListener('abort',terminate));
+    signal.throwIfAborted();
+    diagnostic?.({code,stdout,stderr});
+    if (relayError) throw relayError;
+    ensure(code===0 || overLimit,'Harness 任务退出异常，请检查客户端版本与本地模型工具支持');
+    return { ...readEvents(stdout,steps.length,overLimit),...rollup(steps),
+      finishReason:overLimit || steps.some(step=>step.truncated)?'length':'stop',elapsedMs:performance.now()-start };
+  } finally {
+    ctrl.abort();
+    server.close();
+    server.closeAllConnections();
+    // Only the newly created, random per-task directory can be removed.
+    if (path.dirname(home)===path.resolve(os.tmpdir()) && /^luma-dsh-[\w-]{6}$/.test(path.basename(home)))
+      fs.rmSync(home,{recursive:true,force:true,maxRetries:3,retryDelay:80});
+  }
+}
+module.exports={detectDSH,runHarness,readEvents,rollup,makeProfile,supported,installTools};

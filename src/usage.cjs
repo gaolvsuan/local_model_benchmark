@@ -34,7 +34,7 @@ function tokenUsage(answers) {
   }
   for (const answer of answers) {
     for (const previous of answer.failedAttempts ?? []) record(previous);
-    record(answer);
+    if (answer.status !== 'unsupported' && !answer.notSent) record(answer);
   }
   for (const key of Object.keys(sums)) {
     if (!counts[key] || !Number.isSafeInteger(sums[key])) sums[key] = null;

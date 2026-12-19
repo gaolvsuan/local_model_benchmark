@@ -13,11 +13,11 @@ test('demo has two isolated device histories with the same four fictional models
   assert.equal(state.active,null);
   assert.equal(state.detected,null);
   assert.deepEqual(state.models,[]);
-  assert.equal(new Set(state.jobs.map(j=>j.id)).size,8);
+  assert.equal(new Set(state.jobs.map(j=>j.id)).size,14);
   for (const { id } of state.profiles) {
     const jobs = state.jobs.filter(j=>j.profile===id);
     assert.equal(jobs[0].mode,'standard');
-    assert.deepEqual(jobs.map(j=>j.mode).sort(),['deep','performance','quick','standard']);
+    assert.deepEqual(jobs.map(j=>j.mode).sort(),['context','deep','harness','local','performance','quick','standard']);
     for (const j of jobs) {
       assert.equal(j.demo,true);
       assert.equal(j.source,'demo');
@@ -37,7 +37,7 @@ test('demo has two isolated device histories with the same four fictional models
 
 test('nested simulated answers, ten category scores and token subsets agree on both GPUs', () => {
   const known = new Map();
-  for (const job of state.jobs.filter(j=>j.mode!=='performance')) {
+  for (const job of state.jobs.filter(j=>['quick','standard','deep'].includes(j.mode))) {
     const questions = new Map(select(job).map(q=>[q.id,q]));
     const { answers, demo } = report(job);
     assert.equal(demo,true);

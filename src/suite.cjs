@@ -5,10 +5,12 @@ const { createHash } = require('node:crypto');
 const { isDeepStrictEqual } = require('node:util');
 const { energyMetrics } = require('./energy.cjs');
 const { tokenUsage } = require('./usage.cjs');
+const context = require('./context.cjs');
 
 class InputError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
 }
+class UnsupportedContext extends InputError {}
 function ensure(condition, message, status) {
   if (!condition) throw new InputError(message, status);
 }
@@ -31,7 +33,10 @@ function detect(name) {
 const sha = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const read = file => JSON.parse(fs.readFileSync(path.join(__dirname, '../datasets', file + '.json'), 'utf8'));
 const questions = ['core-a', 'core-b', 'deep-a', 'deep-b'].flatMap(read);
-const bank = { questions, practical: read('practical'), vision: read('vision') };
+const core = { questions, practical: read('practical'), vision: read('vision') };
+const probes = context.tasks(context.tiers);
+const bank = { ...core, local:read('local'), harness:read('harness'),
+  context:probes.map(q => ({ ...q, context:context.sample(q) })) };
 const byId = new Map(questions.map(q => [q.id, q]));
 ensure(questions.length === 300 && byId.size === 300, '题库条数或编号不正确');
 for (const c of categories) {
@@ -49,26 +54,53 @@ const originalById = new Map(original.questions.map(q => [q.id, q]));
 const legacyVersion = '1.0-fe537ac32f';
 ensure('1.0-' + sha([original.questions, original.categories, original.settings, 'strict-v1', 'perf-v1']).slice(0, 10)
   === legacyVersion, '历史题库内容与版本不符');
-const version = '1.1-' + sha([questions, categories, settings, 'strict-v2', 'perf-v2']).slice(0, 10);
-const versions = [version, legacyVersion];
+const revision = items => sha([items, categories, settings, 'strict-v2', 'perf-v2']).slice(0, 10);
+const previousVersion = '1.1-c8a64dab2e';
+const archived = new Map(read('archive/1.1').map(q => [q.id,q]));
+const previous = { ...core, questions:questions.map(q => archived.get(q.id) ?? q) };
+ensure('1.1-' + revision(previous.questions) === previousVersion, '1.1 题库存档校验失败');
+const version = '1.2-' + revision(questions);
+const versions = [version, previousVersion, legacyVersion];
+const suites = {
+  harness:'harness-1-' + sha([bank.harness,settings,'dsh-native-12-v1']).slice(0,10),
+  local:'local-1-' + sha([bank.local,settings,'strict-v2']).slice(0,10),
+  context:'context-1-' + sha([probes,settings,'usage-98-v1',
+    fs.readFileSync(path.join(__dirname,'context.cjs'),'utf8').replaceAll('\r\n','\n')]).slice(0,10),
+};
 function bankFor(v = version) {
   ensure(versions.includes(v), '未知的题库版本');
-  return v === legacyVersion ? original : bank;
+  return v === legacyVersion ? original : v === previousVersion ? previous : bank;
 }
 
 function options(input) {
-  const { profile, mode, ctx = 8192, timeout = 180, thinking = false } = input;
+  const { profile, mode, ctx = 8192, timeout = mode === 'context' ? 900 : mode === 'harness' ? 300 : 180, thinking = false } = input;
   const repeats = mode === 'performance' ? input.repeats ?? 3 : 1;
   ensure(profiles.some(p => p.id === profile), '未知的显卡分组');
-  ensure(['quick', 'standard', 'deep', 'performance'].includes(mode), '未知的评测模式');
-  ensure(Number.isInteger(ctx) && ctx >= (mode === 'performance' ? 2048 : 8192) && ctx <= 131072, '上下文长度无效');
+  ensure(['quick', 'standard', 'deep', 'performance','local','context','harness'].includes(mode), '未知的评测模式');
   ensure(Number.isInteger(timeout) && timeout >= 10 && timeout <= 1800, '单题时限应为 10–1800 秒');
   ensure(typeof thinking === 'boolean' && Number.isInteger(repeats) && repeats >= 1 && repeats <= 5, '评测参数无效');
-  return { profile, mode, ctx, timeout, thinking, repeats };
+  if (mode === 'context') {
+    const selected = input.tiers ?? (input.ctx === undefined ? context.tiers.slice(0,3) : [ctx]);
+    ensure(Array.isArray(selected) && selected.length && selected.length <= 4 && !thinking &&
+      selected.every(t => context.tiers.includes(t)) && new Set(selected).size === selected.length,
+      '请勾选有效的上下文档位并关闭思考');
+    const tiers = [...selected].sort((a,b) => a-b);
+    return { profile, mode, tiers, ctx:tiers.at(-1), timeout, thinking, repeats, suiteVersion:suites.context };
+  }
+  ensure(Number.isInteger(ctx) && ctx >= (mode === 'performance' ? 2048 : 8192) && ctx <= 131072, '上下文长度无效');
+  if (mode === 'harness') {
+    ensure(!thinking && (input.harnessEngine ?? 'dsh') === 'dsh', 'Harness 专项固定使用 DSH 并关闭思考');
+    return { profile,mode,ctx,timeout,thinking,repeats,harnessEngine:'dsh',suiteVersion:suites.harness };
+  }
+  return { profile, mode, ctx, timeout, thinking, repeats, ...(suites[mode] && {suiteVersion:suites[mode]}) };
 }
 
 function select(job) {
   const source = bankFor(job.version);
+  if (Object.hasOwn(suites,job.mode)) {
+    ensure(source === bank && job.suiteVersion === suites[job.mode], '专项题库版本不匹配');
+    return job.mode === 'context' ? context.tasks(job.tiers) : bank[job.mode];
+  }
   if (job.mode === 'performance') {
     // The nominal context window reserves space for the chat template and generation.
     return [128, 1024, 4096, 8192, 16384, 32768, 65536, 131072]
@@ -131,25 +163,58 @@ function grade(q, answer, v = version) {
   return [q.answer].flat().some(a => String(a).trim() === out) ? 100 : 0;
 }
 
+function workflowError(q, h) {
+  if (!h) return '缺少 Harness 轨迹';
+  const first = (tool,path) => h.events.findIndex(e => e.ok && e.tool===tool && (path===undefined || e.path===path));
+  const reads = q.requiredReads.map(p=>first('read_file',p));
+  if (reads.includes(-1)) return '缺少必读材料';
+  if (q.id === 'harness-01' && reads[0] > reads[1]) return '未先读取生效配置';
+  if (q.id === 'harness-04' && (first('list_files') < 0 || first('list_files') > reads[0])) return '未先查找索引';
+  if (h.events.some(e => !['list_files','read_file','write_json'].includes(e.tool))) return '调用未授权工具';
+  const writes = h.events.filter(e=>e.tool==='write_json');
+  if (!q.write) return writes.length ? '只读任务尝试写入' : '';
+  if (writes.length !== 1 || first('write_json',q.write.path) < Math.max(...reads)) return '需读完材料后按要求写入一次';
+  return isDeepStrictEqual(writes[0].value,q.write.value) ? '' : '写入的 JSON 内容不正确';
+}
+
 function evaluateAnswer(q, a, v) {
   a.score = null;
+  if (q.ctxTarget) {
+    a.contextVerified = a.status === 'ok' && !a.inputTruncated && Number.isSafeInteger(a.inputTokens) &&
+      a.inputTokens >= Math.ceil(q.ctxTarget * 0.98) && a.inputTokens <= q.ctxTarget &&
+      (a.preparedTokens == null || a.inputTokens + 32 >= a.preparedTokens);
+    if (a.status === 'ok' && !a.contextVerified) {
+      a.scoreNote = a.inputTruncated ? '服务端报告输入截断' : a.inputTokens == null ?
+        '缺少实际输入 Token 数' : '实际输入长度与目标档位或校准结果不符';
+      return;
+    }
+  }
   if (a.status !== 'ok') return;
   if (v !== legacyVersion) {
     const truncated = ['length', 'max_tokens'].includes(a.finishReason);
     const blank = !a.output.trim() || /^\s*<think>(?![\s\S]*?<\/think>)/i.test(a.output);
     if (truncated && !q.target) {
       a.score = 0;
-      a.scoreNote = '输出达到上限，未完整交卷';
+      a.scoreNote = q.category === 'harness' ? '达到轮次或输出上限' : '输出达到上限，未完整交卷';
       return;
     }
     if (blank || (a.finishReason && !truncated && !['stop', 'end_turn', 'eos', 'eos_token'].includes(a.finishReason))) {
       a.status = 'error';
+      if (q.ctxTarget) a.contextVerified = false;
       a.error = blank ? '未收到有效正文' : '模型异常终止';
       return;
     }
   }
   if (!q.target) {
     a.score = grade(q, a.output, v);
+    if (q.category === 'harness') {
+      const issue = workflowError(q,a.harness);
+      if (issue || !a.score) {
+        a.score = 0;
+        a.scoreNote = issue || '最终 JSON 与要求不符';
+      }
+      return;
+    }
     if (a.score === 0 && v !== legacyVersion) {
       if (q.type === 'choice' && !/^[A-D]$/.test(a.output.trim())) a.scoreNote = '只接受单个大写选项字母';
       if (q.type === 'number' && q.decimals && Number(a.output) === Number(q.answer)) a.scoreNote = '小数位数不符';
@@ -170,20 +235,51 @@ function median(ns) {
 }
 function summarize(row, answers, job) {
   const ok = answers.filter(a => a.status === 'ok');
+  const attempts = answers.filter(a => a.status !== 'unsupported' && !a.notSent);
   const metrics = row.metrics;
   metrics.usage = tokenUsage(answers);
   Object.assign(metrics, energyMetrics(ok, row.total));
   row.done = answers.length;
   const legacy = job.version === legacyVersion;
   const retries = legacy ? 0 : answers.reduce((n, a) => n + (a.failedAttempts?.length || 0), 0);
-  metrics.success = answers.length ? round(ok.length / (answers.length + retries) * 100) : null;
-  metrics.attempts = answers.length + retries;
+  metrics.attempts = attempts.length + retries;
+  metrics.success = metrics.attempts ? round(ok.length / metrics.attempts * 100) : null;
   for (const key of ['ttftMs', 'tps', 'promptTps', 'elapsedMs']) {
     const values = ok.map(a => a[key]).filter(Number.isFinite);
     metrics[key] = !legacy && job.mode === 'performance' && values.length !== row.total ? null : median(values);
   }
   row.categories = {};
   row.score = row.performance = null;
+  if (job.mode === 'local' || job.mode === 'harness') {
+    if (ok.length === row.total) row.categories[job.mode] = row.score = round(mean(ok.map(a => a.score)));
+    if (job.mode === 'harness') {
+      const events = ok.flatMap(a=>a.harness.events);
+      metrics.harness = { passed:ok.filter(a=>a.score===100).length,turns:ok.reduce((n,a)=>n+a.harness.turns,0),
+        toolCalls:events.length, toolErrors:events.filter(e=>!e.ok).length,
+        writes:events.filter(e=>e.tool==='write_json' && e.ok).length };
+    }
+    return;
+  }
+  if (job.mode === 'context') {
+    metrics.context = job.tiers.map(target => {
+      const group = answers.filter(a => a.question.startsWith('ctx-' + target + '-'));
+      const valid = group.filter(a => a.contextVerified);
+      const failed = group.find(a => ['timeout','error'].includes(a.status));
+      const skipped = group.find(a => a.status === 'unsupported');
+      const missing = group.find(a => a.status === 'ok' && !a.contextVerified);
+      const total = probes.filter(q => q.ctxTarget === target).length;
+      const status = failed ? 'error' : !group.length ? 'waiting' : group.length < total ? 'partial' :
+        skipped ? 'unsupported' : missing ? 'unverified' : 'completed';
+      const passed = valid.filter(a => a.score === 100).length;
+      return { target, total, done:group.length, verified:valid.length, passed, status,
+        score:valid.length === total ? round(100 * passed / total) : null,
+        inputTokens:median((valid.length ? valid : group).map(a => a.inputTokens)),
+        ttftMs:median(valid.map(a => a.ttftMs)), tps:median(valid.map(a => a.tps)),
+        reason:failed?.error || skipped?.error || missing?.scoreNote || '',
+        runtime:group.find(a => a.runtime)?.runtime };
+    });
+    return;
+  }
   if (job.mode === 'performance') {
     metrics.scenarios = [...new Set(answers.map(a => a.question.split('-')[1]))].map(target => {
       const sample = ok.filter(a => a.question.split('-')[1] === target);
@@ -211,4 +307,4 @@ function summarize(row, answers, job) {
 }
 
 module.exports = { profiles, detect, categories, bank, bankFor, version, legacyVersion, versions, options, settings, select, prompt,
-  grade, evaluateAnswer, summarize, ensure, InputError, sha };
+  grade, evaluateAnswer, summarize, ensure, InputError, UnsupportedContext, sha };

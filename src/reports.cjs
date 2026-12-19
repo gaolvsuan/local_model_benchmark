@@ -18,6 +18,8 @@ function create(config, machine, models) {
 function safeNumber(n) { return Number.isFinite(n) && n >= 0 && n <= 1e12 ? n : null; }
 function label(s, max = 250) { return typeof s === 'string' ? s.slice(0, max) : ''; }
 const pick = (o, keys) => Object.fromEntries(keys.map(key => [key, safeNumber(o?.[key])]));
+const runtime = value => ({ ...pick(value, ['ctx', 'ngl', 'threads', 'requestedCtx']),
+  kvType: label(value?.kvType), build: label(value?.build), mode: label(value?.mode) });
 
 // Never reuse an imported task ID for the local primary key or execute imported settings.
 // Only ingest answer fields we can display. Re-grade all objective answers locally.
@@ -28,6 +30,9 @@ function importedReport(data) {
   ensure(raw && versions.includes(raw.version) && ['completed', 'incomplete', 'cancelled'].includes(raw.status),
     '只可导入已支持题库版本的已结束评测');
   const config = options(raw);
+  ensure(raw.suiteVersion === config.suiteVersion && (!config.suiteVersion || raw.version === version),
+    '专项题库版本不匹配');
+  if (config.mode === 'context') ensure(raw.ctx === config.ctx && Array.isArray(raw.tiers), '档位与窗口不匹配');
   ensure(['luma', 'external'].includes(raw.source), '请使用从工作台或独立服务导出的报告');
   ensure(typeof raw.gpu === 'string' && detect(raw.gpu) === config.profile, '报告中的显卡与分组不符');
   ensure(Array.isArray(raw.rows) && raw.rows.length && raw.rows.length <= 32 && Array.isArray(data.answers), '报告内容无效');
@@ -40,6 +45,11 @@ function importedReport(data) {
   const hardware = { driver: label(raw.hardware?.driver), cpu: label(raw.hardware?.cpu), ...pick(raw.hardware, ['totalMiB', 'ramMiB']) };
   const job = create({ ...config, version: raw.version }, { gpu: label(raw.gpu), hardware }, models);
   job.source = raw.source;
+  if (job.mode === 'harness') {
+    ensure(raw.harnessEngine === 'dsh' && typeof raw.dshVersion==='string' &&
+      /^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]{1,32})?$/.test(raw.dshVersion), 'DSH 版本无效');
+    job.dshVersion=raw.dshVersion;
+  }
   job.imported = true;
   ensure(!raw.sourceId || (typeof raw.sourceId === 'string' && /^[a-f\d-]{36}$/i.test(raw.sourceId)), '报告来源编号异常');
   job.sourceId = raw.sourceId || raw.id;
@@ -51,11 +61,49 @@ function importedReport(data) {
     const key = a?.model + ':' + a?.question;
     ensure(q && models.some(m => m.id === a.model) && !seen.has(key), '报告包含未知或重复题目');
     seen.add(key);
-    ensure(['ok', 'timeout', 'error'].includes(a.status) && typeof a.output === 'string' && a.output.length <= 32768,
+    ensure((['ok', 'timeout', 'error'].includes(a.status) || (q.ctxTarget && a.status === 'unsupported')) &&
+      typeof a.output === 'string' && a.output.length <= 32768,
       '答卷格式不正确');
     const clean = { model: a.model, question: q.id, status: a.status, output: a.output,
       error: label(a.error), finishReason: label(a.finishReason),
       ...pick(a, ['elapsedMs', 'tps', 'promptTps', 'ttftMs']), ...tokenFields(a) };
+    if (q.category==='harness' && a.status==='ok') {
+      const h=a.harness;
+      ensure(h && Number.isInteger(h.turns) && h.turns>0 && h.turns<=12 &&
+        Array.isArray(h.events) && h.events.length<=64,'Harness 运行轨迹无效');
+      clean.harness={turns:h.turns,events:h.events.map(e=>{
+        ensure(typeof e?.tool==='string' && e.tool.length<=64 && typeof e.path==='string' &&
+          e.path.length<=250 && typeof e.ok==='boolean','Harness 工具记录无效');
+        const event={tool:e.tool,path:e.path,ok:e.ok};
+        if (e.tool==='write_json' && e.ok) {
+          ensure(e.value && typeof e.value==='object' && JSON.stringify(e.value).length<=4096,'写入内容无效');
+          event.value=e.value;
+        }
+        return event;
+      })};
+    }
+    if (q.ctxTarget) {
+      ensure(a.inputTruncated == null || typeof a.inputTruncated === 'boolean', '输入截断标识无效');
+      ensure(a.preparedTokens == null || (Number.isSafeInteger(a.preparedTokens) && a.preparedTokens > 0 &&
+        a.preparedTokens <= q.ctxTarget), '校准长度无效');
+      clean.inputTruncated = !!a.inputTruncated;
+      clean.preparedTokens = a.preparedTokens ?? null;
+      if (a.status === 'unsupported') {
+        ensure(!a.output && !a.telemetry && !a.failedAttempts?.length && clean.inputTokens == null && clean.tokens == null,
+          '跳过档位不能包含推理记录');
+      } else {
+        clean.runtime = runtime(a.runtime);
+        const key = raw.source === 'luma' ? 'ctx' : 'requestedCtx';
+        ensure(clean.runtime[key] === q.ctxTarget && (q.ctxTarget < 1048576 || (raw.source === 'luma' &&
+          models.find(m=>m.id===a.model).engine==='llama' && clean.runtime.ngl>0)),
+          '运行参数与专项档位不匹配');
+        if (a.notSent) {
+          ensure(a.status !== 'ok' && !a.telemetry && !a.output && clean.inputTokens == null && clean.tokens == null,
+            '未发送请求不能包含推理结果');
+          clean.notSent = true;
+        }
+      }
+    }
     if (a.telemetry !== undefined) {
       clean.telemetry = readTelemetry(a.telemetry, config.timeout, ensure);
       ensure(clean.elapsedMs == null || clean.telemetry.durationMs + 5 >= clean.elapsedMs,
@@ -79,15 +127,24 @@ function importedReport(data) {
   for (const [i, row] of job.rows.entries()) {
     const source = raw.rows[i];
     row.metrics = pick(source.metrics, ['loadMs', 'vramMiB', 'ramMiB', 'gpuPct']);
-    row.runtime = { ...pick(source.runtime, ['ctx', 'ngl', 'threads', 'requestedCtx']),
-      kvType: label(source.runtime?.kvType), build: label(source.runtime?.build), mode: label(source.runtime?.mode) };
+    row.runtime = runtime(source.runtime);
     ensure(row.metrics.gpuPct == null || row.metrics.gpuPct <= 100, 'GPU 利用率异常');
     ensure(row.runtime.ctx == null || row.runtime.ctx === job.ctx, '实测上下文与任务配置不匹配');
     row.error = label(source.error);
     const list = answers.filter(a => a.model === row.model);
+    if (job.mode === 'context') {
+      delete row.runtime;
+      for (const target of job.tiers) {
+        const group = list.filter(a => a.question.startsWith('ctx-' + target + '-'));
+        const ok = group.filter(a => a.status === 'ok');
+        ensure(new Set(ok.map(a => JSON.stringify(a.runtime))).size <= 1 &&
+          (!group.some(a => a.status === 'unsupported') || group.every(a => a.status === 'unsupported')),
+          '同档位运行配置或状态不一致');
+      }
+    }
     validateWindows(list, ensure);
     summarize(row, list, job);
-    row.status = row.done === row.total && list.every(a => a.status === 'ok') ? 'completed' : 'incomplete';
+    row.status = row.done === row.total && list.every(a => ['ok','unsupported'].includes(a.status)) ? 'completed' : 'incomplete';
   }
   job.done = answers.length;
   job.status = job.rows.every(r => r.status === 'completed') ? 'completed' :
