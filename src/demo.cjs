@@ -3,6 +3,7 @@
 const { profiles, categories, version, versions, settings, options, select, prompt,
   evaluateAnswer, summarize, ensure, sha } = require('./suite.cjs');
 const { periodMs } = require('./energy.cjs');
+const { simulated } = require('./harness-fixtures.cjs');
 
 const devices = [
   { profile:'4070-laptop', gpu:'NVIDIA GeForce RTX 4070 Laptop GPU', totalMiB:8192 },
@@ -77,18 +78,14 @@ function contextAnswer(q, row, model, i, gpu, trace) {
 }
 
 function harnessAnswer(q,index,i,trace) {
-  const events = [{tool:'list_files',path:'',ok:true},
-    ...q.requiredReads.map(path=>({tool:'read_file',path,ok:true}))];
-  if ((i+index)%(3+index)===0) events.splice(1,0,{tool:'read_file',path:'notes.txt',ok:false});
-  if (q.write) events.push({tool:'write_json',ok:true,...q.write});
-  const wrong = (i*5+index)%12 >= 6+index*1.6;
-  if (wrong && i%3===1) events.splice(events.findIndex(e=>e.ok&&e.tool==='read_file'),1);
-  if (wrong && i%3===2 && q.write) events.at(-1).value={};
-  const turns = events.length+1, tokens = turns*(47-index*3)+17+i, inputTokens = (590+index*9)*turns+85*turns*(turns-1);
-  const [, , tps, promptTps] = trace.requests[i];
-  return {output:JSON.stringify(wrong && (i%3===0 || (i%3===2 && !q.write))?{}:q.answer),
-    finishReason:'stop',inputTokens,tokens,cachedTokens:Math.floor(inputTokens*0.31),reasoningTokens:0,
-    elapsedMs:Math.ceil(1900+1000*(tokens/tps+inputTokens*0.69/promptTps)),harness:{events,turns}};
+  const seed=parseInt(sha([q.id,index]).slice(0,8),16);
+  const adjustment=({repair:14,code:8,dialogue:4,tools:-2})[q.group]||0;
+  const answer=simulated(q,seed%100>=57+index*11-adjustment,seed);
+  const turns=answer.harness.turns;
+  const tokens=turns*(47-index*3)+17+i, inputTokens=(590+index*9)*turns+85*turns*(turns-1);
+  const [, , tps, promptTps]=trace.requests[i%trace.requests.length];
+  return {...answer,finishReason:'stop',inputTokens,tokens,cachedTokens:Math.floor(inputTokens*0.31),reasoningTokens:0,
+    elapsedMs:Math.ceil(1900+1000*(tokens/tps+inputTokens*0.69/promptTps))};
 }
 
 function makeReport(device, mode, gpuIndex) {

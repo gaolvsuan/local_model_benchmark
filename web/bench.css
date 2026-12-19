@@ -173,6 +173,20 @@
 .bench .b-energy-model .b-rank {font-size:14px}
 .bench :is(.b-energy,.b-local-results) td .b-track {margin-top:6px;height:4px}
 .bench :is(.b-energy,.b-local-results,.b-ctx-results) td strong {font-size:16px;font-weight:620}
+.bench .b-dsh-results>.b-scroll :is(th,td):not(:first-child) {text-align:center;padding-inline:8px}
+.bench .b-dsh-results .b-padding p {flex-basis:100%}
+.bench .b-dsh-count {display:block;font-size:11px;margin-top:3px}
+.bench button.b-dsh-cell {
+  --tone:var(--accent);
+  width:100%;min-width:72px;gap:5px;border:1px solid transparent;border-radius:8px;
+  font-size:15px;font-weight:620;color:var(--tone);background:color-mix(in srgb,var(--tone) 11%,transparent);
+}
+.bench button.b-dsh-cell[data-band="mid"] {--tone:#ffd18a}
+.bench button.b-dsh-cell[data-band="low"] {--tone:#ffab9f}
+.bench button.b-dsh-cell:hover {border-color:var(--tone)}
+.bench .b-dsh-detail {border-top:1px solid var(--line)}
+.bench .b-dsh-detail>summary {padding:14px var(--pad);color:var(--accent);font-size:13px;cursor:pointer}
+.bench .b-dsh-detail .b-caption {padding:14px var(--pad)}
 .bench .b-ctx-results :is(th,td):not(:first-child) {text-align:center}
 .bench .b-ctx-results th b {color:var(--fg);font-size:14px;margin-right:5px}
 .bench .b-ctx-results td:first-child {white-space:normal}
@@ -198,6 +212,9 @@
 .bench fieldset.b-tiers {margin:0;padding:0;border:0;gap:10px}
 .bench .b-tiers legend {font-size:13px;color:#bdcde4;padding:0 0 9px}
 .bench .b-tier-options {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.bench .b-group-options {grid-template-columns:repeat(auto-fit,minmax(115px,1fr))}
+.bench .b-group-options .b-check {gap:7px;padding:9px}
+.bench [data-b-group-count] {font-size:13px;font-weight:550}
 .bench .b-tier-options span {font-weight:600;color:var(--fg)}
 .bench .b-tier-options small {display:block;margin-top:2px;font-size:11px}
 .bench .b-legend {gap:16px;font-size:12px}
@@ -242,6 +259,17 @@
 .bench .b-trace {padding-left:24px}
 .bench .b-trace li {padding:4px 0}
 .bench .b-trace code {color:var(--fg);margin:0 5px}
+.bench .b-trace pre {margin:6px 0}
+.bench .b-question pre.b-diagnostic {color:#ffd18a}
+.bench .b-question pre.b-edit {padding:0}
+.bench .b-edit :is(del,ins) {display:block;padding:6px 10px;text-decoration:none}
+.bench .b-edit del {color:#ffb2ac;background:#ff97880c}
+.bench .b-edit ins {color:#94f3d9;background:#50e1c50e}
+.bench .b-edit del::before {content:'−  '}
+.bench .b-edit ins::before {content:'+  '}
+.bench .b-dialogue {border-left:2px solid var(--line);padding-left:12px}
+.bench .b-dialogue h4:first-child {color:var(--accent)}
+.bench .b-dialogue h4:not(:first-child) {color:var(--violet)}
 .bench .b-foot {display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;color:var(--sub);font-size:11.5px}
 .bench dialog {
   max-width:min(730px,94vw);width:100%;max-height:90dvh;padding:clamp(16px,2.8vw,27px);

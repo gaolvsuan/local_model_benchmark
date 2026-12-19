@@ -6,6 +6,7 @@ const { isDeepStrictEqual } = require('node:util');
 const { energyMetrics } = require('./energy.cjs');
 const { tokenUsage } = require('./usage.cjs');
 const context = require('./context.cjs');
+const {groups,groupOf,verifyProject}=require('./projects.cjs');
 
 class InputError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
@@ -35,7 +36,11 @@ const read = file => JSON.parse(fs.readFileSync(path.join(__dirname, '../dataset
 const questions = ['core-a', 'core-b', 'deep-a', 'deep-b'].flatMap(read);
 const core = { questions, practical: read('practical'), vision: read('vision') };
 const probes = context.tasks(context.tiers);
-const bank = { ...core, local:read('local'), harness:read('harness'),
+const baseHarness=read('harness');
+const harness=groups.flatMap(group=>group==='base'?baseHarness:read('harness-'+group));
+ensure(harness.length===60 && harness.every((q,i)=>q.id==='harness-'+String(i+1).padStart(2,'0') &&
+  groupOf(q)===groups[Math.floor(i/12)]),'Harness 题号或分组不完整');
+const bank = { ...core, local:read('local'), harness,
   context:probes.map(q => ({ ...q, context:context.sample(q) })) };
 const byId = new Map(questions.map(q => [q.id, q]));
 ensure(questions.length === 300 && byId.size === 300, '题库条数或编号不正确');
@@ -61,8 +66,10 @@ const previous = { ...core, questions:questions.map(q => archived.get(q.id) ?? q
 ensure('1.1-' + revision(previous.questions) === previousVersion, '1.1 题库存档校验失败');
 const version = '1.2-' + revision(questions);
 const versions = [version, previousVersion, legacyVersion];
+const oldHarness='harness-1-163c9b65e0';
+ensure('harness-1-'+sha([baseHarness,settings,'dsh-native-12-v1']).slice(0,10)===oldHarness,'旧版 Harness 题库不匹配');
 const suites = {
-  harness:'harness-1-' + sha([bank.harness,settings,'dsh-native-12-v1']).slice(0,10),
+  harness:'harness-2-' + sha([bank.harness,settings,'dsh-project-24-v2']).slice(0,10),
   local:'local-1-' + sha([bank.local,settings,'strict-v2']).slice(0,10),
   context:'context-1-' + sha([probes,settings,'usage-98-v1',
     fs.readFileSync(path.join(__dirname,'context.cjs'),'utf8').replaceAll('\r\n','\n')]).slice(0,10),
@@ -72,7 +79,7 @@ function bankFor(v = version) {
   return v === legacyVersion ? original : v === previousVersion ? previous : bank;
 }
 
-function options(input) {
+function options(input, saved=false) {
   const { profile, mode, ctx = 8192, timeout = mode === 'context' ? 900 : mode === 'harness' ? 300 : 180, thinking = false } = input;
   const repeats = mode === 'performance' ? input.repeats ?? 3 : 1;
   ensure(profiles.some(p => p.id === profile), '未知的显卡分组');
@@ -90,7 +97,12 @@ function options(input) {
   ensure(Number.isInteger(ctx) && ctx >= (mode === 'performance' ? 2048 : 8192) && ctx <= 131072, '上下文长度无效');
   if (mode === 'harness') {
     ensure(!thinking && (input.harnessEngine ?? 'dsh') === 'dsh', 'Harness 专项固定使用 DSH 并关闭思考');
-    return { profile,mode,ctx,timeout,thinking,repeats,harnessEngine:'dsh',suiteVersion:suites.harness };
+    const common={profile,mode,ctx,timeout,thinking,repeats,harnessEngine:'dsh'};
+    if (saved && input.suiteVersion===oldHarness && input.groups===undefined) return {...common,suiteVersion:oldHarness};
+    const chosen=input.groups===undefined && !saved ? groups : input.groups;
+    ensure(Array.isArray(chosen) && chosen.length>0 && chosen.length<=groups.length &&
+      chosen.every(g=>groups.includes(g)) && new Set(chosen).size===chosen.length,'请选择有效的 Harness 题组');
+    return { ...common,groups:groups.filter(g=>chosen.includes(g)),suiteVersion:suites.harness };
   }
   return { profile, mode, ctx, timeout, thinking, repeats, ...(suites[mode] && {suiteVersion:suites[mode]}) };
 }
@@ -98,7 +110,9 @@ function options(input) {
 function select(job) {
   const source = bankFor(job.version);
   if (Object.hasOwn(suites,job.mode)) {
+    if (source===bank && job.mode==='harness' && job.suiteVersion===oldHarness && job.groups===undefined) return baseHarness;
     ensure(source === bank && job.suiteVersion === suites[job.mode], '专项题库版本不匹配');
+    if (job.mode==='harness') return harness.filter(q=>job.groups.includes(groupOf(q)));
     return job.mode === 'context' ? context.tasks(job.tiers) : bank[job.mode];
   }
   if (job.mode === 'performance') {
@@ -165,6 +179,7 @@ function grade(q, answer, v = version) {
 
 function workflowError(q, h) {
   if (!h) return '缺少 Harness 轨迹';
+  if (q.group) return verifyProject(q,h,grade);
   const first = (tool,path) => h.events.findIndex(e => e.ok && e.tool===tool && (path===undefined || e.path===path));
   const reads = q.requiredReads.map(p=>first('read_file',p));
   if (reads.includes(-1)) return '缺少必读材料';
@@ -208,7 +223,7 @@ function evaluateAnswer(q, a, v) {
   if (!q.target) {
     a.score = grade(q, a.output, v);
     if (q.category === 'harness') {
-      const issue = workflowError(q,a.harness);
+      const issue = q.turns && a.harness?.responses?.at(-1)!==a.output ? '末轮回答与交付不一致' : workflowError(q,a.harness);
       if (issue || !a.score) {
         a.score = 0;
         a.scoreNote = issue || '最终 JSON 与要求不符';
@@ -257,6 +272,16 @@ function summarize(row, answers, job) {
       metrics.harness = { passed:ok.filter(a=>a.score===100).length,turns:ok.reduce((n,a)=>n+a.harness.turns,0),
         toolCalls:events.length, toolErrors:events.filter(e=>!e.ok).length,
         writes:events.filter(e=>e.tool==='write_json' && e.ok).length };
+      if (job.groups) {
+        const stats={};
+        for (const group of job.groups) {
+          const ids=new Set(harness.filter(q=>groupOf(q)===group).map(q=>q.id));
+          const done=ok.filter(a=>ids.has(a.question));
+          stats[group]={total:ids.size,done:done.length,passed:done.filter(a=>a.score===100).length};
+        }
+        Object.assign(metrics.harness,{groups:stats,checks:events.filter(e=>e.tool==='run_checks' && e.ok).length,
+          edits:events.filter(e=>e.tool==='edit_file' && e.ok).length,recoveries:stats.repair?.passed??0});
+      }
     }
     return;
   }

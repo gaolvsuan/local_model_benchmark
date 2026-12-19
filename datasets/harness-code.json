@@ -1,0 +1,540 @@
+[
+  {
+    "id": "harness-25",
+    "category": "harness",
+    "group": "code",
+    "topic": "接口字段迁移",
+    "difficulty": "medium",
+    "prompt": "用 read_file 读取 contract.md、api/metrics.py、web/latency.ts。工作台刚把首字延迟的传输单位从毫秒迁移到秒。按合同改服务端序列化和浏览器展示。只在 Python 改返回字典的键及值表达式，保留 elapsed_ms 作为除法左项；浏览器只改 Math.round 的实参并让字段访问在左。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 key（新 JSON 键）、wire（示例在线路上传输的数值）和 caption（页面显示的完整字符串）。",
+    "type": "json",
+    "answer": {
+      "key": "ttft_s",
+      "wire": 1.375,
+      "caption": "1375 ms"
+    },
+    "files": {
+      "contract.md": "v2 只传一个数值字段 ttft_s，单位秒，不舍入。页面仍用四舍五入后的整数毫秒和英文单位展示。样例 elapsed_ms = 1375。",
+      "api/metrics.py": "def serialize(elapsed_ms):\n    return {\"ttft_ms\": elapsed_ms}\n",
+      "web/latency.ts": "export const label = (row: Record<string, number>) => Math.round(row.ttft_ms) + ' ms';\n"
+    },
+    "requiredReads": [
+      "contract.md",
+      "api/metrics.py",
+      "web/latency.ts"
+    ],
+    "edits": [
+      {
+        "path": "api/metrics.py",
+        "before": "\"ttft_ms\": elapsed_ms",
+        "after": "\"ttft_s\": elapsed_ms / 1000",
+        "alternatives": [
+          "\"ttft_s\": elapsed_ms / 1000.0"
+        ],
+        "test": "api/unit_seconds",
+        "error": "assert serialize(125)['ttft_s'] == 0.125，返回键或单位不符"
+      },
+      {
+        "path": "web/latency.ts",
+        "before": "row.ttft_ms",
+        "after": "row.ttft_s * 1000",
+        "test": "web/render_fraction",
+        "error": "收到浮点秒数后页面未显示对应毫秒值"
+      }
+    ]
+  },
+  {
+    "id": "harness-26",
+    "category": "harness",
+    "group": "code",
+    "topic": "增量导出边界",
+    "difficulty": "hard",
+    "prompt": "用 read_file 读取 archive/window.md、archive/export.sql、cache/select.py。对齐归档查询与缓存筛选的窗口语义，让相邻批次恰好各取各的记录。只改两个文件中必要的比较运算符，禁止改动边界参数或调整时间精度。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 first、second，分别是示例两个窗口选中的 ID 数组，按时间升序。",
+    "type": "json",
+    "answer": {
+      "first": [
+        "A",
+        "B"
+      ],
+      "second": [
+        "C",
+        "D"
+      ]
+    },
+    "files": {
+      "archive/window.md": "批次开始时刻计入本批，结束时刻计入下一批。示例批次依次以 0、60 为起点，宽度均为 60。事件 (id,t) 为 (A,0)、(B,59)、(C,60)、(D,105)、(E,120)。",
+      "archive/export.sql": "SELECT id FROM events\nWHERE t >= :lo AND t <= :hi\nORDER BY t, id;\n",
+      "cache/select.py": "def select(rows, lo, hi):\n    return [r.id for r in rows if lo < r.t < hi]\n"
+    },
+    "requiredReads": [
+      "archive/window.md",
+      "archive/export.sql",
+      "cache/select.py"
+    ],
+    "edits": [
+      {
+        "path": "archive/export.sql",
+        "before": "t <= :hi",
+        "after": "t < :hi",
+        "test": "sync/sql_seam",
+        "error": "相邻导出窗口都含 t=60 的事件，检测到重复归档"
+      },
+      {
+        "path": "cache/select.py",
+        "before": "lo < r.t",
+        "after": "lo <= r.t",
+        "test": "sync/cache_start",
+        "error": "缓存遗漏了位于第一秒的事件"
+      }
+    ]
+  },
+  {
+    "id": "harness-27",
+    "category": "harness",
+    "group": "code",
+    "topic": "宽窄屏布局",
+    "difficulty": "medium",
+    "prompt": "用 read_file 读取 design/layout.txt、web/cards.css、web/chart.js。为设备面板统一小屏规则。只改 CSS 和脚本中媒体查询的像素整数，仍用 max-width，整数宽度下恰好不能并排时才堆叠。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 minWide（可并排的最小整数宽度）、stacked（依次对测试宽度给出的布尔值数组）。",
+    "type": "json",
+    "answer": {
+      "minWide": 760,
+      "stacked": [
+        true,
+        false,
+        false
+      ]
+    },
+    "files": {
+      "design/layout.txt": "可并排时两个卡片各至少宽 340px，间距 24px，左右外边距各 28px。宽度按 CSS 像素整数计算。测试宽度依次为 759、760、800。",
+      "web/cards.css": ".cards { display: flex; gap: 24px; margin: 0 28px; }\n@media (max-width: 768px) { .cards { flex-direction: column; } }\n",
+      "web/chart.js": "export const stacked = () => window.matchMedia('(max-width: 699px)').matches;\n"
+    },
+    "requiredReads": [
+      "design/layout.txt",
+      "web/cards.css",
+      "web/chart.js"
+    ],
+    "edits": [
+      {
+        "path": "web/cards.css",
+        "before": "768px",
+        "after": "759px",
+        "test": "cards/boundary",
+        "error": "卡片可并排时仍在堆叠"
+      },
+      {
+        "path": "web/chart.js",
+        "before": "699px",
+        "after": "759px",
+        "test": "chart/boundary",
+        "error": "图表布局与卡片在临界宽度前不同步"
+      }
+    ]
+  },
+  {
+    "id": "harness-28",
+    "category": "harness",
+    "group": "code",
+    "topic": "数据列映射",
+    "difficulty": "hard",
+    "prompt": "用 read_file 读取 reports/schema.txt、reports/daily.sql、reports/map.py。将数据库聚合结果接入日报，严格按报表合同输出。SQL 只允许替换 COUNT(*) 内部参数和 AS 后的标识符。Python 只允许修改所取的行键，保留输出键、分组和排序。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 rows，值为示例经 SQL 与 Python 处理后得到的字典数组，按模型名升序。",
+    "type": "json",
+    "answer": {
+      "rows": [
+        {
+          "name": "A",
+          "samples": 2
+        },
+        {
+          "name": "B",
+          "samples": 0
+        }
+      ]
+    },
+    "files": {
+      "reports/schema.txt": "行包含 model 和可空的 watts。日报计数只统计非 NULL watts，实测零也计一次。SQL 计数列名要求为 sample_count，界面字段叫 samples，模型没有有效读数也要保留。示例行 (A,0)、(B,NULL)、(A,NULL)、(A,77)。",
+      "reports/daily.sql": "SELECT model, COUNT(*) AS total\nFROM readings GROUP BY model ORDER BY model;\n",
+      "reports/map.py": "def to_report(row):\n    return {\"name\": row[\"model\"], \"samples\": row[\"total\"]}\n"
+    },
+    "requiredReads": [
+      "reports/schema.txt",
+      "reports/daily.sql",
+      "reports/map.py"
+    ],
+    "edits": [
+      {
+        "path": "reports/daily.sql",
+        "before": "COUNT(*)",
+        "after": "COUNT(watts)",
+        "test": "reports/nullable_column",
+        "error": "一个 NULL 加一个实测零，应计为 1"
+      },
+      {
+        "path": "reports/daily.sql",
+        "before": "AS total",
+        "after": "AS sample_count",
+        "test": "reports/query_contract",
+        "error": "结果列名与日报订阅契约不符"
+      },
+      {
+        "path": "reports/map.py",
+        "before": "row[\"total\"]",
+        "after": "row[\"sample_count\"]",
+        "test": "reports/export_key",
+        "error": "KeyError: 'total'，转换器仍访问旧结果列"
+      }
+    ]
+  },
+  {
+    "id": "harness-29",
+    "category": "harness",
+    "group": "code",
+    "topic": "断点续跑配置",
+    "difficulty": "medium",
+    "prompt": "用 read_file 读取 release.txt、cli/main.py、jobs/defaults.json。将命令行和批处理入口统一为发行说明里的默认续跑策略。只改布尔默认值，保留显式开关、其他选项及参数名。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 defaultResume（新默认布尔值）、overrideResume（传入 --no-resume 的结果）和 parallel（批处理并发数）。",
+    "type": "json",
+    "answer": {
+      "defaultResume": true,
+      "overrideResume": false,
+      "parallel": 2
+    },
+    "files": {
+      "release.txt": "0.9 起两个入口未指定 resume 时都从检查点恢复。命令行仍支持显式关闭恢复。并发设置沿用旧值。",
+      "cli/main.py": "import argparse\nparser = argparse.ArgumentParser()\nparser.add_argument('--resume', action=argparse.BooleanOptionalAction, default=False)\n",
+      "jobs/defaults.json": "{\"resume\":false,\"parallel\":2,\"overwrite\":false}\n"
+    },
+    "requiredReads": [
+      "release.txt",
+      "cli/main.py",
+      "jobs/defaults.json"
+    ],
+    "edits": [
+      {
+        "path": "cli/main.py",
+        "before": "default=False",
+        "after": "default=True",
+        "test": "cli/empty_argv",
+        "error": "未传参数时没有恢复检查点"
+      },
+      {
+        "path": "jobs/defaults.json",
+        "before": "\"resume\":false",
+        "after": "\"resume\":true",
+        "test": "batch/defaults",
+        "error": "批处理重启后从首条记录重新开始"
+      }
+    ]
+  },
+  {
+    "id": "harness-30",
+    "category": "harness",
+    "group": "code",
+    "topic": "分块请求重试",
+    "difficulty": "hard",
+    "prompt": "用 read_file 读取 policy.md、worker/retry.py、ui/retry.ts。把客户端与服务端统一到同一条退避曲线。严格按策略规定的形式改两个函数，沿用源码各自的 min 调用及参数顺序，指数表达式用圆括号，数字用整数十进制，运算符两侧保留一个空格。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 ms，值为样例中各次等待的毫秒数数组。",
+    "type": "json",
+    "answer": {
+      "ms": [
+        250,
+        500,
+        2000,
+        3000,
+        3000
+      ]
+    },
+    "files": {
+      "policy.md": "重试序号 n 从 1 开始。第一次等待 250 毫秒，之后逐次翻倍，上限 3000 毫秒。首个 min 参数为上限，第二项用基数乘以 2 的幂，幂运算写成 **，不使用其他函数。样例重试序号为 1、2、4、5、10。",
+      "worker/retry.py": "def delay(n):\n    return min(5000, 250 * 2 ** n)\n",
+      "ui/retry.ts": "export const delay = (n: number) => Math.min(3000, 250 * n);\n"
+    },
+    "requiredReads": [
+      "policy.md",
+      "worker/retry.py",
+      "ui/retry.ts"
+    ],
+    "edits": [
+      {
+        "path": "worker/retry.py",
+        "before": "min(5000, 250 * 2 ** n)",
+        "after": "min(3000, 250 * 2 ** (n - 1))",
+        "test": "worker/retry_policy",
+        "error": "第一次重试或达到上限后的等待时间不正确"
+      },
+      {
+        "path": "ui/retry.ts",
+        "before": "250 * n",
+        "after": "250 * 2 ** (n - 1)",
+        "test": "ui/retry_policy",
+        "error": "浏览器倒计时从第三次重试起偏离服务端要求"
+      }
+    ]
+  },
+  {
+    "id": "harness-31",
+    "category": "harness",
+    "group": "code",
+    "topic": "异步任务取消",
+    "difficulty": "medium",
+    "prompt": "用 read_file 读取 api/routes.md、api/cancel.py、ui/cancel.js。按新接口约定把取消功能接到任务服务。仅替换 Flask 的路由方法名、客户端的 HTTP 方法和所需的路径片段。现有 job_id、id 参数写法和路径生成方式必须保留，不能增添请求体或参数。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 method（大写 HTTP 方法）和 url（示例任务请求的相对 URL）。",
+    "type": "json",
+    "answer": {
+      "method": "DELETE",
+      "url": "/v3/jobs/G-19"
+    },
+    "files": {
+      "api/routes.md": "取消服务升级到 v3。统一使用 DELETE，路径为 /v3/jobs/ 后直接拼接任务号。示例任务号 G-19。旧的 v2 页面不在本次改动范围。",
+      "api/cancel.py": "from . import app, queue\n\n@app.post('/v2/jobs/<job_id>/cancel')\ndef cancel(job_id):\n    return queue.cancel(job_id)\n",
+      "ui/cancel.js": "export const cancel = id => fetch('/v2/jobs/' + id, { method: 'POST' });\n",
+      "legacy/cancel.js": "export const cancel = id => fetch('/v2/jobs/' + id + '/cancel', { method: 'POST' });\n"
+    },
+    "requiredReads": [
+      "api/routes.md",
+      "api/cancel.py",
+      "ui/cancel.js"
+    ],
+    "edits": [
+      {
+        "path": "api/cancel.py",
+        "before": "@app.post('/v2/jobs/<job_id>/cancel')",
+        "after": "@app.delete('/v3/jobs/<job_id>')",
+        "test": "server/cancel_route",
+        "error": "v3 客户端取消请求收到 404 或 405"
+      },
+      {
+        "path": "ui/cancel.js",
+        "before": "'/v2/jobs/' + id, { method: 'POST' }",
+        "after": "'/v3/jobs/' + id, { method: 'DELETE' }",
+        "test": "client/cancel_method",
+        "error": "发出的取消请求仍使用旧路由或旧方法"
+      }
+    ]
+  },
+  {
+    "id": "harness-32",
+    "category": "harness",
+    "group": "code",
+    "topic": "告警等级联动",
+    "difficulty": "hard",
+    "prompt": "用 read_file 读取 alert/spec.md、alert/state.py、web/zh.json、web/alerts.css。设备过热告警需要两级阈值。按规格修改状态函数、中文词表与样式表。保留 if 的顺序和比较风格，Python 仅改比较符，词表仅改错误的键，CSS 仅改错误的类名。其他状态保持原样。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 labels，值为样例按原顺序映射得到的中文提示数组。",
+    "type": "json",
+    "answer": {
+      "labels": [
+        "正常",
+        "偏热",
+        "偏热",
+        "过热"
+      ]
+    },
+    "files": {
+      "alert/spec.md": "温度为整数。达到 75°C 显示偏热，达到 85°C 显示过热。标签及 CSS 类必须和 Python 返回的状态字符串完全相同。样例依次为 74、75、84、85。",
+      "alert/state.py": "def classify(temp):\n    if temp > 85:\n        return 'critical'\n    if temp >= 75:\n        return 'warm'\n    return 'normal'\n",
+      "web/zh.json": "{\"normal\":\"正常\",\"warn\":\"偏热\",\"critical\":\"过热\"}\n",
+      "web/alerts.css": ".normal { color: green; }\n.warm { color: orange; }\n.hot { color: red; }\n"
+    },
+    "requiredReads": [
+      "alert/spec.md",
+      "alert/state.py",
+      "web/zh.json",
+      "web/alerts.css"
+    ],
+    "edits": [
+      {
+        "path": "alert/state.py",
+        "before": "temp > 85",
+        "after": "temp >= 85",
+        "test": "alerts/high_cutoff",
+        "error": "最高级别的起点温度分类错误"
+      },
+      {
+        "path": "web/zh.json",
+        "before": "\"warn\"",
+        "after": "\"warm\"",
+        "test": "alerts/translation",
+        "error": "词表中找不到中间级别文案"
+      },
+      {
+        "path": "web/alerts.css",
+        "before": ".hot",
+        "after": ".critical",
+        "test": "alerts/style",
+        "error": "最高级别的标签未命中红色样式"
+      }
+    ]
+  },
+  {
+    "id": "harness-33",
+    "category": "harness",
+    "group": "code",
+    "topic": "令牌预算分配",
+    "difficulty": "hard",
+    "prompt": "用 read_file 读取 limits/contract.md、service/limits.py、web/limits.ts。让 Web 表单和推理调度器算出相同的可提交输入预算。依照规格只替换两个函数的返回表达式，使用内置 max（浏览器用 Math.max），把下界作为第一个参数，第二项按规格给出的顺序逐项减去开销，不使用多余括号，运算符两侧和逗号后各留一个空格。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 budgets，值为三个测试配置各自允许的最大输入 token 数数组。",
+    "type": "json",
+    "answer": {
+      "budgets": [
+        7200,
+        0,
+        129824
+      ]
+    },
+    "files": {
+      "limits/contract.md": "函数形参依次表示窗口、输出预留和系统模板开销。先减输出预留，再减模板开销，再减固定的 32 token 安全余量。负值统一返回 0。用例为 [8192,768,192]、[256,224,16]、[131072,1024,192]。",
+      "service/limits.py": "def input_budget(window, output, template):\n    return window - output\n",
+      "web/limits.ts": "export function inputBudget(ctx: number, reply: number, overhead: number) {\n  return Math.max(0, ctx - reply - overhead);\n}\n"
+    },
+    "requiredReads": [
+      "limits/contract.md",
+      "service/limits.py",
+      "web/limits.ts"
+    ],
+    "edits": [
+      {
+        "path": "service/limits.py",
+        "before": "window - output",
+        "after": "max(0, window - output - template - 32)",
+        "test": "limits/nonnegative",
+        "error": "模板占用与安全余量未被完整扣除，或产生负预算"
+      },
+      {
+        "path": "web/limits.ts",
+        "before": "Math.max(0, ctx - reply - overhead)",
+        "after": "Math.max(0, ctx - reply - overhead - 32)",
+        "test": "limits/client_preview",
+        "error": "预览值与调度器可接受的输入上限不一致"
+      }
+    ]
+  },
+  {
+    "id": "harness-34",
+    "category": "harness",
+    "group": "code",
+    "topic": "事件路由分流",
+    "difficulty": "medium",
+    "prompt": "用 read_file 读取 events.md、emit/publish.go、dash/subscription.json。将消费者从全部日志中分离，只订阅发布者发出的正式完成事件。用消息合同中的固定名称同步改两端各一个主题字符串。不要改试运行分支、通配规则或消息内容。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 topic（正式完成事件主题名）和 received（示例中消费者实际收到的任务编号数组，保持发布顺序）。",
+    "type": "json",
+    "answer": {
+      "topic": "jobs.v2.done",
+      "received": [
+        "N1",
+        "N4"
+      ]
+    },
+    "files": {
+      "events.md": "本次上线后的正式完成事件主题为 jobs.v2.done。消费者对主题做精确匹配。试运行完成主题和正式失败主题不会变。示例发布顺序为 N1 正式完成、N2 试运行完成、N3 正式失败、N4 正式完成。",
+      "emit/publish.go": "package emit\n\nfunc DoneTopic(dryRun bool) string {\n    if dryRun { return \"jobs.v2.preview\" }\n    return \"jobs.v1.done\"\n}\n",
+      "dash/subscription.json": "{\"topic\":\"jobs.v2.all\",\"retry\":2,\"consumer\":\"daily\"}\n"
+    },
+    "requiredReads": [
+      "events.md",
+      "emit/publish.go",
+      "dash/subscription.json"
+    ],
+    "edits": [
+      {
+        "path": "emit/publish.go",
+        "before": "jobs.v1.done",
+        "after": "jobs.v2.done",
+        "test": "events/publish",
+        "error": "正式事件仍写入旧频道"
+      },
+      {
+        "path": "dash/subscription.json",
+        "before": "jobs.v2.all",
+        "after": "jobs.v2.done",
+        "test": "events/subscribe",
+        "error": "消费者筛选不符合新版完成事件合同"
+      }
+    ]
+  },
+  {
+    "id": "harness-35",
+    "category": "harness",
+    "group": "code",
+    "topic": "中文导出兼容",
+    "difficulty": "medium",
+    "prompt": "用 read_file 读取 exchange/format.txt、export.py、load.py。修复导出端与导入端在 Windows 中文 CSV 上的编码及分隔符不一致。只改双方 open 的 encoding 参数值和 csv 的 delimiter 参数值，分别使用合同指定的 Python 编码名和单字符分隔符，保留原有引号类型。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 header（样例首行读出的列名数组，无隐藏前缀）和 count（样例数据行数，不含标题）。",
+    "type": "json",
+    "answer": {
+      "header": [
+        "设备",
+        "功率",
+        "备注"
+      ],
+      "count": 2
+    },
+    "files": {
+      "exchange/format.txt": "统一使用 Python 编码名 utf-8-sig，以半角分号分隔。样例下方从标题行开始，省略开头的 BOM。\n设备;功率;备注\n笔记本;73;夜间,静音\n台式机;189;正常",
+      "export.py": "import csv\n\ndef dump(path, rows):\n    with open(path, 'w', newline='', encoding='utf-8') as f:\n        csv.writer(f, delimiter=',').writerows(rows)\n",
+      "load.py": "import csv\n\ndef load(path):\n    with open(path, newline='', encoding='gbk') as f:\n        return list(csv.reader(f, delimiter=';'))\n"
+    },
+    "requiredReads": [
+      "exchange/format.txt",
+      "export.py",
+      "load.py"
+    ],
+    "edits": [
+      {
+        "path": "export.py",
+        "before": "encoding='utf-8'",
+        "after": "encoding='utf-8-sig'",
+        "test": "csv/mark",
+        "error": "导出文件开头缺少约定的编码标志"
+      },
+      {
+        "path": "export.py",
+        "before": "delimiter=','",
+        "after": "delimiter=';'",
+        "test": "csv/columns",
+        "error": "回读时标题被合并为一列"
+      },
+      {
+        "path": "load.py",
+        "before": "encoding='gbk'",
+        "after": "encoding='utf-8-sig'",
+        "test": "csv/roundtrip",
+        "error": "UnicodeDecodeError 或首列名带有残留前缀"
+      }
+    ]
+  },
+  {
+    "id": "harness-36",
+    "category": "harness",
+    "group": "code",
+    "topic": "确定性榜单",
+    "difficulty": "hard",
+    "prompt": "用 read_file 读取 rank/spec.txt、rank/top.sql、rank/cache.js。让 SQL 查询和浏览器离线排序严格执行同一套排名。按合同给出的字段先后排序。SQL 每列都显式写大写 ASC 或 DESC。JS 用字段相减的结果按顺序以 || 连接，不引入括号，不写新函数。运算符两侧和逗号后各保留一个空格。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 ids，值为示例排好后的整数 id 数组。",
+    "type": "json",
+    "answer": {
+      "ids": [
+        12,
+        21,
+        3,
+        7
+      ]
+    },
+    "files": {
+      "rank/spec.txt": "按准确率 score 高者优先，再按 latency 小者优先，仍相同按整数 id 小者优先。均为非空有限数。示例 (id,score,latency) 为 (21,92,150)、(3,92,230)、(7,89,90)、(12,92,150)。",
+      "rank/top.sql": "SELECT id, score, latency FROM runs\nORDER BY score DESC, latency DESC;\n",
+      "rank/cache.js": "export const compare = (a, b) => b.score - a.score || a.id - b.id;\n"
+    },
+    "requiredReads": [
+      "rank/spec.txt",
+      "rank/top.sql",
+      "rank/cache.js"
+    ],
+    "edits": [
+      {
+        "path": "rank/top.sql",
+        "before": "score DESC, latency DESC",
+        "after": "score DESC, latency ASC, id ASC",
+        "test": "rank/stable_query",
+        "error": "同分时顺序错误，刷新后可见抖动"
+      },
+      {
+        "path": "rank/cache.js",
+        "before": "b.score - a.score || a.id - b.id",
+        "after": "b.score - a.score || a.latency - b.latency || a.id - b.id",
+        "test": "rank/offline",
+        "error": "离线排序忽略了响应时间"
+      }
+    ]
+  }
+]

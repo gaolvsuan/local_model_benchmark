@@ -107,6 +107,12 @@ test('portable demo contains synthetic records and local assets, with networking
   assert.ok(html.includes('demo-5080-desktop-performance'));
   assert.ok(html.includes('demo-4070-laptop-standard'));
   assert.equal(html.match(/data:image\/svg\+xml;base64,/g).length,6);
-  assert.doesNotMatch(html,/<script[^>]+src=|<link[^>]+href=|__SESSION__|fetch\(/);
+  // A source file in the cross-file editing dataset contains literal fetch().
+  // Inspect the executable script separately from the JSON passed to openDemo.
+  const dataStart=html.lastIndexOf(')({"/api/bench/demo/state"');
+  assert.ok(dataStart>0);
+  JSON.parse(html.slice(dataStart+2,html.indexOf(');</script>',dataStart)));
+  assert.doesNotMatch(html,/<script[^>]+src=|<link[^>]+href=|__SESSION__/);
+  assert.doesNotMatch(html.slice(0,dataStart),/fetch\(/);
   assert.equal(html.match(/<\/script>/g).length,1);
 });

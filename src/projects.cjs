@@ -1,0 +1,149 @@
+'use strict';
+const {createHash}=require('node:crypto');
+const {isDeepStrictEqual}=require('node:util');
+
+const groups=['base','dialogue','code','tools','repair'];
+const groupOf=q=>q.group || 'base';
+const budget=q=>q.group ? 24 : 12;
+const toolNames=q=>q.edits ? ['list_files','read_file','search_files','edit_file','run_checks'] :
+  ['list_files','read_file','write_json',...(q.searches?['search_files']:[])];
+
+// Shared with the DSH virtual filesystem via function.toString(). Preserve
+// strings and indentation. Accept harmless spacing around common punctuation.
+function fingerprint(text,hash) {
+  const normalized=text.replaceAll('\r\n','\n').replace(/\n$/,'').split('\n').map(line=>{
+    const indent=line.match(/^[ \t]*/)[0];
+    const parts=line.slice(indent.length).match(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60|[^\s"'`]+?(?=["'\x60\s]|$)|\s+|./g) || [];
+    return indent+parts.map((part,i)=>{
+      if (!/^\s+$/.test(part)) return part;
+      const left=parts[i-1]?.at(-1),right=parts[i+1]?.[0];
+      if (!right) return '';
+      if ((/[,:()=+*/<>%-]/.test(left) || /[,:()=+*/<>%-]/.test(right)) &&
+          !(/[=+*/<>%-]/.test(left) && /[=+*/<>%-]/.test(right))) return '';
+      return ' ';
+    }).join('');
+  }).join('\n');
+  return hash('sha256').update(normalized).digest('hex');
+}
+function rulesFor(q) {
+  if (!q.edits) return;
+  const rules={};
+  for (const path of new Set(q.edits.map(e=>e.path))) {
+    const changes=q.edits.filter(e=>e.path===path);
+    let variants=[q.files[path]];
+    for (const edit of changes) {
+      variants=variants.flatMap(text=>[edit.after,...(edit.alternatives||[])].map(value=>
+        text.replace(edit.before,()=>value)));
+    }
+    rules[path]={accepted:variants.map(s=>fingerprint(s,createHash)),
+      errors:changes.map(e=>e.test+' · '+e.error)};
+  }
+  return rules;
+}
+
+// Virtual files only. No import, evaluation or execution of a submitted patch.
+// The same code replays saved edits without trusting an imported pass flag.
+function operations(files,rules,hash) {
+  return {
+    search_files({query}) {
+      if (typeof query!=='string' || !query.trim() || query.length>256) throw Error('Invalid search');
+      const hits=[];
+      for (const [path,text] of files) text.split('\n').forEach((line,index)=>{
+        if (hits.length<40 && line.includes(query)) hits.push({path,line:index+1,text:line.slice(0,600)});
+      });
+      return hits;
+    },
+    edit_file({path,before,after}) {
+      if (!rules || !Object.hasOwn(rules,path) || !files.has(path)) throw Error('Path not editable');
+      const text=files.get(path);
+      if (typeof before!=='string' || !before || before.length>4096 || typeof after!=='string' ||
+          after.length>4096 || after===before || text.indexOf(before)<0 ||
+          text.indexOf(before)!==text.lastIndexOf(before)) throw Error('Expected one exact match. Re-read file.');
+      const out=text.replace(before,()=>after);
+      if (out.length>16384) throw Error('File too large');
+      files.set(path,out);
+      return {updated:path};
+    },
+    run_checks() {
+      if (!rules) throw Error('No checks');
+      const failures=[];
+      for (const [path,rule] of Object.entries(rules)) {
+        if (!rule.accepted.includes(fingerprint(files.get(path),hash))) failures.push(...rule.errors);
+      }
+      return {passed:failures.length===0,failures};
+    },
+  };
+}
+
+function verifyProject(q,h,grade) {
+  const events=h.events;
+  const allowed=toolNames(q);
+  if (events.some(e=>!allowed.includes(e.tool))) return '调用未授权工具';
+  const rounds=q.turns?.length || 1;
+  if (q.turns && (!Array.isArray(h.responses) || h.responses.length!==rounds)) return '对话未完成';
+  let step=0,round=1;
+  for (const e of events) {
+    if (!Number.isInteger(e.step) || e.step<1 || e.step<step || e.step>=h.turns ||
+        !Number.isInteger(e.round) || e.round<round || e.round>rounds || (e.round!==round && e.step<=step))
+      return '工具步骤或对话轮次不完整';
+    round=e.round;
+    step=e.step;
+  }
+  const first=(tool,test=()=>true)=>events.find(e=>e.ok && e.tool===tool && test(e));
+  const reads=[];
+  for (const [i,t] of (q.turns || [q]).entries()) {
+    for (const path of t.requiredReads) {
+      const e=first('read_file',e=>e.path===path && e.round===i+1);
+      if (!e) return '第 '+(i+1)+' 轮缺少材料 '+path;
+      reads.push(e.step);
+    }
+    if (q.turns && !grade({type:'json',answer:t.answer},h.responses[i])) return '第 '+(i+1)+' 轮答复不符';
+  }
+  if (q.searches) {
+    const listing=first('list_files');
+    if (!listing || events[0]!==listing) return '请先用工具列出文件';
+    let cursor=listing.step;
+    for (const query of q.searches) {
+      const hit=first('search_files',e=>e.step>cursor && e.query===query);
+      if (!hit) return '未按顺序执行指定检索';
+      cursor=hit.step;
+    }
+    if (Math.min(...reads)<=cursor) return '未根据搜索结果读取证据';
+  }
+  const lastRead=Math.max(...reads);
+  const writes=events.filter(e=>e.tool==='write_json');
+  if (q.write) {
+    const e=writes[0];
+    if (writes.length!==1 || !e.ok || e.round!==rounds || e.step<=lastRead ||
+        e.path!==q.write.path || !isDeepStrictEqual(e.value,q.write.value)) return '写入时机、路径或交付内容不符';
+  } else if (writes.length) return '只读任务尝试写入';
+  if (!q.edits) return '';
+  if (q.group==='repair' && (events[0]?.tool!=='run_checks' || !events[0].ok || events[0].passed ||
+      Math.min(...reads)<=events[0].step)) return '需要先取得失败报告，再读取项目并定位问题';
+
+  const op=operations(new Map(Object.entries(q.files)),rulesFor(q),createHash);
+  const edited=new Set();
+  let failedAt=0,lastEdit=0,passedAt=0;
+  for (const e of events) {
+    if (e.tool==='edit_file' && e.ok) {
+      if (q.group==='repair' && (!failedAt || failedAt>=e.step)) return '编辑前没有取得失败诊断';
+      if (e.step<=lastRead) return '编辑前未读完项目材料';
+      try { op.edit_file(e); } catch { return '补丁无法应用到原始文件'; }
+      lastEdit=e.step;
+      edited.add(e.path);
+    }
+    if (e.tool==='run_checks' && e.ok) {
+      const actual=op.run_checks();
+      if (e.passed!==actual.passed || !isDeepStrictEqual(e.failures,actual.failures)) return '检查记录和文件内容不一致';
+      if (actual.passed) passedAt=e.step;
+      else if (!lastEdit && !failedAt) failedAt=e.step;
+    }
+  }
+  if (q.group==='repair' && !failedAt) return '缺少修改前的失败记录';
+  if (!q.edits.every(e=>edited.has(e.path))) return '尚未完成所有目标文件的修改';
+  if (!op.run_checks().passed) return '修改后的文件未通过静态验收';
+  if (passedAt<=lastEdit) return '最后一次修改后未重新检查并通过';
+  return '';
+}
+
+module.exports={groups,groupOf,budget,toolNames,fingerprint,rulesFor,operations,verifyProject};

@@ -2,6 +2,7 @@
 const { randomUUID } = require('node:crypto');
 const { readTelemetry, validateWindows } = require('./energy.cjs');
 const { tokenFields } = require('./usage.cjs');
+const { budget } = require('./projects.cjs');
 const { options, version, versions, legacyVersion, ensure, evaluateAnswer, summarize, select, detect } = require('./suite.cjs');
 
 function newRow(item, total) {
@@ -29,7 +30,7 @@ function importedReport(data) {
     '演示报告不能导入正式评测');
   ensure(raw && versions.includes(raw.version) && ['completed', 'incomplete', 'cancelled'].includes(raw.status),
     '只可导入已支持题库版本的已结束评测');
-  const config = options(raw);
+  const config = options(raw,true);
   ensure(raw.suiteVersion === config.suiteVersion && (!config.suiteVersion || raw.version === version),
     '专项题库版本不匹配');
   if (config.mode === 'context') ensure(raw.ctx === config.ctx && Array.isArray(raw.tiers), '档位与窗口不匹配');
@@ -69,18 +70,38 @@ function importedReport(data) {
       ...pick(a, ['elapsedMs', 'tps', 'promptTps', 'ttftMs']), ...tokenFields(a) };
     if (q.category==='harness' && a.status==='ok') {
       const h=a.harness;
-      ensure(h && Number.isInteger(h.turns) && h.turns>0 && h.turns<=12 &&
+      ensure(h && Number.isInteger(h.turns) && h.turns>0 && h.turns<=budget(q) &&
         Array.isArray(h.events) && h.events.length<=64,'Harness 运行轨迹无效');
       clean.harness={turns:h.turns,events:h.events.map(e=>{
         ensure(typeof e?.tool==='string' && e.tool.length<=64 && typeof e.path==='string' &&
           e.path.length<=250 && typeof e.ok==='boolean','Harness 工具记录无效');
         const event={tool:e.tool,path:e.path,ok:e.ok};
+        if (q.group) {
+          ensure(Number.isInteger(e.round) && e.round>=1 && e.round<=(q.turns?.length||1) &&
+            Number.isInteger(e.step) && e.step>=1 && e.step<=h.turns,'工具调用轮次无效');
+          Object.assign(event,{round:e.round,step:e.step});
+          if (e.tool==='search_files') event.query=label(e.query,256);
+          if (e.tool==='edit_file') {
+            ensure([e.before,e.after].every(v=>typeof v==='string' && v.length<=4096),'编辑内容无效');
+            Object.assign(event,{before:e.before,after:e.after});
+          }
+          if (e.tool==='run_checks' && e.ok) {
+            ensure(typeof e.passed==='boolean' && Array.isArray(e.failures) && e.failures.length<=16 &&
+              e.failures.every(f=>typeof f==='string' && f.length<=512),'静态检查记录无效');
+            Object.assign(event,{passed:e.passed,failures:e.failures});
+          }
+        }
         if (e.tool==='write_json' && e.ok) {
           ensure(e.value && typeof e.value==='object' && JSON.stringify(e.value).length<=4096,'写入内容无效');
           event.value=e.value;
         }
         return event;
       })};
+      if (q.turns) {
+        ensure(Array.isArray(h.responses) && h.responses.length<=q.turns.length &&
+          h.responses.every(s=>typeof s==='string' && s.length<=32768),'多轮回复无效');
+        clean.harness.responses=h.responses;
+      }
     }
     if (q.ctxTarget) {
       ensure(a.inputTruncated == null || typeof a.inputTruncated === 'boolean', '输入截断标识无效');

@@ -1,0 +1,459 @@
+[
+  {
+    "id": "harness-49",
+    "category": "harness",
+    "group": "repair",
+    "topic": "合法零值回退",
+    "difficulty": "medium",
+    "prompt": "先运行 run_checks 取得失败报告。用 read_file 读取 settings/interval.js、settings/cases.json。结合报错修复 Web 的采样间隔设置。只允许改一次二元运算符，不能新增判断语句、修改默认值或写死测试结果。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 intervals，值为修完后依次处理用例得到的毫秒数数组。",
+    "type": "json",
+    "answer": {
+      "intervals": [
+        0,
+        1000,
+        350,
+        1000
+      ]
+    },
+    "files": {
+      "settings/interval.js": "export const interval = opts => opts.pollMs || 1000;\n",
+      "settings/cases.json": "{\"rule\":\"pollMs 缺失或为 null 时才回退。零代表明确停用。\",\"cases\":[{\"pollMs\":0},{},{\"pollMs\":350},{\"pollMs\":null}]}\n"
+    },
+    "requiredReads": [
+      "settings/interval.js",
+      "settings/cases.json"
+    ],
+    "edits": [
+      {
+        "path": "settings/interval.js",
+        "before": "opts.pollMs || 1000",
+        "after": "opts.pollMs ?? 1000",
+        "test": "settings/explicit_zero",
+        "error": "AssertionError: 禁用采样后仍安排了一个 1000 ms 的计时器"
+      }
+    ]
+  },
+  {
+    "id": "harness-50",
+    "category": "harness",
+    "group": "repair",
+    "topic": "空分组丢失",
+    "difficulty": "hard",
+    "prompt": "先运行 run_checks 取得失败报告。用 read_file 读取 db/report.sql、db/example.json。日报少了部分设备。依据失败用例修复查询，使每个登记设备都有一行，且只统计成功记录。保持 LEFT JOIN 和 COUNT(r.id)，沿用现有列名与条件，将过滤条件接到正确位置，用大写 AND 连接，整条 JOIN 仍为一行。不改其他语句。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 counts，值为示例按查询顺序得到的整数计数数组。",
+    "type": "json",
+    "answer": {
+      "counts": [
+        2,
+        0,
+        0,
+        1
+      ]
+    },
+    "files": {
+      "db/report.sql": "SELECT d.id, COUNT(r.id) AS ok_count\nFROM devices d\nLEFT JOIN runs r ON d.id = r.device_id\nWHERE r.status = 'ok'\nGROUP BY d.id ORDER BY d.id;\n",
+      "db/example.json": "{\"devices\":[4,1,3,2],\"runs\":[{\"id\":10,\"device_id\":1,\"status\":\"ok\"},{\"id\":11,\"device_id\":2,\"status\":\"error\"},{\"id\":12,\"device_id\":4,\"status\":\"ok\"},{\"id\":13,\"device_id\":1,\"status\":\"ok\"}]}\n"
+    },
+    "requiredReads": [
+      "db/report.sql",
+      "db/example.json"
+    ],
+    "edits": [
+      {
+        "path": "db/report.sql",
+        "before": "r.device_id\nWHERE r.status = 'ok'",
+        "after": "r.device_id AND r.status = 'ok'",
+        "test": "daily/retain_devices",
+        "error": "AssertionError: 登记 4 台设备，聚合结果只返回了 2 行，缺少无成功记录的设备"
+      }
+    ]
+  },
+  {
+    "id": "harness-51",
+    "category": "harness",
+    "group": "repair",
+    "topic": "跨平台大小写",
+    "difficulty": "medium",
+    "prompt": "先运行 run_checks 取得失败报告。用 read_file 读取 assets.json、web/toolbar.html、build/precache.json。Linux 打包失败，但在本地开发机正常。以资源清单列出的唯一大小写为准，只修正两个引用文件里的路径字符串。各自保留原前缀、扩展名和引号。不要改目录结构。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 asset（清单中的完整资源路径）和 bytes（该资源的整数字节数）。",
+    "type": "json",
+    "answer": {
+      "asset": "public/icons/GpuMeter.svg",
+      "bytes": 964
+    },
+    "files": {
+      "assets.json": "{\"root\":\"public\",\"entries\":[{\"path\":\"public/icons/GpuMeter.svg\",\"bytes\":964},{\"path\":\"public/icons/GpuChart.svg\",\"bytes\":862}]}",
+      "web/toolbar.html": "<button type=\"button\"><img alt=\"功率计\" src=\"/icons/gpumeter.svg\"></button>\n",
+      "build/precache.json": "{\"entries\":[\"public/icons/GPUMeter.svg\",\"public/icons/GpuChart.svg\"]}\n"
+    },
+    "requiredReads": [
+      "assets.json",
+      "web/toolbar.html",
+      "build/precache.json"
+    ],
+    "edits": [
+      {
+        "path": "web/toolbar.html",
+        "before": "/icons/gpumeter.svg",
+        "after": "/icons/GpuMeter.svg",
+        "test": "linux/toolbar_icon",
+        "error": "ENOENT: 前端资源 /icons/gpumeter.svg 在大小写敏感路径上不存在"
+      },
+      {
+        "path": "build/precache.json",
+        "before": "public/icons/GPUMeter.svg",
+        "after": "public/icons/GpuMeter.svg",
+        "test": "linux/precache",
+        "error": "ENOENT: 离线预缓存列表存在 1 个缺失条目"
+      }
+    ]
+  },
+  {
+    "id": "harness-52",
+    "category": "harness",
+    "group": "repair",
+    "topic": "缓存键冲突",
+    "difficulty": "hard",
+    "prompt": "先运行 run_checks 取得失败报告。用 read_file 读取 cache/contract.md、cache/key.py、cache/purge.py、sample.csv。同一模型在两个窗口间切换时命中错误缓存。依据日志修复生成缓存键的 Python 函数，并让清理脚本使用相同键。键的类型、字段顺序和规范化规则以缓存合同为准。只改元组和调用方的方括号内容，按原变量名使用单引号和逗号加空格。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 remaining，值为清理后剩余记录的 value 字符串数组，按日志中首次写入顺序排列。",
+    "type": "json",
+    "answer": {
+      "remaining": [
+        "X",
+        "Z"
+      ]
+    },
+    "files": {
+      "cache/contract.md": "键为三元组，依次是未经处理的 model、quant、ctx。删除只移除键完全相同的缓存，不存在时忽略。",
+      "cache/key.py": "def cache_key(row):\n    return (row['model'], row['quant'])\n",
+      "cache/purge.py": "def purge(cache, item):\n    if (item['model'], item['quant'], item['ctx']) in cache:\n        del cache[item['model'], item['quant']]\n",
+      "sample.csv": "op,model,quant,ctx,value\nset,A,Q4,4096,X\nset,A,Q4,8192,Y\nset,A,Q8,8192,Z\ndel,A,Q4,8192,-"
+    },
+    "requiredReads": [
+      "cache/contract.md",
+      "cache/key.py",
+      "cache/purge.py",
+      "sample.csv"
+    ],
+    "edits": [
+      {
+        "path": "cache/key.py",
+        "before": "(row['model'], row['quant'])",
+        "after": "(row['model'], row['quant'], row['ctx'])",
+        "test": "cache/store_key",
+        "error": "CollisionError: 两个不同窗口覆盖了同一条缓存"
+      },
+      {
+        "path": "cache/purge.py",
+        "before": "del cache[item['model'], item['quant']]",
+        "after": "del cache[item['model'], item['quant'], item['ctx']]",
+        "alternatives": [
+          "del cache[(item['model'], item['quant'], item['ctx'])]"
+        ],
+        "test": "cache/delete_key",
+        "error": "KeyError: 精确匹配成功后，实际删除的键却不存在"
+      }
+    ]
+  },
+  {
+    "id": "harness-53",
+    "category": "harness",
+    "group": "repair",
+    "topic": "分批尾页遗漏",
+    "difficulty": "medium",
+    "prompt": "先运行 run_checks 取得失败报告。用 read_file 读取 index/pages.py、index/fixtures.json。离线索引刷新丢掉了最后几条记录。修复 batches 的页数计算，要求整数运算，不能引入库。保留原有 // 和除数，分子改为有括号的加减表达式，先加整页大小再减去校正量。运算符两侧各一个空格。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 pages，值为给定各批总记录数所需的页数数组。",
+    "type": "json",
+    "answer": {
+      "pages": [
+        0,
+        1,
+        1,
+        2,
+        3
+      ]
+    },
+    "files": {
+      "index/pages.py": "def batches(total, size):\n    return total // size\n",
+      "index/fixtures.json": "{\"size\":64,\"totals\":[0,1,64,65,171],\"rule\":\"每页最多 size 条。零条不建页，其余不得遗失或产生空页。total 为非负整数，size 为正整数。\"}"
+    },
+    "requiredReads": [
+      "index/pages.py",
+      "index/fixtures.json"
+    ],
+    "edits": [
+      {
+        "path": "index/pages.py",
+        "before": "total // size",
+        "after": "(total + size - 1) // size",
+        "test": "index/partial_page",
+        "error": "AssertionError: full scan produced 128 rows for a 171-row input"
+      }
+    ]
+  },
+  {
+    "id": "harness-54",
+    "category": "harness",
+    "group": "repair",
+    "topic": "归档路径拼接",
+    "difficulty": "hard",
+    "prompt": "先运行 run_checks 取得失败报告。用 read_file 读取 archive/names.py、archive/spec.json。打包 CLI 将同一设备的多轮报告指向同一文件。根据失败信息恢复逐轮归档。仅修复 path 函数中的 f 字符串，沿用其单引号、目录分隔符及现有形参，并使用 Python 整数格式说明符，不添加函数调用。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 paths，值为三个样例生成的相对路径字符串数组。",
+    "type": "json",
+    "answer": {
+      "paths": [
+        "reports/laptop/round-003.json",
+        "reports/laptop/round-014.json",
+        "reports/desktop/round-107.json"
+      ]
+    },
+    "files": {
+      "archive/names.py": "def path(device, n):\n    return f'reports/{device}/round.json'\n",
+      "archive/spec.json": "{\"layout\":\"保留每台设备的 reports 子目录。文件名由 round、连字符、至少三位且左侧补零的十进制轮次、.json 组成。格式类型写 d。\",\"examples\":[[\"laptop\",3],[\"laptop\",14],[\"desktop\",107]]}"
+    },
+    "requiredReads": [
+      "archive/names.py",
+      "archive/spec.json"
+    ],
+    "edits": [
+      {
+        "path": "archive/names.py",
+        "before": "/round.json",
+        "after": "/round-{n:03d}.json",
+        "test": "archive/unique_rounds",
+        "error": "FileExistsError: 第二轮归档与首轮指向相同路径，拒绝覆盖"
+      }
+    ]
+  },
+  {
+    "id": "harness-55",
+    "category": "harness",
+    "group": "repair",
+    "topic": "资源估算溢出",
+    "difficulty": "hard",
+    "prompt": "先运行 run_checks 取得失败报告。用 read_file 读取 memory/contract.txt、memory/estimate.cpp、web/units.js。长窗口容量检查报告了不可能的字节数。修复 C++ 的中间乘法和展示层的单位错误。乘法处只给第一个操作数做一次 C++ static_cast，采用现有返回类型。JavaScript 保留除法，只将除数改为不含分隔符的整数常量。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 bytes 和 mib，分别是样例修复后的整数总字节数和 MiB 数。",
+    "type": "json",
+    "answer": {
+      "bytes": 6442450944,
+      "mib": 6144
+    },
+    "files": {
+      "memory/contract.txt": "输入 count 是 token 数，size 是每个 token 的字节数，均为无符号 32 位整数。界面显示以二进制为基数的 MiB。样例 count=524288，size=12288。",
+      "memory/estimate.cpp": "#include <cstdint>\nstd::uint64_t bytes(std::uint32_t count, std::uint32_t size) {\n    return count * size;\n}\n",
+      "web/units.js": "export const asMiB = bytes => bytes / 1000000;\n"
+    },
+    "requiredReads": [
+      "memory/contract.txt",
+      "memory/estimate.cpp",
+      "web/units.js"
+    ],
+    "edits": [
+      {
+        "path": "memory/estimate.cpp",
+        "before": "count * size",
+        "after": "static_cast<std::uint64_t>(count) * size",
+        "test": "memory/large_context",
+        "error": "RangeError: 32 位中间结果回绕，长窗口字节数比预期少 4294967296"
+      },
+      {
+        "path": "web/units.js",
+        "before": "1000000",
+        "after": "1048576",
+        "test": "units/roundtrip",
+        "error": "AssertionError: 整块二进制容量被展示为非整数 MiB"
+      }
+    ]
+  },
+  {
+    "id": "harness-56",
+    "category": "harness",
+    "group": "repair",
+    "topic": "队列重复消费",
+    "difficulty": "hard",
+    "prompt": "先运行 run_checks 取得失败报告。用 read_file 读取 scheduler/requeue.py、scheduler/state.json。作业执行器在恢复时把已完成的步骤再次入队。依据契约修复布尔筛选，两个集合判定的顺序、否定写法和括号层级不能变。只允许替换一个逻辑运算符。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 enqueue，值为恢复时应加入的任务 ID 数组，保持输入顺序。",
+    "type": "json",
+    "answer": {
+      "enqueue": [
+        "T2",
+        "T6"
+      ]
+    },
+    "files": {
+      "scheduler/requeue.py": "def pending(tasks, finished, active):\n    return [t for t in tasks if t not in finished or t not in active]\n",
+      "scheduler/state.json": "{\"tasks\":[\"T1\",\"T2\",\"T3\",\"T4\",\"T5\",\"T6\"],\"finished\":[\"T1\",\"T5\"],\"active\":[\"T3\",\"T5\",\"T4\"],\"rule\":\"已完成和执行中的任务均不可入队。两个集合可能暂时重叠。\"}"
+    },
+    "requiredReads": [
+      "scheduler/requeue.py",
+      "scheduler/state.json"
+    ],
+    "edits": [
+      {
+        "path": "scheduler/requeue.py",
+        "before": "finished or t",
+        "after": "finished and t",
+        "test": "queue/recover_once",
+        "error": "DuplicateTaskError: T1 已结束，T3 正在运行，却被重复调度"
+      }
+    ]
+  },
+  {
+    "id": "harness-57",
+    "category": "harness",
+    "group": "repair",
+    "topic": "日志时间戳排序",
+    "difficulty": "medium",
+    "prompt": "先运行 run_checks 取得失败报告。用 read_file 读取 trace/schema.md、trace/series.js、trace/export.sql。监控曲线偶尔向左折返。按文件格式说明修好浏览器排序和落盘 SQL，保留对象字段名及 SQL 列名。JavaScript 只改比较器的返回表达式，用 Number 转换两个字段后相减；SQL 只改排序列的表达式，使用标准 CAST 和 INTEGER 类型，大写关键字。所有运算符两侧各一个空格。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 sequence，值为修复后时间顺序对应的标签字符串数组。",
+    "type": "json",
+    "answer": {
+      "sequence": [
+        "B",
+        "A",
+        "D",
+        "C"
+      ]
+    },
+    "files": {
+      "trace/schema.md": "字段 ms 是非负十进制整数字符串，当前范围 0 到 999999，无重名时刻。按毫秒数升序显示及导出。样例按标签与 ms 给出 (A,\"10\")、(B,\"2\")、(C,\"120\")、(D,\"33\")。",
+      "trace/series.js": "export function compare(a, b) {\n  return a.ms.localeCompare(b.ms);\n}\n",
+      "trace/export.sql": "SELECT label, ms FROM samples ORDER BY ms ASC;\n"
+    },
+    "requiredReads": [
+      "trace/schema.md",
+      "trace/series.js",
+      "trace/export.sql"
+    ],
+    "edits": [
+      {
+        "path": "trace/series.js",
+        "before": "a.ms.localeCompare(b.ms)",
+        "after": "Number(a.ms) - Number(b.ms)",
+        "test": "trace/line_order",
+        "error": "图表在 ms=120 之后绘制了 ms=2 的采样点"
+      },
+      {
+        "path": "trace/export.sql",
+        "before": "ORDER BY ms ASC",
+        "after": "ORDER BY CAST(ms AS INTEGER) ASC",
+        "test": "trace/export_order",
+        "error": "导出顺序错误，第一行并非最早的时间点"
+      }
+    ]
+  },
+  {
+    "id": "harness-58",
+    "category": "harness",
+    "group": "repair",
+    "topic": "超时单位错配",
+    "difficulty": "hard",
+    "prompt": "先运行 run_checks 取得失败报告。用 read_file 读取 preferences/contract.txt、preferences/save.js、preferences/load.js。复现设置页保存后超时异常，沿数据路径修复持久化函数和加载函数。依据合同规定，在两个现有箭头函数的返回值中各补上一个缺少的换算。新增换算用原字段乘或除以整数常量，不加括号，运算符两侧各一个空格。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 stored（样例保存后的 timeoutMs 数值）和 displayed（读取已有配置后在输入框内显示的秒数）。",
+    "type": "json",
+    "answer": {
+      "stored": 12500,
+      "displayed": 45
+    },
+    "files": {
+      "preferences/contract.txt": "界面输入和显示均按秒，可含小数。配置键 timeoutMs 存毫秒。保存样例为 12.5 秒，另一个已有文件 timeoutMs=45000。",
+      "preferences/save.js": "export const save = seconds => ({ timeoutMs: seconds });\n",
+      "preferences/load.js": "export const load = record => record.timeoutMs;\n"
+    },
+    "requiredReads": [
+      "preferences/contract.txt",
+      "preferences/save.js",
+      "preferences/load.js"
+    ],
+    "edits": [
+      {
+        "path": "preferences/save.js",
+        "before": "timeoutMs: seconds",
+        "after": "timeoutMs: seconds * 1000",
+        "test": "preferences/serialize",
+        "error": "TimeoutError: 期望等待数秒，但请求几乎立刻被取消"
+      },
+      {
+        "path": "preferences/load.js",
+        "before": "record.timeoutMs",
+        "after": "record.timeoutMs / 1000",
+        "test": "preferences/render",
+        "error": "AssertionError: 加载旧配置后显示的等待时长超出表单允许范围"
+      }
+    ]
+  },
+  {
+    "id": "harness-59",
+    "category": "harness",
+    "group": "repair",
+    "topic": "离线资源加载",
+    "difficulty": "medium",
+    "prompt": "先运行 run_checks 取得失败报告。用 read_file 读取 bundle.json、help/index.html、help/css/main.css。桌面端无法在子目录中离线打开帮助页。根据打包清单修复 HTML 的脚本引用和 CSS 字体地址。只修改两条路径，不改引号或其他属性。使用相对于引用文件目录的最短路径，同级文件夹不加 ./，不使用根路径。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 script、font，分别是修正后的 HTML src 和 CSS url 内部的相对路径字符串。",
+    "type": "json",
+    "answer": {
+      "script": "js/help.js",
+      "font": "../fonts/ui.woff2"
+    },
+    "files": {
+      "bundle.json": "{\"files\":[\"help/index.html\",\"help/js/help.js\",\"help/css/main.css\",\"help/fonts/ui.woff2\"],\"base\":\"file\"}",
+      "help/index.html": "<link rel=\"stylesheet\" href=\"css/main.css\">\n<script defer src=\"/js/help.js\"></script>\n",
+      "help/css/main.css": "@font-face { font-family: Local; src: url('fonts/ui.woff2'); }\n"
+    },
+    "requiredReads": [
+      "bundle.json",
+      "help/index.html",
+      "help/css/main.css"
+    ],
+    "edits": [
+      {
+        "path": "help/index.html",
+        "before": "/js/help.js",
+        "after": "js/help.js",
+        "test": "bundle/offline_script",
+        "error": "ERR_FILE_NOT_FOUND: 离线打开时脚本请求落在磁盘根目录"
+      },
+      {
+        "path": "help/css/main.css",
+        "before": "fonts/ui.woff2",
+        "after": "../fonts/ui.woff2",
+        "test": "bundle/offline_font",
+        "error": "ERR_FILE_NOT_FOUND: 样式表请求了 help/css/fonts/ui.woff2"
+      }
+    ]
+  },
+  {
+    "id": "harness-60",
+    "category": "harness",
+    "group": "repair",
+    "topic": "合并遥测缺口",
+    "difficulty": "hard",
+    "prompt": "先运行 run_checks 取得失败报告。用 read_file 读取 monitor/fixture.json、monitor/avg.py、monitor/cells.js。修复功耗数据汇总并保留缺测标记。将 Python 清洗条件改成显式排除 None，保留过滤顺序；浏览器用一个条件表达式，只在值严格等于 null 时显示格式约定的缺测符号。保留 String 调用、原引号和原有空格风格，不改接口。用 edit_file 做最小修改，保留其余文本和格式。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 mean（数值，按有效数据计算的算术平均值）和 cells（按原顺序显示的字符串数组）。",
+    "type": "json",
+    "answer": {
+      "mean": 60,
+      "cells": [
+        "0",
+        "—",
+        "90",
+        "90"
+      ]
+    },
+    "files": {
+      "monitor/fixture.json": "{\"watts\":[0,null,90,90],\"format\":\"缺测为 null，Python 侧为 None。展示时缺测用单个破折号 —，实测的零保留为数字文本。平均值排除缺测但包含零。\"}",
+      "monitor/avg.py": "def mean(samples):\n    valid = [w for w in samples if w]\n    return sum(valid) / len(valid) if valid else None\n",
+      "monitor/cells.js": "export const cell = w => w ? String(w) : '—';\n"
+    },
+    "requiredReads": [
+      "monitor/fixture.json",
+      "monitor/avg.py",
+      "monitor/cells.js"
+    ],
+    "edits": [
+      {
+        "path": "monitor/avg.py",
+        "before": "in samples if w]",
+        "after": "in samples if w is not None]",
+        "test": "mean/zero_is_data",
+        "error": "AssertionError: 有效样本数量偏少，0 W 读数被忽略"
+      },
+      {
+        "path": "monitor/cells.js",
+        "before": "w ? String(w) : '—'",
+        "after": "w === null ? '—' : String(w)",
+        "test": "cells/display_zero",
+        "error": "AssertionError: 表格未能区分零与缺测"
+      }
+    ]
+  }
+]

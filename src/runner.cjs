@@ -43,7 +43,7 @@ class Runner {
         ensure(previous.imported && previous.status !== 'completed' &&
           job.status === 'completed' && previous.profile === job.profile &&
           previous.source === job.source && previous.version === job.version && previous.dshVersion === job.dshVersion &&
-          JSON.stringify(options(previous)) === JSON.stringify(options(job)) &&
+          JSON.stringify(options(previous,true)) === JSON.stringify(options(job,true)) &&
           previous.rows.map(r => r.model).join() === job.rows.map(r => r.model).join(),
           '报告已存在，仅可用同一任务的完整报告补齐之前的导入', 409);
         job.id = previous.id;
@@ -91,7 +91,7 @@ class Runner {
           (action === 'retry' ? ['incomplete','cancelled'].includes(job.status) : job.status === 'paused'),
         '该任务无法继续。请核对版本、来源和任务状态', 409);
         ensure(job.rows.every(row => all.some(m => m.id === row.model)), '原模型已不在模型库中');
-        ensure(job.suiteVersion === options(job).suiteVersion, '专项题库已更新，请新建评测');
+        ensure(job.suiteVersion === options(job,true).suiteVersion, '专项题库已更新，请新建评测');
         select(job);
         ensure(job.hardware.cpu === machine.hardware.cpu && job.hardware.driver === machine.hardware.driver &&
           job.hardware.totalMiB === machine.hardware.totalMiB, '硬件或驱动已变化，请新建任务');
