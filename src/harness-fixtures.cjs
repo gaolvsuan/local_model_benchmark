@@ -14,9 +14,11 @@ function reference(q) {
   for (const [i,t] of turns.entries()) {
     const round=i+1;
     for (const path of t.requiredReads) call('read_file',{path},round);
+    for (const {path,before,after,round:when} of q.edits||[]) {
+      if (round===(when??turns.length)) call('edit_file',{path,before,after},round);
+    }
     if (round===turns.length) {
-      for (const {path,before,after} of q.edits||[]) call('edit_file',{path,before,after},round);
-      if (q.edits) call('run_checks');
+      if (q.edits) call('run_checks',{},round);
       if (q.write) call('write_json',q.write,round);
     }
     plan.push({round,step:plan.length+1,response:JSON.stringify(t.answer)});

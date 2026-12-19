@@ -28,9 +28,9 @@ function grade(q,change) {
   evaluateAnswer(q,a,version);
   return a.score;
 }
-test('all 31 nonempty group selections have distinct canonical task sets and regrade independently',()=>{
+test('all 63 nonempty group selections have distinct canonical task sets and regrade independently',()=>{
   const selected=new Set();
-  for(let mask=1;mask<32;mask++) {
+  for(let mask=1;mask<64;mask++) {
     const subset=groups.filter((_,i)=>mask&(1<<i));
     const config=options({...cfg,groups:subset.slice().reverse()});
     assert.deepEqual(config.groups,subset);
@@ -41,9 +41,9 @@ test('all 31 nonempty group selections have distinct canonical task sets and reg
     assert.deepEqual(Object.keys(row.metrics.harness.groups),subset);
     assert.equal(row.score,100);
   }
-  assert.equal(selected.size,31);
+  assert.equal(selected.size,63);
   for(const groups of [[],[null],['base','base'],['code','extra'],'all',null]) assert.throws(()=>options({...cfg,groups}));
-  assert.equal(select(options(old)).length,60);
+  assert.equal(select(options(old)).length,72);
 });
 test('v1 remains importable and resumes twelve questions without adopting the new protocol',async t=>{
   const data=report(options(old,true));

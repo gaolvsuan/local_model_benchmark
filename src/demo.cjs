@@ -79,7 +79,7 @@ function contextAnswer(q, row, model, i, gpu, trace) {
 
 function harnessAnswer(q,index,i,trace) {
   const seed=parseInt(sha([q.id,index]).slice(0,8),16);
-  const adjustment=({repair:14,code:8,dialogue:4,tools:-2})[q.group]||0;
+  const adjustment=({repair:14,code:8,dialogue:4,tools:-2,project:17})[q.group]||0;
   const answer=simulated(q,seed%100>=57+index*11-adjustment,seed);
   const turns=answer.harness.turns;
   const tokens=turns*(47-index*3)+17+i, inputTokens=(590+index*9)*turns+85*turns*(turns-1);

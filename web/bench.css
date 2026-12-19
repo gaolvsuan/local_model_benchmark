@@ -212,7 +212,7 @@
 .bench fieldset.b-tiers {margin:0;padding:0;border:0;gap:10px}
 .bench .b-tiers legend {font-size:13px;color:#bdcde4;padding:0 0 9px}
 .bench .b-tier-options {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
-.bench .b-group-options {grid-template-columns:repeat(auto-fit,minmax(115px,1fr))}
+.bench .b-group-options {grid-template-columns:repeat(3,minmax(0,1fr))}
 .bench .b-group-options .b-check {gap:7px;padding:9px}
 .bench [data-b-group-count] {font-size:13px;font-weight:550}
 .bench .b-tier-options span {font-weight:600;color:var(--fg)}
@@ -308,6 +308,9 @@
   .bench .b-sections button {font-size:12px;padding:10px 2px}
   .bench .b-sections button svg {display:none}
   .bench .b-controls {max-width:100%}
+  .bench .b-dsh-results :is(th,td) .b-link {min-width:92px;max-width:108px}
+  .bench .b-dsh-results>.b-scroll :is(th,td):not(:first-child) {padding-inline:5px}
+  .bench button.b-dsh-cell {min-width:62px;padding-inline:6px}
   .bench .b-ranked {grid-template-columns:20px minmax(0,1fr) 46px 42px;gap:9px}
   .bench .b-ranked .b-track {grid-row:2;grid-column:2/-1}
   .bench .b-ranked strong {font-size:16px}

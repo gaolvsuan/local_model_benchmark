@@ -65,5 +65,5 @@ async function check(q,retry=false) {
 }
 (async()=>{
   if (process.argv.includes('--recheck')) return check(tasks[48],true);
-  for (const q of process.argv.includes('--all') ? tasks : [tasks[7],tasks[12],tasks[24],tasks[36],tasks[48]]) await check(q);
+  for (const q of process.argv.includes('--all') ? tasks : [tasks[7],tasks[12],tasks[24],tasks[36],tasks[48],tasks[60]]) await check(q);
 })().catch(e=>{console.error(e);process.exitCode=1});

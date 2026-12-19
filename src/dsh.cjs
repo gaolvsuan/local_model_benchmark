@@ -81,7 +81,7 @@ function installTools(ctx,defineTool,fixture) {
     args=>JSON.stringify(op.search_files(args)));
   add('edit_file','只编辑已有虚拟源码。before 为文件中唯一的原文，after 为替换文本。单次最多 4096 字符。',
     {path,before:str,after:str},args=>JSON.stringify(op.edit_file(args)));
-  add('run_checks','检查项目当前内容。返回静态验收结果和失败诊断，修复后再次调用。',{},
+  add('run_checks','检查项目当前内容。返回静态验收结果和失败诊断。隐藏用例在交卷后执行。',{},
     ()=>JSON.stringify(op.run_checks()));
 }
 

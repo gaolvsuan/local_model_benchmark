@@ -2,40 +2,75 @@
 const {createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
 
-const groups=['base','dialogue','code','tools','repair'];
+const groups=['base','dialogue','code','tools','repair','project'];
 const groupOf=q=>q.group || 'base';
 const budget=q=>q.group ? 24 : 12;
 const toolNames=q=>q.edits ? ['list_files','read_file','search_files','edit_file','run_checks'] :
   ['list_files','read_file','write_json',...(q.searches?['search_files']:[])];
 
 // Shared with the DSH virtual filesystem via function.toString(). Preserve
-// strings and indentation. Accept harmless spacing around common punctuation.
-function fingerprint(text,hash) {
+// strings and indentation. Only ignore horizontal space near punctuation
+// known to admit it in the respective fixtures. This is not a code sandbox.
+function fingerprint(text,hash,path='',legacy=false) {
+  if (legacy) path='';
+  const css=path.endsWith('.css'),sql=path.endsWith('.sql');
+  // A space can split a tag, a CSS identifier or a CSS function token.
+  const flexible=css ? /,/ : path.endsWith('.html') ? /=/ : /[,:()=+*/<>%-]/;
   const normalized=text.replaceAll('\r\n','\n').replace(/\n$/,'').split('\n').map(line=>{
+    // Header names include every character between < and >.
+    if (path.endsWith('.cpp') && /^[ \t]*#include/.test(line))
+      return line.replace(/#include[ \t]*</,'#include<').replace(/[ \t]+$/,'');
     const indent=line.match(/^[ \t]*/)[0];
     const parts=line.slice(indent.length).match(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60|[^\s"'`]+?(?=["'\x60\s]|$)|\s+|./g) || [];
     return indent+parts.map((part,i)=>{
-      if (!/^\s+$/.test(part)) return part;
+      if (!(legacy?/^\s+$/:/^[ \t]+$/).test(part)) return part;
       const left=parts[i-1]?.at(-1),right=parts[i+1]?.[0];
       if (!right) return '';
-      if ((/[,:()=+*/<>%-]/.test(left) || /[,:()=+*/<>%-]/.test(right)) &&
+      // Keep bound parameters and the C++ scope operator indivisible.
+      if (!legacy && left===':' && (sql || right===':')) return ' ';
+      if (css && left===':') return '';
+      if ((flexible.test(left) || flexible.test(right)) &&
           !(/[=+*/<>%-]/.test(left) && /[=+*/<>%-]/.test(right))) return '';
       return ' ';
     }).join('');
   }).join('\n');
   return hash('sha256').update(normalized).digest('hex');
 }
+// These bounded alternatives are eligible for execution, NOT automatic
+// credit. Include plausible mistakes and equivalent expressions. The private
+// suite decides whether the selected implementation actually works.
+const executableChoices={
+  'harness-61':['Math.round','Math.trunc'],
+  'harness-62':['r.n === config.minTokens','r.n <= config.minTokens'],
+  'harness-63':['Math.floor'],
+  'harness-64':['b[1] - b[1]'],
+  'harness-65':['a !== null && b','a && b !== null'],
+  'harness-66':['** (input.attempt + 1)'],
+  'harness-67':['[...new Set(ids)].slice(1, config.k)'],
+  'harness-68':['a[2] - a[2]'],
+  'harness-69':['input.turns[i] < left'],
+  'harness-70':['Math.ceil(xs.length * config.percent / 100) - 2'],
+  'harness-71':['i !== config.limit','i > config.limit'],
+  'harness-72':['b[3] - a[3]'],
+};
+// Enumerate source variants from local fixtures only. The grader resolves a
+// matching program here again, never trusting a submitted digest or source.
+function variantsFor(q,path) {
+  let variants=[q.files[path]];
+  for (const edit of q.edits.filter(e=>e.path===path)) {
+    const candidates=q.group==='project' && edit.round===5 ? executableChoices[q.id] : [];
+    variants=variants.flatMap(text=>[edit.after,...(edit.alternatives||[]),...candidates].map(value=>
+      text.replace(edit.before,()=>value)));
+  }
+  return variants;
+}
 function rulesFor(q) {
   if (!q.edits) return;
   const rules={};
   for (const path of new Set(q.edits.map(e=>e.path))) {
     const changes=q.edits.filter(e=>e.path===path);
-    let variants=[q.files[path]];
-    for (const edit of changes) {
-      variants=variants.flatMap(text=>[edit.after,...(edit.alternatives||[])].map(value=>
-        text.replace(edit.before,()=>value)));
-    }
-    rules[path]={accepted:variants.map(s=>fingerprint(s,createHash)),
+    const legacy=q.legacyHarness===true;
+    rules[path]={...(legacy && {legacy}),accepted:variantsFor(q,path).map(s=>fingerprint(s,createHash,path,legacy)),
       errors:changes.map(e=>e.test+' · '+e.error)};
   }
   return rules;
@@ -68,14 +103,14 @@ function operations(files,rules,hash) {
       if (!rules) throw Error('No checks');
       const failures=[];
       for (const [path,rule] of Object.entries(rules)) {
-        if (!rule.accepted.includes(fingerprint(files.get(path),hash))) failures.push(...rule.errors);
+        if (!rule.accepted.includes(fingerprint(files.get(path),hash,path,rule.legacy))) failures.push(...rule.errors);
       }
       return {passed:failures.length===0,failures};
     },
   };
 }
 
-function verifyProject(q,h,grade) {
+function verifyProject(q,h,grade,validate) {
   const events=h.events;
   const allowed=toolNames(q);
   if (events.some(e=>!allowed.includes(e.tool))) return '调用未授权工具';
@@ -90,22 +125,27 @@ function verifyProject(q,h,grade) {
     step=e.step;
   }
   const first=(tool,test=()=>true)=>events.find(e=>e.ok && e.tool===tool && test(e));
-  const reads=[];
+  const reads=[],roundReads=[];
   for (const [i,t] of (q.turns || [q]).entries()) {
+    let last=0;
     for (const path of t.requiredReads) {
       const e=first('read_file',e=>e.path===path && e.round===i+1);
       if (!e) return '第 '+(i+1)+' 轮缺少材料 '+path;
       reads.push(e.step);
+      last=Math.max(last,e.step);
     }
+    roundReads.push(last);
     if (q.turns && !grade({type:'json',answer:t.answer},h.responses[i])) return '第 '+(i+1)+' 轮答复不符';
   }
   if (q.searches) {
     const listing=first('list_files');
     if (!listing || events[0]!==listing) return '请先用工具列出文件';
+    if (q.group==='project' && listing.round!==1) return '首轮未列出文件';
     let cursor=listing.step;
     for (const query of q.searches) {
       const hit=first('search_files',e=>e.step>cursor && e.query===query);
       if (!hit) return '未按顺序执行指定检索';
+      if (q.group==='project' && hit.round!==1) return '首轮未检索项目';
       cursor=hit.step;
     }
     if (Math.min(...reads)<=cursor) return '未根据搜索结果读取证据';
@@ -118,16 +158,21 @@ function verifyProject(q,h,grade) {
         e.path!==q.write.path || !isDeepStrictEqual(e.value,q.write.value)) return '写入时机、路径或交付内容不符';
   } else if (writes.length) return '只读任务尝试写入';
   if (!q.edits) return '';
+  if (q.group==='project' && events.filter(e=>e.tool==='edit_file').length!==q.edits.length)
+    return '需在指定轮次各编辑一次';
   if (q.group==='repair' && (events[0]?.tool!=='run_checks' || !events[0].ok || events[0].passed ||
       Math.min(...reads)<=events[0].step)) return '需要先取得失败报告，再读取项目并定位问题';
 
-  const op=operations(new Map(Object.entries(q.files)),rulesFor(q),createHash);
+  const files=new Map(Object.entries(q.files));
+  const op=operations(files,rulesFor(q),createHash);
   const edited=new Set();
   let failedAt=0,lastEdit=0,passedAt=0;
   for (const e of events) {
     if (e.tool==='edit_file' && e.ok) {
       if (q.group==='repair' && (!failedAt || failedAt>=e.step)) return '编辑前没有取得失败诊断';
-      if (e.step<=lastRead) return '编辑前未读完项目材料';
+      const requiredRound=q.edits.find(change=>change.path===e.path)?.round;
+      if (requiredRound && e.round!==requiredRound) return '未在指定轮次修改文件';
+      if (e.step<=(requiredRound?roundReads[requiredRound-1]:lastRead)) return '编辑前未读完项目材料';
       try { op.edit_file(e); } catch { return '补丁无法应用到原始文件'; }
       lastEdit=e.step;
       edited.add(e.path);
@@ -143,7 +188,7 @@ function verifyProject(q,h,grade) {
   if (!q.edits.every(e=>edited.has(e.path))) return '尚未完成所有目标文件的修改';
   if (!op.run_checks().passed) return '修改后的文件未通过静态验收';
   if (passedAt<=lastEdit) return '最后一次修改后未重新检查并通过';
-  return '';
+  return validate?.(files) || '';
 }
 
-module.exports={groups,groupOf,budget,toolNames,fingerprint,rulesFor,operations,verifyProject};
+module.exports={groups,groupOf,budget,toolNames,fingerprint,variantsFor,rulesFor,operations,verifyProject};

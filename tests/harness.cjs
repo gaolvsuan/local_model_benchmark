@@ -115,17 +115,18 @@ test('runner isolates DSH from direct inference and regrades workflow evidence o
   const {id}=await runner.request('POST','start',input);
   await runner.current?.promise;
   const report=store.report(id);
-  assert.equal(calls,60);
+  assert.equal(calls,72);
   assert.equal(warmups,1);
   const row=report.job.rows[0];
   assert.equal(row.score,100);
-  assert.equal(row.metrics.usage.totalTokens,33000);
+  assert.equal(row.metrics.usage.totalTokens,39600);
   const totals=row.metrics.harness;
-  assert.deepEqual(totals,{passed:60,turns:395,toolCalls:311,toolErrors:0,writes:23,checks:36,
-    edits:46,recoveries:12,groups:Object.fromEntries(report.job.groups.map(g=>[g,{passed:12,done:12,total:12}]))});
+  assert.deepEqual(totals,{passed:72,turns:587,toolCalls:443,toolErrors:0,writes:23,checks:48,
+    runtime:{checked:26,passed:26,cases:94},
+    edits:70,recoveries:12,groups:Object.fromEntries(report.job.groups.map(g=>[g,{passed:12,done:12,total:12}]))});
   assert.equal(importedReport(report).job.rows[0].score,100);
   report.answers[0].harness.events=[];
-  assert.equal(importedReport(report).job.rows[0].score,98.33);
+  assert.equal(importedReport(report).job.rows[0].score,98.61);
   report.answers[0].harness.turns=13;
   assert.throws(()=>importedReport(report));
   assert.throws(()=>select({...report.job,suiteVersion:undefined}));
@@ -136,10 +137,10 @@ test('both GPU demonstrations carry independent, traceable Harness scores and no
   for(const j of jobs) {
     const data=demoRequest('demo/report/'+j.id);
     assert.throws(()=>importedReport(data));
-    assert.equal(data.answers.length,240);
+    assert.equal(data.answers.length,288);
     for(const row of j.rows) {
       const m=row.metrics.harness;
-      assert.equal(row.score,Math.round(m.passed*10000/60)/100);
+      assert.equal(row.score,Math.round(m.passed*10000/72)/100);
       assert.ok(m.turns>12 && m.writes>0 && m.toolCalls>0);
     }
   }

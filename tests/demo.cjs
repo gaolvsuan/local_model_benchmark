@@ -70,6 +70,37 @@ test('nested simulated answers, ten category scores and token subsets agree on b
   assert.equal(known.size,1200);
 });
 
+test('five-turn projects and hidden checks are included on both simulated devices', () => {
+  const jobs=state.jobs.filter(j=>j.mode==='harness');
+  assert.equal(jobs.length,2);
+  for(const job of jobs){
+    assert.match(job.suiteVersion,/^harness-3-/);
+    assert.deepEqual(job.groups,['base','dialogue','code','tools','repair','project']);
+    const {answers}=report(job);
+    const ids=new Set(select(job).filter(q=>q.group==='project').map(q=>q.id));
+    assert.equal(ids.size,12);
+    for(const row of job.rows){
+      const all=answers.filter(a=>a.model===row.model),projects=all.filter(a=>ids.has(a.question));
+      assert.equal(all.length,72);
+      assert.equal(projects.length,12);
+      assert.deepEqual(row.metrics.harness.groups.project,
+        {passed:projects.filter(a=>a.score===100).length,done:12,total:12});
+      for(const {harness:h,score} of projects){
+        assert.equal(h.responses.length,5);
+        assert.deepEqual(h.events.filter(e=>e.tool==='edit_file').map(e=>e.round),[3,5]);
+        assert.equal(h.events.at(-1).tool,'run_checks');
+        if(score===100)assert.ok(h.runtime?.passed&&h.runtime.cases>=3);
+      }
+      const checks=all.map(a=>a.harness.runtime).filter(Boolean);
+      assert.ok(checks.length>0);
+      assert.deepEqual(row.metrics.harness.runtime,{checked:checks.length,passed:checks.filter(r=>r.passed).length,
+        cases:checks.reduce((n,r)=>n+r.cases,0)});
+      assert.equal(row.metrics.usage.totalTokens,all.reduce((n,a)=>n+a.tokens+a.inputTokens,0));
+    }
+  }
+  assert.deepEqual(jobs[0].rows.map(r=>r.metrics.harness),jobs[1].rows.map(r=>r.metrics.harness));
+});
+
 test('the performance demo retains the preview curves and energy rankings', () => {
   let count = 0;
   for (const job of state.jobs.filter(j=>j.mode==='performance')) {
@@ -111,7 +142,11 @@ test('portable demo contains synthetic records and local assets, with networking
   // Inspect the executable script separately from the JSON passed to openDemo.
   const dataStart=html.lastIndexOf(')({"/api/bench/demo/state"');
   assert.ok(dataStart>0);
-  JSON.parse(html.slice(dataStart+2,html.indexOf(');</script>',dataStart)));
+  const data=JSON.parse(html.slice(dataStart+2,html.indexOf(');</script>',dataStart)));
+  const projects=data['/api/bench/demo/bank'].harness.filter(q=>q.group==='project');
+  assert.equal(projects.length,12);
+  assert.ok(projects.every(q=>q.turns.length===5&&!q.cases&&!q.hiddenCases));
+  assert.equal(data['/api/bench/demo/report/demo-4070-laptop-harness'].answers.length,4*72);
   assert.doesNotMatch(html,/<script[^>]+src=|<link[^>]+href=|__SESSION__/);
   assert.doesNotMatch(html.slice(0,dataStart),/fetch\(/);
   assert.equal(html.match(/<\/script>/g).length,1);
