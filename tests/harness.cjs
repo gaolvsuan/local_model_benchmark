@@ -18,6 +18,7 @@ function result(q) {
   if (q.group) return {...simulated(q),status:'ok',finishReason:'stop',inputTokens:500,tokens:50};
   const events=[{tool:'list_files',path:'',ok:true},...q.requiredReads.map(path=>({tool:'read_file',path,ok:true}))];
   if (q.write) events.push({tool:'write_json',ok:true,...q.write});
+  events.forEach((e,i)=>Object.assign(e,{round:1,step:i+1}));
   return {output:JSON.stringify(q.answer),finishReason:'stop',status:'ok',inputTokens:500,tokens:50,
     harness:{events,turns:events.length+1}};
 }
@@ -33,7 +34,11 @@ test('workflow scoring requires evidence, valid writes and final JSON together',
     assert.equal(score(q,e=>e.splice(0)),0);
     assert.equal(score(q,e=>{e[1].ok=false}),0);
     assert.equal(score(q,e=>e.push({tool:'write_json',path:'extra',ok:false})),0);
-    assert.equal(score(q,e=>e.unshift({tool:'read_file',path:'typo',ok:false})),100);
+    assert.equal(score(q,(e,a)=>{
+      e.forEach(item=>item.step++);
+      e.unshift({tool:'read_file',path:'typo',ok:false,round:1,step:1});
+      a.harness.turns++;
+    }),100);
     assert.equal(score(q,(_,a)=>{a.finishReason='length'}),0);
     assert.equal(score(q,(_,a)=>{a.output='{}'}),0);
     if(q.write) {

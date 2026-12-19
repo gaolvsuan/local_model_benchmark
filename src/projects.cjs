@@ -1,6 +1,7 @@
 'use strict';
 const {createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
+const {evidenceError}=require('./evidence.cjs');
 
 const groups=['base','dialogue','code','tools','repair','project'];
 const groupOf=q=>q.group || 'base';
@@ -11,8 +12,11 @@ const toolNames=q=>q.edits ? ['list_files','read_file','search_files','edit_file
 // Shared with the DSH virtual filesystem via function.toString(). Preserve
 // strings and indentation. Only ignore horizontal space near punctuation
 // known to admit it in the respective fixtures. This is not a code sandbox.
-function fingerprint(text,hash,path='',legacy=false) {
+function fingerprint(text,hash,path='',legacy=false,spacing) {
+  // Exact templates prescribe the whitespace too, including the final newline.
+  if (spacing==='exact') return hash('sha256').update(text).digest('hex');
   if (legacy) path='';
+  const operator=legacy || spacing==='v3' ? /[=+*/<>%-]/ : /[!&|?^~.=+*/<>%-]/;
   const css=path.endsWith('.css'),sql=path.endsWith('.sql');
   // A space can split a tag, a CSS identifier or a CSS function token.
   const flexible=css ? /,/ : path.endsWith('.html') ? /=/ : /[,:()=+*/<>%-]/;
@@ -29,8 +33,9 @@ function fingerprint(text,hash,path='',legacy=false) {
       // Keep bound parameters and the C++ scope operator indivisible.
       if (!legacy && left===':' && (sql || right===':')) return ' ';
       if (css && left===':') return '';
+      // Never join separate operators, e.g. "! ==" must not become "!==".
       if ((flexible.test(left) || flexible.test(right)) &&
-          !(/[=+*/<>%-]/.test(left) && /[=+*/<>%-]/.test(right))) return '';
+          !(operator.test(left) && operator.test(right))) return '';
       return ' ';
     }).join('');
   }).join('\n');
@@ -67,10 +72,15 @@ function variantsFor(q,path) {
 function rulesFor(q) {
   if (!q.edits) return;
   const rules={};
+  const legacy=q.legacyHarness===true;
+  // Five-turn projects require compact JSON and a single edit preserving
+  // layout. The other strict questions explicitly prescribe operator spacing.
+  const exact=q.group==='project' || /空格/.test(q.prompt);
+  const spacing=legacy ? undefined : q.harnessV3 ? 'v3' : exact ? 'exact' : undefined;
   for (const path of new Set(q.edits.map(e=>e.path))) {
     const changes=q.edits.filter(e=>e.path===path);
-    const legacy=q.legacyHarness===true;
-    rules[path]={...(legacy && {legacy}),accepted:variantsFor(q,path).map(s=>fingerprint(s,createHash,path,legacy)),
+    rules[path]={...(legacy && {legacy}),...(spacing && {spacing}),
+      accepted:variantsFor(q,path).map(s=>fingerprint(s,createHash,path,legacy,spacing)),
       errors:changes.map(e=>e.test+' · '+e.error)};
   }
   return rules;
@@ -103,7 +113,7 @@ function operations(files,rules,hash) {
       if (!rules) throw Error('No checks');
       const failures=[];
       for (const [path,rule] of Object.entries(rules)) {
-        if (!rule.accepted.includes(fingerprint(files.get(path),hash,path,rule.legacy))) failures.push(...rule.errors);
+        if (!rule.accepted.includes(fingerprint(files.get(path),hash,path,rule.legacy,rule.spacing))) failures.push(...rule.errors);
       }
       return {passed:failures.length===0,failures};
     },
@@ -113,6 +123,8 @@ function operations(files,rules,hash) {
 function verifyProject(q,h,grade,validate) {
   const events=h.events;
   const allowed=toolNames(q);
+  const invalid=evidenceError(q,h,allowed,budget(q));
+  if (invalid) return invalid;
   if (events.some(e=>!allowed.includes(e.tool))) return '调用未授权工具';
   const rounds=q.turns?.length || 1;
   if (q.turns && (!Array.isArray(h.responses) || h.responses.length!==rounds)) return '对话未完成';

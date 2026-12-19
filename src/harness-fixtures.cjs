@@ -3,6 +3,7 @@
 // The real DSH driver never imports or forwards this answer plan.
 const {createHash}=require('node:crypto');
 const {operations,rulesFor}=require('./projects.cjs');
+const {numbered}=require('./evidence.cjs');
 
 function reference(q) {
   const plan=[];
@@ -35,7 +36,7 @@ function simulated(q,wrong=false,seed=0) {
       responses.push(wrong && (q.turns ? round===2 : !q.edits && !q.searches) ? '{}' : response);
       continue;
     }
-    const event={tool,path:'',...args,ok:true,...(q.group && {round,step})};
+    const event={tool,path:'',...args,ok:true,...(numbered(q) && {round,step})};
     if (wrong && q.searches && tool==='search_files') event.query='unused.flag';
     if (tool==='edit_file') {
       if (wrong && step===plan.length-2) event.after='null';
@@ -45,6 +46,7 @@ function simulated(q,wrong=false,seed=0) {
     events.push(event);
   }
   if (!q.group && seed%4===1) events.splice(1,0,{tool:'read_file',path:'notes.txt',ok:false});
+  if (!q.group && numbered(q)) events.forEach((e,i)=>Object.assign(e,{round:1,step:i+1}));
   const turns=events.length+responses.length;
   return {output:responses.at(-1),harness:{events,turns,...(q.turns && {responses})}};
 }

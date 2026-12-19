@@ -7,8 +7,20 @@ const {reference}=require('../src/harness-fixtures.cjs');
 const {toolNames}=require('../src/projects.cjs');
 const {evaluateAnswer,version,bank}=require('../src/suite.cjs');
 const tasks=bank.harness;
-async function check(q,retry=false) {
+async function check(q,retry=false,isolation=false) {
   const plan=reference(q);
+  if (isolation) {
+    // Probe the actual DSH plugin, including the model-visible tool output.
+    const at=plan.findIndex(e=>e.response!==undefined);
+    const later=q.turns.at(-1).requiredReads[0];
+    plan.splice(at,0,
+      {round:1,tool:'list_files',args:{},listing:true},
+      {round:1,tool:'read_file',args:{path:later},blocked:true},
+      ...(q.edits ? [
+        {round:1,tool:'search_files',args:{query:'export function solve'},empty:true},
+        {round:1,tool:'run_checks',args:{},blocked:true},
+      ] : []));
+  }
   if (retry) {
     const edit=plan.findIndex(e=>e.tool==='edit_file');
     const first=plan[edit];
@@ -23,6 +35,14 @@ async function check(q,retry=false) {
     assert.deepEqual(body.tools.map(t=>t.function.name).sort(),toolNames(q).sort());
     assert.equal(body.messages.filter(m=>m.role==='tool').length,plan.slice(0,n).filter(s=>s.tool).length);
     const step=plan[n++], id='c'+n;
+    if(isolation && n>1) {
+      const prev=plan[n-2];
+      if(prev.listing||prev.empty) {
+        const content=body.messages.filter(m=>m.role==='tool').at(-1).content;
+        const text=typeof content==='string'?content:content.map(b=>b.text).join('');
+        assert.deepEqual(JSON.parse(text),prev.empty?[]:q.turns[0].requiredReads);
+      }
+    }
     if (q.group==='repair' && n===2) {
       const diagnostic=JSON.stringify(body.messages.filter(m=>m.role==='tool'));
       assert.ok(diagnostic.includes(q.edits[0].test),'failure must reach the agent before repair');
@@ -54,7 +74,9 @@ async function check(q,retry=false) {
   assert.equal(result.inputTokens,100*n);
   assert.equal(result.tokens,20*n);
   assert.equal(result.harness.events.length,plan.filter(s=>s.tool).length);
-  assert.ok(result.harness.events.every(e=>e.ok));
+  const calls=plan.filter(s=>s.tool);
+  assert.deepEqual(result.harness.events.map(e=>e.ok),calls.map(s=>!s.blocked));
+  assert.deepEqual(result.harness.events.map(e=>e.round),calls.map(s=>s.round));
   if(q.group==='repair') assert.deepEqual(result.harness.events.filter(e=>e.tool==='run_checks').map(e=>e.passed),
     retry?[false,false,true]:[false,true]);
   if(q.write) assert.deepEqual(result.harness.events.at(-1).value,q.write.value);
@@ -64,6 +86,10 @@ async function check(q,retry=false) {
   console.log(q.id,'OK',n,'steps',result.harness.events.length,'virtual tool calls');
 }
 (async()=>{
+  if (process.argv.includes('--isolation')) {
+    for (const q of [tasks[12],tasks[60]]) await check(q,false,true);
+    return;
+  }
   if (process.argv.includes('--recheck')) return check(tasks[48],true);
   for (const q of process.argv.includes('--all') ? tasks : [tasks[7],tasks[12],tasks[24],tasks[36],tasks[48],tasks[60]]) await check(q);
 })().catch(e=>{console.error(e);process.exitCode=1});

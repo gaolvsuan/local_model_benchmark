@@ -6,7 +6,7 @@ const {stripTypeScriptTypes}=require('node:module');
 const {DatabaseSync}=require('node:sqlite');
 const {isDeepStrictEqual}=require('node:util');
 const {createHash}=require('node:crypto');
-const {variantsFor,fingerprint}=require('./projects.cjs');
+const {variantsFor,fingerprint,rulesFor}=require('./projects.cjs');
 const projects=require('./project-cases.cjs');
 
 // Each driver is fixed host code and uses only local data. JS stubs replace
@@ -59,7 +59,7 @@ function sqlCheck(sql,[ddl,cases,columns],result) {
 }
 
 function jsCheck(code,[expression,cases,setup=''],result,config) {
-  // Only pre-enumerated repository source reaches Script. The VM bounds
+  // Only pre-enumerated repository source is executed. The VM bounds
   // execution time, it is not a security boundary for arbitrary code.
   const source=code.replace(/^export /gm,'');
   const runner=new Script('"use strict";\nconst {config,inputs}=JSON.parse(payload);\n'+
@@ -79,34 +79,44 @@ function makeValidator(tasks) {
   for (const q of tasks.filter(t=>t.edits)) {
     const n=Number(q.id.slice(-2));
     if (!(scripts[n] || queries[n] || q.group==='project')) continue;
-    const files=[];
+    const files=[],current=rulesFor(q),archived=rulesFor({...q,harnessV3:true});
     for (const path of new Set(q.edits.map(e=>e.path))) {
       if (!/\.(js|ts|sql)$/.test(path) && q.group!=='project') continue;
-      const accepted=new Map(variantsFor(q,path).map(text=>[fingerprint(text,createHash,path),text]));
-      files.push({path,accepted});
+      files.push({path,variants:variantsFor(q,path),current:current[path],archived:archived[path]});
     }
     const cases=projects[q.id];
     if (q.group==='project' && !(cases?.length>=3)) throw Error('缺少项目隐藏用例 '+q.id);
     catalog.set(q.id,{n,files,cases});
   }
-  return function validate(id,work) {
+  return function validate(id,work,harnessV3=false) {
     const spec=catalog.get(id);
     if (!spec) return;
     const {n,files,cases}=spec;
     const result={engines:[],cases:0,passed:true};
     try {
       let config,code='';
-      for (const {path,accepted} of files) {
-        const text=accepted.get(fingerprint(work.get(path),createHash,path));
+      for (const {path,variants,current,archived} of files) {
+        const rule=harnessV3?archived:current;
+        const submitted=work.get(path);
+        const digest=fingerprint(submitted,createHash,path,rule.legacy,rule.spacing);
+        const text=variants[rule.accepted.indexOf(digest)];
         if (!text) throw Error('unapproved source');
         if (path.endsWith('.sql')) {
           result.engines.push('SQLite');
           sqlCheck(text,queries[n],result);
         } else if (path.endsWith('.json')) config=JSON.parse(text);
-        else if (path.endsWith('.ts')) {
-          result.engines.push('TS');
-          code+=stripTypeScriptTypes(text)+'\n';
-        } else code+=text+'\n';
+        else {
+          const ts=path.endsWith('.ts');
+          if (ts) result.engines.push('TS');
+          const trusted=ts?stripTypeScriptTypes(text):text;
+          if (!harnessV3) {
+            // A matching normalized fingerprint is not a syntax check. Parse
+            // the actual approved module body separately, never run it.
+            const body=submitted===text?trusted:ts?stripTypeScriptTypes(submitted):submitted;
+            new Script('"use strict";\n'+body.replace(/^export[ \t]+/gm,''),{filename:path});
+          }
+          code+=trusted+'\n';
+        }
       }
       if (code) {
         result.engines.push('V8');

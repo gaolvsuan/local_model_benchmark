@@ -2,7 +2,8 @@
 const { randomUUID } = require('node:crypto');
 const { readTelemetry, validateWindows } = require('./energy.cjs');
 const { tokenFields } = require('./usage.cjs');
-const { budget } = require('./projects.cjs');
+const { budget,toolNames } = require('./projects.cjs');
+const { current,numbered,evidenceError } = require('./evidence.cjs');
 const { options, version, versions, legacyVersion, ensure, evaluateAnswer, summarize, select, detect } = require('./suite.cjs');
 
 function newRow(item, total) {
@@ -76,11 +77,14 @@ function importedReport(data) {
         ensure(typeof e?.tool==='string' && e.tool.length<=64 && typeof e.path==='string' &&
           e.path.length<=250 && typeof e.ok==='boolean','Harness 工具记录无效');
         const event={tool:e.tool,path:e.path,ok:e.ok};
-        if (q.group) {
+        if (numbered(q)) {
           ensure(Number.isInteger(e.round) && e.round>=1 && e.round<=(q.turns?.length||1) &&
             Number.isInteger(e.step) && e.step>=1 && e.step<=h.turns,'工具调用轮次无效');
           Object.assign(event,{round:e.round,step:e.step});
-          if (e.tool==='search_files') event.query=label(e.query,256);
+          if (e.tool==='search_files') {
+            if (current(q) && e.ok) ensure(typeof e.query==='string' && e.query.length<=256,'检索参数无效');
+            event.query=label(e.query,256);
+          }
           if (e.tool==='edit_file') {
             ensure([e.before,e.after].every(v=>typeof v==='string' && v.length<=4096),'编辑内容无效');
             Object.assign(event,{before:e.before,after:e.after});
@@ -101,6 +105,12 @@ function importedReport(data) {
         ensure(Array.isArray(h.responses) && h.responses.length<=q.turns.length &&
           h.responses.every(s=>typeof s==='string' && s.length<=32768),'多轮回复无效');
         clean.harness.responses=h.responses;
+      }
+      // Empty or truncated answers can be genuine zeroes. Never promote an
+      // impossible transcript to a completed attempt with a positive score.
+      if (current(q) && h.events.length && !['length','max_tokens'].includes(clean.finishReason)) {
+        const issue=evidenceError(q,clean.harness,toolNames(q),budget(q));
+        ensure(!issue,issue);
       }
     }
     if (q.ctxTarget) {

@@ -61,12 +61,13 @@
   const groupKeys=Object.keys(harnessGroups);
   const groupSize=12;
   const selectedGroups=j=>j?j.groups??['base']:groupKeys;
-  const oldHarness=j=>/^harness-[12]-/.test(j?.suiteVersion);
+  const currentHarness=4;
+  const harnessRevision=j=>Number(/^harness-(\d+)-/.exec(j?.suiteVersion)?.[1])||currentHarness;
   function groupLabel(j) {
     if(!j.groups)return '旧版 v1 · 基础任务 · 12 题';
-    const old=oldHarness(j);
-    const names=j.groups.length===(old?5:groupKeys.length)?'全部分组':j.groups.map(g=>harnessGroups[g]).join(' / ');
-    return (old?'旧版 v2 · ':'v3 · ')+names+' · '+j.groups.length*groupSize+' 题';
+    const revision=harnessRevision(j);
+    const names=j.groups.length===(revision===2?5:groupKeys.length)?'全部分组':j.groups.map(g=>harnessGroups[g]).join(' / ');
+    return (revision<currentHarness?'旧版 ':'')+'v'+revision+' · '+names+' · '+j.groups.length*groupSize+' 题';
   }
   const groupResult=(row,group)=>{
     const h=row.metrics?.harness;
@@ -76,8 +77,19 @@
   const harnessFields=[['passed','通过题数'],['turns','模型调用'],['toolCalls','工具调用'],['toolErrors','工具错误'],
     ['writes','成功写入'],['edits','成功编辑'],['checks','静态检查'],['recoveries','修复题通过']];
   const acceptanceFields=[['checked','运行验收题数'],['passed','运行通过题数'],['cases','隐藏用例执行数']];
+  const unlockNote='多轮任务按轮解锁文件，已解锁的材料可重读。需要写入结果或复检的任务在末轮开放对应工具。';
   const projectNote='多轮项目每题 5 轮。首轮搜索材料，第 3 轮修改配置，第 5 轮修改 JavaScript 并复检。';
-  const acceptanceNote='题内 run_checks 只做静态检查。交卷后，本机用隐藏用例验收与补丁匹配的内置代码。V8 编译运行 JS 和去除类型标注的 TS，SQLite 在内存中执行查询。';
+  const formatNote='配置须保留字段顺序、单行紧凑格式和末尾换行。';
+  function acceptanceNote(job,edits) {
+    const revision=harnessRevision(job);
+    if(revision<3)return '本版仅做静态检查。';
+    const js=!edits||edits.some(e=>/\.[jt]s$/.test(e.path));
+    const sql=!edits||edits.some(e=>e.path.endsWith('.sql'));
+    if(!js&&!sql)return '本题对文件做静态检查，另核对操作记录和答复。';
+    return '题内 run_checks 只做静态检查。'+
+      (revision>=4&&js?'交卷后检查提交的 JS 语法，TS 先去掉类型标注再检查。':'')+
+      '隐藏用例只运行与补丁匹配的内置程序。'+(sql?'SQL 查询在内存中执行。':'');
+  }
   const contextTiers=[131072,262144,524288,1048576];
   const tierName=n=>n===1048576?'1M':n/1024+'K';
   const status = {
@@ -526,12 +538,15 @@
       return `<span class="b-badge" data-state="${ok?'ok':'unsupported'}">${ok?'本机 DSH 已就绪':'未检测到兼容的 DSH'} ${escape(d.dsh?.version)}</span>`;
     }
     function harnessNote(job,groups){
-      if(oldHarness(job))return job.groups?'旧版 v2 按原分组独立排名。该版本只做静态检查。':'旧版 12 题按原规则计分，单独排名。';
+      const revision=harnessRevision(job);
+      if(revision<3)return job.groups?'旧版 v2 按原分组独立排名。该版本只做静态检查。':'旧版 12 题按原规则计分，单独排名。';
       return [
+        revision===3&&'旧版 v3 按原规则单独排名。',
         groups.includes('dialogue')&&'多轮对话每题 3 轮，逐轮判分。',
         groups.includes('repair')&&'自主修复要求先取得失败诊断，再改动文件并复检。',
         groups.includes('project')&&projectNote,
-        groups.some(g=>['code','repair','project'].includes(g))&&acceptanceNote
+        revision>=4&&groups.some(g=>['dialogue','project'].includes(g))&&unlockNote,
+        groups.some(g=>['code','repair','project'].includes(g))&&acceptanceNote(job)
       ].filter(Boolean).join('');
     }
     function harnessTable(){
@@ -798,13 +813,18 @@
         q.type==='choice'?(legacy(version)?'旧版不区分大小写':'仅接受大写字母'):
         q.type==='json'&&!legacy(version)?'不接受重复键':'';
       const files=q.files?Object.entries(q.files):[];
+      const staged=q.turns?.length&&harnessRevision(job)>=4;
       return `${image}${q.context?`<details><summary>${q.ctxTarget?'查看合成日志节选':'阅读原文'}</summary><pre>${escape(q.context)}</pre></details>`:''}
         ${q.turns?.length?q.turns.map((turn,i)=>`<div class="b-dialogue">
           <h4>用户 · 第 ${i+1} 轮</h4><pre>${escape(turn.prompt)}</pre>
           ${harness?`<h4>模型回复</h4><pre>${escape(harness.responses?.[i]||'未收到回复')}</pre>`:''}
         </div>`).join(''):`<pre>${escape(q.prompt)}</pre>`}
         ${files.length?`<details><summary>虚拟文件 · ${files.length} 份</summary>
-          ${files.map(([path,text])=>`<h4>${escape(path)}</h4><pre>${escape(text)}</pre>`).join('')}</details>`:''}
+          ${staged?`<p>${unlockNote}</p>`:''}
+          ${files.map(([path,text])=>{
+            const round=staged?q.turns.findIndex(t=>t.requiredReads?.includes(path))+1:0;
+            return `<h4>${round?'第 '+round+' 轮解锁 · ':''}${escape(path)}</h4><pre>${escape(text)}</pre>`;
+          }).join('')}</details>`:''}
         ${q.criteria?.length?`<ol>${q.criteria.map(c=>`<li>${escape(c)}</li>`).join('')}</ol>`:''}
         ${q.answer!==undefined?`<details><summary>查看标准答案${rule?' · '+escape(rule):''}</summary>
           ${q.turns?.length?q.turns.map((turn,i)=>`<h4>第 ${i+1} 轮</h4>
@@ -815,7 +835,7 @@
           ${q.id==='harness-01'?'<p>先读取 active.json，再读取其中指定的配置。</p>':''}
           ${q.id==='harness-04'?'<p>先调用 list_files 查找索引。</p>':''}
           ${q.edits?.length?`<h4>预期修改</h4>
-            <p>${q.group==='repair'?'先运行 run_checks 获取失败诊断，修复后重新检查。':q.group==='project'?projectNote:'完成所有文件修改后运行 run_checks。'}${oldHarness(job)?'本版仅做静态检查。':acceptanceNote}</p>
+            <p>${q.group==='repair'?'先运行 run_checks 获取失败诊断，修复后重新检查。':q.group==='project'?projectNote+(staged?formatNote:''):'完成所有文件修改后运行 run_checks。'}${acceptanceNote(job,q.edits)}</p>
             ${q.edits.map(edit=>`<h4>${edit.round?'第 '+escape(edit.round)+' 轮 · ':''}${escape(edit.path)}</h4>
               <p>${escape(edit.test)} · ${escape(edit.error)}</p>
               ${editPreview(edit.before,edit.after)}
@@ -931,7 +951,7 @@
       if(!h)return '';
       const trace=h.events?.map(e=>{
         const checked=e.tool==='run_checks'&&e.ok&&typeof e.passed==='boolean';
-        const label=checked?(e.passed?'检查通过':'检查未过'):(e.ok?'成功':'失败');
+        const label=checked?(e.passed?'静态检查通过':'静态检查未过'):(e.ok?'成功':'失败');
         const state=checked&&!e.passed?'unverified':e.ok?'ok':'error';
         return `<li>
           ${h.responses?.length>1&&e.round?`<small>第 ${escape(e.round)} 轮</small>`:''}
@@ -1095,14 +1115,15 @@
         </fieldset>
         <p data-b-local hidden>20 道等权题覆盖显存与量化、上下文与用量、运行监测、离线工作流和服务与代码。成绩独立于能力总榜。</p>
         <fieldset data-b-harness class="b-stack b-tiers" hidden disabled>
-          <legend>DeepSeek Harness 端到端评测</legend>
+          <legend>DeepSeek Harness v${currentHarness} 端到端评测</legend>
           <div class="b-flex b-between"><div class="b-flex">${dshStatus()}<b data-b-group-count aria-live="polite"></b></div>
             ${btn('toggle-groups','全选 / 清空','','','b-flat')}</div>
           <div class="b-tier-options b-group-options">${Object.entries(harnessGroups).map(([g,label])=>`<label class="b-check">
             <input type="checkbox" name="groups" value="${g}" data-b-change="start-group" checked>
             <span>${label}<small>${groupSize} 题${g==='project'?' · 每题 5 轮':g==='dialogue'?' · 每题 3 轮':''}</small></span></label>`).join('')}</div>
-          <p>默认全选，分组不同的任务分开排名。基础任务每题最多调用模型 12 次，其他任务最多 24 次。单题时限覆盖全部轮次。${projectNote}</p>
-          <p>关闭思考。模型仅读写虚拟项目文件，不更改日常 DSH 配置。${acceptanceNote}</p>
+          <p>默认全选，按版本和分组分别排名。基础任务每题最多调用模型 12 次，其他任务最多 24 次。单题时限覆盖全部轮次。</p>
+          <p>${projectNote}${formatNote}${unlockNote}</p>
+          <p>关闭思考。模型仅读写虚拟项目文件，不更改日常 DSH 配置。${acceptanceNote()}</p>
           ${d.dsh?.available?'':'<p class="b-error">请先安装兼容的 DeepSeek Harness 并刷新。当前仍可选择其他模式直测模型。</p>'}
         </fieldset>
         <p>运行期间会占用本机 GPU 和内存，每秒读取一次显卡功耗及温度，并保存采样与原始回答。仅性能测试参与能效排名。思考设置以引擎实际支持为准。</p>
@@ -1198,6 +1219,7 @@
       show('导入评测报告',`<form class="b-stack" data-b-form="import">
         <p>选择另一台设备导出的 JSON 报告（最多 32 MiB）。仅接受已完成、未完成或已取消的任务。导入前会验证显卡分组，导入后仅供查看。</p>
         <p>支持题库 ${escape((d.versions||[d.version]).join('、'))}。旧版答卷按原题和原规则重新评分，与新版分榜展示。</p>
+        <p>Harness v4 会核对工具调用的成功记录、文件可见范围和轮次顺序。记录一致无法证明报告来源，请只导入可信文件。</p>
         <input name="report" type="file" accept="application/json,.json" required aria-label="评测报告">
         <div class="b-flex b-end">${btn('close','取消')}<button type="submit" class="b-primary">确认导入</button></div>
       </form>`);

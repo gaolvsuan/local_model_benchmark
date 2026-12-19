@@ -13,6 +13,7 @@ const { ensure, settings } = require('./suite.cjs');
 const { tokenUsage } = require('./usage.cjs');
 const { reportedTokens } = require('./drivers.cjs');
 const { operations, fingerprint, rulesFor, budget, toolNames } = require('./projects.cjs');
+const { releases,numbered } = require('./evidence.cjs');
 
 const supported = '0.3.0-rc.4';
 const root = path.join(os.homedir(),'AppData/Local/Programs/DeepSeek Harness');
@@ -49,10 +50,36 @@ function detectDSH() {
   } catch { return {available:false,version:''}; }
 }
 
+// Only the current release goes into the tools' filesystem. Keep later
+// materials in the dialogue controller, outside the serialized first fixture.
+function toolFrames(q) {
+  const schedule=releases(q),tools=toolNames(q),rules=rulesFor(q);
+  if (!schedule) return [{files:q.files,output:q.write?.path,...(q.group && {tools,rules})}];
+  return schedule.map(({paths,edits,final},i)=>({
+    ...(i===0 && {tools}),stage:i+1,final,edits,
+    files:Object.fromEntries(paths.map(p=>[p,q.files[p]])),
+    rules:Object.fromEntries(edits.map(p=>[p,rules[p]])),
+    ...(final && q.write && {output:q.write.path}),
+  }));
+}
+
 // This function is serialized as a standalone local DSH plugin. No code,
 // filenames or expected answers supplied by the user/model are interpolated.
 function installTools(ctx,defineTool,fixture) {
   const files = new Map(Object.entries(fixture.files));
+  const rules=fixture.stage ? {...fixture.rules} : fixture.rules;
+  let active=fixture;
+  // This function is called by the trusted dialogue controller only. Never
+  // expose an advance tool or take a round number from a model argument.
+  function advance(frame) {
+    if (!active.stage || active.final || frame.stage!==active.stage+1) throw Error('Invalid turn');
+    for (const [p,text] of Object.entries(frame.files)) {
+      if (files.has(p)) throw Error('Duplicate turn material');
+      files.set(p,text);
+    }
+    Object.assign(rules,frame.rules);
+    active=frame;
+  }
   const path = {type:'string',required:true};
   function add(name,description,parameters,run) {
     if (!(fixture.tools || ['list_files','read_file','write_json']).includes(name)) return;
@@ -63,31 +90,37 @@ function installTools(ctx,defineTool,fixture) {
         return run(args);
       }}));
   }
-  add('list_files','列出本题虚拟工作区内的全部路径。',{},()=>JSON.stringify([...files.keys()]));
+  add('list_files',fixture.stage?'列出本轮及之前已开放的虚拟文件。':'列出本题虚拟工作区内的全部路径。',{},()=>JSON.stringify([...files.keys()]));
   add('read_file','按清单中的相对路径读取虚拟文件。',{path},args=>{
     if (!files.has(args.path)) throw Error('Unknown virtual file');
     return files.get(args.path);
   });
   add('write_json','将 JSON 对象或数组写入指定输出路径。只读题禁止写入。',{path,value:{type:'json',required:true}},args=>{
     const data = JSON.stringify(args.value);
-    if (args.path !== fixture.output || files.has(args.path) || !args.value ||
+    if (!active.output || args.path !== active.output || files.has(args.path) || !args.value ||
         typeof args.value !== 'object' || data.length>4096) throw Error('Write refused');
     files.set(args.path,data);
     return data;
   });
-  const op=operations(files,fixture.rules,createHash);
+  const op=operations(files,rules,createHash);
   const str={type:'string',required:true};
   add('search_files','按字面子串检索工作区，返回路径、行号和原文。',{query:str},
     args=>JSON.stringify(op.search_files(args)));
   add('edit_file','只编辑已有虚拟源码。before 为文件中唯一的原文，after 为替换文本。单次最多 4096 字符。',
-    {path,before:str,after:str},args=>JSON.stringify(op.edit_file(args)));
-  add('run_checks','检查项目当前内容。返回静态验收结果和失败诊断。隐藏用例在交卷后执行。',{},
-    ()=>JSON.stringify(op.run_checks()));
+    {path,before:str,after:str},args=>{
+      if (active.stage && !active.edits.includes(args.path)) throw Error('Path not editable');
+      return JSON.stringify(op.edit_file(args));
+    });
+  add('run_checks',fixture.stage?'末轮开放静态验收，隐藏用例在交卷后执行。':'检查项目当前内容。返回静态验收结果和失败诊断。隐藏用例在交卷后执行。',{},()=>{
+    if (active.stage && !active.final) throw Error('Checks not available yet');
+    return JSON.stringify(op.run_checks());
+  });
+  return advance;
 }
 
 // DSH's built-in headless launcher exits after one turn. Mount a small
 // driver for multi-turn tasks, keeping the original DSH Agent and tool loop.
-async function dialogue(ctx,createUserMessage,installModelSelection) {
+async function dialogue(ctx,createUserMessage,installModelSelection,workspace) {
   await ctx.get('loader')?.await();
   let input='';
   process.stdin.setEncoding('utf8');
@@ -117,7 +150,9 @@ async function dialogue(ctx,createUserMessage,installModelSelection) {
       send({type:'tool_result',callId:m.toolCallId,status:m.isError?'error':'completed',result:text(m.content)});
     }
   });
-  for (const [i,message] of messages.entries()) {
+  for (const [i,entry] of messages.entries()) {
+    if (entry.release) workspace.advance(entry.release);
+    const message=typeof entry==='string'?entry:entry.prompt;
     reason=undefined;
     answer='';
     send({type:'status',phase:'turn_start',turn:i+1});
@@ -131,29 +166,32 @@ async function dialogue(ctx,createUserMessage,installModelSelection) {
   ctx.get('appExit')(0);
 }
 
-function makeProfile(home,q,ctx,port) {
+function makeProfile(home,q,ctx,port,frames=toolFrames(q)) {
   const dir = path.join(home,'profiles/bench');
   fs.mkdirSync(dir,{recursive:true});
   const put = (name,value)=>fs.writeFileSync(path.join(dir,name),JSON.stringify(value));
   put('package.json',{name:'dsh-profile-bench',private:true,dependencies:{},dsh:{profile:{bundles:[]}}});
   const tools=toolNames(q);
-  put('fixture.json',{files:q.files,output:q.write?.path,...(q.group && {tools,rules:rulesFor(q)})});
+  put('fixture.json',frames[0]);
+  fs.writeFileSync(path.join(dir,'workspace.mjs'),'export const workspace={};\n');
   const toolsURL = pathToFileURL(path.join(modules,'dsh-tools/lib/index.js')).href;
   const llmURL = pathToFileURL(path.join(modules,'dsh-llm/lib/index.js')).href;
   fs.writeFileSync(path.join(dir,'bench-tools.mjs'),[
     "import {defineTool} from "+JSON.stringify(toolsURL)+";",
     "import {createHash} from 'node:crypto';",
     "import fixture from './fixture.json' with {type:'json'};",
+    "import {workspace} from './workspace.mjs';",
     "export const name='bench-tools', inject=['tools'];",
     fingerprint.toString(),operations.toString(),installTools.toString(),
-    'export function apply(ctx){installTools(ctx,defineTool,fixture)}',
+    'export function apply(ctx){workspace.advance=installTools(ctx,defineTool,fixture)}',
   ].join('\n'));
   if (q.turns) fs.writeFileSync(path.join(dir,'dialogue.mjs'),[
+    "import {workspace} from './workspace.mjs';",
     "import {createUserMessage} from "+JSON.stringify(llmURL)+";",
     "import {installModelSelection} from "+JSON.stringify(pathToFileURL(path.join(modules,'dsh-agent/lib/index.js')).href)+";",
     "export const name='bench-dialogue', inject=['agents','sessions','agentDefaultModel'];",
     dialogue.toString(),
-    "export function apply(ctx){void dialogue(ctx,createUserMessage,installModelSelection).catch(e=>{console.error(e.message);ctx.get('appExit')(1)})}",
+    "export function apply(ctx){void dialogue(ctx,createUserMessage,installModelSelection,workspace).catch(e=>{console.error(e.message);ctx.get('appExit')(1)})}",
   ].join('\n'));
   const plugin = (id,config)=>({id,name:'@deepseek-ai/dsh-'+id,config});
   const provider = {displayName:'Local benchmark',api:'openai-completions',apiKeyEnv:'BENCH_KEY',
@@ -234,7 +272,7 @@ function readEvents(stdout,turns,overLimit=false,q={}) {
     if (packet.type==='tool_call') {
       ensure(!calls.has(packet.callId) && events.length<64,'Harness 工具调用记录异常');
       const event={tool:String(packet.tool).slice(0,64),path:String(packet.input?.path??'').slice(0,250),ok:false};
-      if (q.group) Object.assign(event,{round,step});
+      if (numbered(q)) Object.assign(event,{round,step});
       if (event.tool==='search_files') event.query=String(packet.input?.query??'').slice(0,256);
       if (event.tool==='edit_file') {
         event.before=String(packet.input?.before??'').slice(0,4096);
@@ -301,7 +339,8 @@ async function runHarness(endpoint,engine,job,q,signal,onUsage,exchange=localReq
     signal.throwIfAborted();
     server.listen(0,'127.0.0.1');
     await once(server,'listening');
-    makeProfile(home,q,job.ctx,server.address().port);
+    const frames=toolFrames(q);
+    makeProfile(home,q,job.ctx,server.address().port,frames);
     const cwd=path.join(home,'work');
     fs.mkdirSync(cwd);
     signal.throwIfAborted();
@@ -314,7 +353,8 @@ async function runHarness(endpoint,engine,job,q,signal,onUsage,exchange=localReq
     const instructions=q.edits ? '\n先读完所需文件再编辑。用 edit_file 进行唯一原文替换，保持其余代码不变。最后一次编辑后须再单独调用 run_checks 并通过。' +
       (q.group==='repair'?'先单独运行 run_checks，收到失败诊断后再开始修复。':'') :
       q.searches?'\n先单独列目录，依次单独搜索，再读取所需文件。读完材料后方可写入。':'';
-    child.stdin.end(q.turns ? JSON.stringify(q.turns.map(t=>t.prompt)) : q.prompt+instructions,'utf8');
+    child.stdin.end(q.turns ? JSON.stringify(q.turns.map((t,i)=>frames[i]?.stage && i
+      ? {prompt:t.prompt,release:frames[i]} : t.prompt)) : q.prompt+instructions,'utf8');
     let stdout='',stderr='';
     child.stdout.setEncoding('utf8').on('data',data=>{
       if (stdout.length>4194304) terminate();
@@ -337,4 +377,4 @@ async function runHarness(endpoint,engine,job,q,signal,onUsage,exchange=localReq
       fs.rmSync(home,{recursive:true,force:true,maxRetries:3,retryDelay:80});
   }
 }
-module.exports={detectDSH,runHarness,readEvents,rollup,makeProfile,supported,installTools};
+module.exports={detectDSH,runHarness,readEvents,rollup,makeProfile,supported,installTools,toolFrames};

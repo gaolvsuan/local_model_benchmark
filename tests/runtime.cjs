@@ -23,7 +23,7 @@ test('v2 按原指纹复核，60 题或任意原分组仍可导入，不能向�
   const legacy=options(saved,true);
   assert.equal(legacy.suiteVersion,v2);
   assert.equal(select(legacy).length,60);
-  assert.match(options(saved).suiteVersion,/^harness-3-/);
+  assert.match(options(saved).suiteVersion,/^harness-4-/);
   assert.throws(()=>options({...saved,groups:['project']},true));
   for(const chosen of [groups,['code']]){
     const data=report({...legacy,groups:chosen});
@@ -34,6 +34,9 @@ test('v2 按原指纹复核，60 题或任意原分组仍可导入，不能向�
     assert.equal(old.job.rows[0].metrics.harness.runtime,undefined);
     assert.equal(importedReport(old).job.total,chosen.length*12);
     data.job.suiteVersion=options(cfg).suiteVersion;
+    // A v4 base trace also has model-step numbers, absent in v2.
+    for (const a of data.answers) if (+a.question.slice(-2)<=12)
+      a.harness.events.forEach((e,i)=>Object.assign(e,{round:1,step:i+1}));
     const current=importedReport(data);
     assert.equal(current.answers.find(a=>a.question==='harness-26').score,0);
     assert.ok(current.job.rows[0].score<100);

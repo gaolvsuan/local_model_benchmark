@@ -6,7 +6,8 @@ const { isDeepStrictEqual } = require('node:util');
 const { energyMetrics } = require('./energy.cjs');
 const { tokenUsage } = require('./usage.cjs');
 const context = require('./context.cjs');
-const {groups,groupOf,verifyProject}=require('./projects.cjs');
+const {groups,groupOf,verifyProject,toolNames,budget}=require('./projects.cjs');
+const {current,evidenceError}=require('./evidence.cjs');
 const {makeValidator}=require('./runtime-checks.cjs');
 
 class InputError extends Error {
@@ -73,10 +74,12 @@ ensure('harness-1-'+sha([baseHarness,settings,'dsh-native-12-v1']).slice(0,10)==
 const v2Harness='harness-2-f21a6e3abc';
 const v2Tasks=harness.slice(0,60);
 ensure('harness-2-'+sha([v2Tasks,settings,'dsh-project-24-v2']).slice(0,10)===v2Harness,'第 2 版 Harness 题库不匹配');
-const rubric=['projects.cjs','runtime-checks.cjs','project-cases.cjs'].map(file=>
+const v3Harness='harness-3-d58010165e';
+ensure(sha(harness)==='495b4432e3a983d4198737927bd47eb84dbbbb366d97ce1990b5cc7b6fee1ba2','第 3 版 Harness 题库不匹配');
+const rubric=['projects.cjs','runtime-checks.cjs','project-cases.cjs','evidence.cjs','dsh.cjs'].map(file=>
   fs.readFileSync(path.join(__dirname,file),'utf8').replaceAll('\r\n','\n'));
 const suites = {
-  harness:'harness-3-' + sha([bank.harness,settings,'dsh-project-24-v3',rubric]).slice(0,10),
+  harness:'harness-4-' + sha([bank.harness,settings,'dsh-project-24-v4',rubric]).slice(0,10),
   local:'local-1-' + sha([bank.local,settings,'strict-v2']).slice(0,10),
   context:'context-1-' + sha([probes,settings,'usage-98-v1',
     fs.readFileSync(path.join(__dirname,'context.cjs'),'utf8').replaceAll('\r\n','\n')]).slice(0,10),
@@ -107,11 +110,12 @@ function options(input, saved=false) {
     const common={profile,mode,ctx,timeout,thinking,repeats,harnessEngine:'dsh'};
     if (saved && input.suiteVersion===oldHarness && input.groups===undefined) return {...common,suiteVersion:oldHarness};
     const v2=saved && input.suiteVersion===v2Harness;
+    const v3=saved && input.suiteVersion===v3Harness;
     const allowed=v2?groups.slice(0,5):groups;
     const chosen=input.groups===undefined && !saved ? allowed : input.groups;
     ensure(Array.isArray(chosen) && chosen.length>0 && chosen.length<=allowed.length &&
       chosen.every(g=>allowed.includes(g)) && new Set(chosen).size===chosen.length,'请选择有效的 Harness 题组');
-    return { ...common,groups:allowed.filter(g=>chosen.includes(g)),suiteVersion:v2?v2Harness:suites.harness };
+    return { ...common,groups:allowed.filter(g=>chosen.includes(g)),suiteVersion:v2?v2Harness:v3?v3Harness:suites.harness };
   }
   return { profile, mode, ctx, timeout, thinking, repeats, ...(suites[mode] && {suiteVersion:suites[mode]}) };
 }
@@ -119,7 +123,12 @@ function options(input, saved=false) {
 function select(job) {
   const source = bankFor(job.version);
   if (Object.hasOwn(suites,job.mode)) {
-    if (source===bank && job.mode==='harness' && job.suiteVersion===oldHarness && job.groups===undefined) return baseHarness;
+    if (source===bank && job.mode==='harness' && job.suiteVersion===oldHarness && job.groups===undefined)
+      return baseHarness.map(q=>({...q,legacyHarness:true}));
+    if (source===bank && job.mode==='harness' && job.suiteVersion===v3Harness) {
+      const config=options(job,true);
+      return harness.filter(q=>config.groups.includes(groupOf(q))).map(q=>({...q,harnessV3:true}));
+    }
     if (source===bank && job.mode==='harness' && job.suiteVersion===v2Harness) {
       const config=options(job,true);
       return v2Tasks.filter(q=>config.groups.includes(groupOf(q))).map(q=>({...q,legacyHarness:true}));
@@ -194,14 +203,23 @@ function workflowError(q, h) {
   if (!h) return '缺少 Harness 轨迹';
   if (q.group) return verifyProject(q,h,grade,files=>{
     if (q.legacyHarness) return;
-    const result=validateCode(q.id,files);
+    const result=validateCode(q.id,files,q.harnessV3===true);
     if (!result) return;
     h.runtime=result;
     if (!result.passed) return result.error || '未通过隐藏运行用例';
   });
+  const invalid=evidenceError(q,h,toolNames(q),budget(q));
+  if (invalid) return invalid;
   const first = (tool,path) => h.events.findIndex(e => e.ok && e.tool===tool && (path===undefined || e.path===path));
   const reads = q.requiredReads.map(p=>first('read_file',p));
   if (reads.includes(-1)) return '缺少必读材料';
+  if (current(q)) {
+    const steps=reads.map(i=>h.events[i].step);
+    if (['harness-01','harness-02','harness-04','harness-06','harness-08','harness-12'].includes(q.id) &&
+        steps.slice(1).some(step=>step<=steps[0])) return '需先读取指向其他材料的文件';
+    if (q.id==='harness-04' && !(h.events[first('list_files')]?.step<steps[0])) return '未先查找索引';
+    if (q.write && !(h.events[first('write_json',q.write.path)]?.step>Math.max(...steps))) return '需读完材料再写入';
+  }
   if (q.id === 'harness-01' && reads[0] > reads[1]) return '未先读取生效配置';
   if (q.id === 'harness-04' && (first('list_files') < 0 || first('list_files') > reads[0])) return '未先查找索引';
   if (h.events.some(e => !['list_files','read_file','write_json'].includes(e.tool))) return '调用未授权工具';
@@ -305,7 +323,7 @@ function summarize(row, answers, job) {
         Object.assign(metrics.harness,{groups:stats,checks:events.filter(e=>e.tool==='run_checks' && e.ok).length,
           edits:events.filter(e=>e.tool==='edit_file' && e.ok).length,recoveries:stats.repair?.passed??0});
         const validated=ok.map(a=>a.harness.runtime).filter(Boolean);
-        if (job.suiteVersion===suites.harness && validated.length) metrics.harness.runtime={
+        if ([v3Harness,suites.harness].includes(job.suiteVersion) && validated.length) metrics.harness.runtime={
           checked:validated.length,passed:validated.filter(r=>r.passed).length,cases:validated.reduce((n,r)=>n+r.cases,0),
         };
       }
