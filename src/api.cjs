@@ -1,7 +1,8 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const { InputError, ensure } = require('./suite.cjs');
+const { InputError, ensure, bankFor } = require('./suite.cjs');
+const { demoRequest } = require('./demo.cjs');
 const { Runner } = require('./runner.cjs');
 const { Store } = require('./store.cjs');
 const { luma } = require('./drivers.cjs');
@@ -51,6 +52,12 @@ function service(driver, file = path.resolve(__dirname, '../results/benchmark.sq
       try {
         ensure(req.method === 'GET' || (req.method === 'POST' && req.headers.origin === origin), '只允许同源请求', 403);
         const action = route.slice('/api/bench/'.length);
+        // A demo-only session must not initialize SQLite or inspect the local driver.
+        if (action === 'demo' || action.startsWith('demo/')) {
+          ensure(req.method === 'GET', '演示模式只允许读取模拟数据', 405);
+          const result = action === 'demo/bank' ? bankFor() : demoRequest(action);
+          return json(res, result);
+        }
         const data = req.method === 'POST' ? await readBody(req, action) : {};
         runner ??= new Runner(driver, new Store(file));
         json(res, await runner.request(req.method, action, data));

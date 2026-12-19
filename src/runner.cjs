@@ -1,5 +1,6 @@
 'use strict';
-const { InputError, ensure, version, versions, legacyVersion, bankFor, profiles, categories, options, prompt, evaluateAnswer, select, summarize } = require('./suite.cjs');
+const { InputError, ensure, version, versions, bankFor, profiles, categories, options, prompt, evaluateAnswer, select, summarize } = require('./suite.cjs');
+const { tokenFields } = require('./usage.cjs');
 const { create, importedReport } = require('./reports.cjs');
 const { completion } = require('./drivers.cjs');
 const { Monitor } = require('./monitor.cjs');
@@ -153,14 +154,15 @@ class Runner {
           const timeout = AbortSignal.timeout(job.timeout * 1000);
           const a = { model: row.model, question: q.id, output: '', score: null, status: 'ok' };
           const previous = list.get(q.id);
-          if (previous && job.version !== legacyVersion) {
+          if (previous) {
             const { status, error, elapsedMs } = previous;
-            a.failedAttempts = [...(previous.failedAttempts || []), { status, error, elapsedMs }];
+            a.failedAttempts = [...(previous.failedAttempts || []), { status, error, elapsedMs, ...tokenFields(previous) }];
           }
           const content = prompt(q);
           monitor.begin();
           try {
-            const result = await this.infer(endpoint, row.engine, job, content, AbortSignal.any([signal, timeout]));
+            const result = await this.infer(endpoint, row.engine, job, content, AbortSignal.any([signal, timeout]),
+              undefined, usage => Object.assign(a, usage));
             if (signal.aborted) break;
             Object.assign(a, result);
           } catch (e) {

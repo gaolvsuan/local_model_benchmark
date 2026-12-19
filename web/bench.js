@@ -14,6 +14,8 @@
     matrix:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     perf:'M3 17a10 10 0 1 1 18 0M12 14l5-6m-6 7a1 1 0 1 0 2 0 1 1 0 1 0-2 0M5 19h14',
     energy:'M13 2L4 14h7l-1 8 10-13h-8z',
+    usage:'M4 7l8-4 8 4-8 4zM4 12l8 4 8-4M4 17l8 4 8-4',
+    demo:'M3 4h18v13H3zM10 8l5 2.5-5 2.5zM8 21h8m-4-4v4',
     compare:'M3 7h17l-4-4m5 14H4l4 4',
     bank:'M4 4h5v16H4zM12 6l5-1 3 14-5 1zM5 8h4m5 1 3-.6',
     history:'M3 4v5h5M3 9a9 9 0 1 1 .4 7M12 7v6l3 2',
@@ -47,7 +49,7 @@
   };
 
   const pages = {
-    rank:'排行总榜', matrix:'分类成绩', perf:'性能榜', energy:'能效榜', compare:'横向对比', bank:'题库', history:'评测记录'
+    rank:'能力总榜', matrix:'分类成绩', perf:'性能榜', energy:'能效榜', usage:'Token 用量', compare:'横向对比', bank:'题库', history:'评测记录'
   };
   const modes = {quick:'快速 · 20 题',standard:'标准 · 100 题',deep:'深度 · 300 题',performance:'性能测试'};
   const status = {
@@ -70,9 +72,9 @@
   const source = j => j.imported?'<span class="b-badge">导入</span>':'';
   const modelLabel = (r,j,showDevice=false) => `<div class="b-model"><b>${escape(r.name)}</b>
     <small>${escape([showDevice&&hardwareName(j.profile),r.engine,r.quant].filter(Boolean).join(' · '))} ${j?source(j):''}</small>
-    ${j?`<small>${escape(runtimeText(r,j)||'未记录运行参数')}</small>`:''}</div>`;
+    ${j&&!j.demo?`<small>${escape(runtimeText(r,j)||'未记录运行参数')}</small>`:''}</div>`;
   const badge = s => `<span class="b-badge" data-state="${escape(s)}">${escape(status[s] || s)}</span>`;
-  const canAct = (d,profile) => d.detected === profile && d.models.length>0 && !d.active;
+  const canAct = (d,profile) => !d.demo && d.detected === profile && d.models.length>0 && !d.active;
   const viewer = d => !d.integrated && !d.models.length;
   const table = (heads,body) => `<div class="b-scroll"><table><thead><tr>${heads.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
   const stats = [
@@ -87,6 +89,29 @@
     ['powerSamples','功耗样本',0,0],['tempSamples','温度样本',0,0],['coveragePct','功耗覆盖率 %',2,0]
   ];
   const powerSource = row => ({instant:'瞬时采样',draw:'驱动功耗',mixed:'混合来源'})[row.metrics?.powerSource] || '—';
+  const usageFields=[
+    ['totalTokens','合计',0],['inputTokens','输入',0],['tokens','输出',0],['cachedTokens','缓存输入',0],
+    ['uncachedTokens','未缓存输入',0],['reasoningTokens','思考',0],['avgTokens','平均每次',1],['cachePct','缓存命中率 %',1]
+  ];
+  const countTokens=n=>Number.isFinite(n)?n.toLocaleString('zh-CN'):'—';
+  const coverageKey=k=>k==='avgTokens'?'totalTokens':k==='cachePct'?'uncachedTokens':k;
+  const coverage=(u,k='totalTokens')=>u?.requests?`${u.counts[coverageKey(k)]}/${u.requests}`:'—';
+  function usageValue(u,k,n=0){
+    const value=u?.[k];
+    if(!Number.isFinite(value))return '—';
+    const partial=u.counts[coverageKey(k)]<u.requests;
+    const label=n?fmt(value,n):countTokens(value);
+    return label+(partial?' *':'');
+  }
+  function jobTokens(job){
+    let total=0,count=0,requests=0;
+    for(const r of job.rows){
+      const u=r.metrics?.usage;
+      requests+=u?.requests??r.done;
+      if(Number.isFinite(u?.totalTokens)){total+=u.totalTokens;count+=u.counts.totalTokens}
+    }
+    return count?`${countTokens(total)} token${count<requests?'（部分）':''}`:'';
+  }
   function metric(row,key) {
     const n=row.metrics?.[key];
     return Number.isFinite(n)?(key.endsWith('MiB')?n/1024:n):null;
@@ -178,7 +203,7 @@
       duration+=t.durationMs;
     }
     if(!duration||!series.length) return '';
-    const axis=ms=>ms<60000?fmt(ms/1000,1)+'s':fmt(ms/60000,1)+'m';
+    const axis=ms=>duration<=180000?fmt(ms/1000,1)+'s':fmt(ms/60000,1)+'min';
     const x=ms=>52+444*ms/duration;
     function lane(col,label,top,color){
       let lo=Infinity,hi=-Infinity,previous=null,segment=0;
@@ -225,18 +250,24 @@
 
   let detach;
   function unmount() { detach?.(); detach=null; }
-  function mount(container,api,toast=()=>{}) {
+  function mount(container,api,toast=()=>{},startDemo=false,onModeChange=()=>{}) {
     unmount();
     container.innerHTML='<div class="bench"><div class="b-shell"><div class="b-empty" role="status">正在读取本地评测记录…</div></div><dialog aria-labelledby="b-dialog-title"></dialog></div>';
     const root=container.querySelector('.bench'), shell=root.querySelector('.b-shell'), dialog=root.querySelector('dialog');
     const $=s=>root.querySelector(s);
-    const call=(path,data)=>api('/api/bench/'+path,data);
+    const call=(path,data,preview=d?.demo??startDemo)=>{
+      if(preview&&data!==undefined) throw Error('演示模式只读');
+      return api('/api/bench/'+(preview?'demo/':'')+path,data);
+    };
+    const demoReports=new Map();
+    const demoTag='<span class="b-demo-tag">模拟数据</span>';
+    let curveModel,realView;
     let d,profile,page='rank',mode='standard',key='',timer,liveExpiry,busy=false,alive=true,ticket=0,modalTicket=0;
     let bank,library='standard',category='',search='',limit=20,questionType='',histAll=false;
     const archives=new Map();
     const supported=v=>v===d.version||d.versions?.includes(v);
     const versionLabel=j=>(j.version===d.version?'':'旧版 ')+j.version;
-    const params=j=>`${versionLabel(j)} · ${j.source==='external'?'外部服务 · GPU 使用未核验':'工作台'} · ${j.ctx/1024}K · ${j.thinking?'思考开':'思考关'} · ${j.timeout}s${j.mode==='performance'?' · ×'+j.repeats:''}`;
+    const params=j=>`${versionLabel(j)} · ${j.demo?'模拟数据':j.source==='external'?'外部服务 · GPU 使用未核验':'工作台'} · ${j.ctx/1024}K · ${j.thinking?'思考开':'思考关'} · ${j.timeout}s${j.mode==='performance'?' · ×'+j.repeats:''}`;
     const successNote=j=>j.version===d.version?'成功率按全部请求计算，含重试。':'旧版成功率仅按每题或每次测试的最终结果计算。';
     let custom=null,sort='score',perfSort='tps',selected=new Set(),cross=false,energyOnly=false;
     const weights=()=>custom||Object.fromEntries(d.categories.map(c=>[c.id,c.weight]));
@@ -259,7 +290,7 @@
       ++modalTicket;
       if (!alive) return;
       delete dialog.dataset.job;
-      dialog.innerHTML=`<div class="b-flex b-between"><h2 id="b-dialog-title">${escape(title)}</h2>
+      dialog.innerHTML=`<div class="b-flex b-between"><h2 id="b-dialog-title">${escape(title)} ${d.demo?demoTag:''}</h2>
         ${btn('close','','close','','b-flat','aria-label="关闭"')}</div>
         <div class="b-modal-body">${content}</div><div role="alert" class="b-error"></div>`;
       if (!dialog.open) dialog.showModal();
@@ -278,10 +309,10 @@
       const configs=new Map(jobs.map(j=>[protocol(j),params(j)]));
       if (!configs.has(key)) key=configs.keys().next().value||'';
       return `<div class="b-flex b-controls">
-        ${['perf','energy'].includes(page)?'':`<select aria-label="测试模式" data-b-change="mode">${options(Object.entries(modes).filter(([v])=>v!=='performance'||page==='compare'),mode)}</select>`}
+        ${['perf','energy'].includes(page)?'':`<select aria-label="测试模式" data-b-change="mode">${options(Object.entries(modes).filter(([v])=>v!=='performance'||page==='compare'||page==='usage'),mode)}</select>`}
         ${configs.size?`<select aria-label="评测参数与版本" title="${escape(configs.get(key))}" data-b-change="protocol">${options([...configs],key)}</select>`:''}
-        ${mode!=='performance' ?btn('weights',custom?'自定义权重':'调整权重','weights','','b-flat'):''}
-        ${['rank','perf','energy'].includes(page)?btn('csv','CSV','save','','b-flat',(page==='energy'?energyRows():rows()).length?'':'disabled'):''}
+        ${mode!=='performance'&&page!=='usage' ?btn('weights',custom?'自定义权重':'调整权重','weights','','b-flat'):''}
+        ${['rank','matrix','perf','energy','usage'].includes(page)?btn('csv',d.demo?'模拟 CSV':'CSV','save','','b-flat',(page==='energy'?energyRows():rows()).length?'':'disabled'):''}
       </div>`;
     }
     function device(p) {
@@ -307,13 +338,14 @@
       for(const node of root.querySelectorAll('[data-b-live]'))node.innerHTML=liveReading();
     }
     function notice(){
+      if(d.demo) return `<div class="b-ribbon b-demo-notice b-flex" role="status">${demoTag}<span>虚拟模型与模拟读数 · 不调用推理服务，不写入正式评测记录</span></div>`;
       const job=d.jobs.find(j=>j.id===d.active);
       if (job) {
         const active=job.rows.find(r=>r.status==='running');
         const remaining=(active?.total-active?.done)*active?.metrics.elapsedMs;
         return `<div class="b-ribbon b-flex">${badge(job.status)}
         <span>${hardwareName(job.profile)} · ${modes[job.mode]} · ${escape(versionLabel(job))}　${escape(job.done)}/${escape(job.total)}</span>
-        <span data-b-live>${liveReading()}</span>
+        <span data-b-live>${liveReading()}</span><small>${jobTokens(job)}</small>
         ${meter(job.done,job.total)}${Number.isFinite(remaining)&&remaining>0&&job.mode!=='performance'?`<small>当前配置约余 ${Math.ceil(remaining/60000)} 分钟</small>`:''}
         ${btn('job','查看任务','next',job.id,'b-flat')}</div>`;
       }
@@ -330,26 +362,29 @@
         <div class="b-devices" role="group" aria-label="显卡分榜">${d.profiles.map(device).join('')}</div>
         <div class="b-utilities">
           <div class="b-flex">
-            ${btn('refresh','','refresh','','b-flat','aria-label="刷新" title="刷新"')}
-            ${btn('import','导入','open')+btn('exports','导出','save')+btn('start','新建评测','add','','b-primary',lock?'disabled':'')}
+            ${d.offlineDemo?'<b>4 个虚拟模型</b>':btn('demo',d.demo?'退出演示':'演示模式','demo','','b-demo-switch',d.active?'disabled title="请先等待当前任务结束"':'')}
+            ${d.demo?'':btn('refresh','','refresh','','b-flat','aria-label="刷新" title="刷新"')+
+              btn('import','导入','open')+btn('exports','导出','save')+btn('start','新建评测','add','','b-primary',lock?'disabled':'')}
           </div>
-          <small>${escape(reason||(d.integrated?'工作台':'外部服务 · GPU 使用未核验')+' · '+d.models.length+' 个本地配置')}</small>
+          <small>${d.demo?'只读演示 · 两台设备':escape(reason||(d.integrated?'工作台':'外部服务 · GPU 使用未核验')+' · '+d.models.length+' 个本地配置')}</small>
         </div>
       </div>
       ${notice()}
       <div class="b-sections" role="group" aria-label="评测页面">${tabs}</div>
       <div class="b-flex b-between b-title"><h2>${pages[page]}</h2>${filters}</div>
-      ${({rank:ranking,matrix,perf:performanceTable,energy:energyTable,compare,history,bank:libraryView})[page]()}
-      <div class="b-foot">${escape(d.gpu||(viewer(d)?'未连接推理服务':'未识别本机显卡'))} <span>当前题库 ${escape(d.version)} · 本地评测</span></div>`;
+      ${({rank:ranking,matrix,perf:performanceTable,energy:energyTable,usage:usageTable,compare,history,bank:libraryView})[page]()}
+      <div class="b-foot">${d.demo?'演示模式 · 模拟数据':escape(d.gpu||(viewer(d)?'未连接推理服务':'未识别本机显卡'))} <span>当前题库 ${escape(d.version)} · 本地评测</span></div>`;
+      if(d.demo&&page==='energy') drawDemoCurves();
     }
 
     function notes() {
       const job=d.jobs.find(j=>protocol(j)===key);
       return `<p class="b-caption">${hardwareName(profile)} · ${modes[mode]}。同一版本、相同参数下，每种运行配置只展示最近一次完整成绩。${job&&mode==='performance'?successNote(job):''}${custom&&mode!=='performance'?'按自定义权重计算，原始报告保持原分。':''}</p>`;
     }
-    function modelLink({row,job}) {
+    function modelLink({row,job},withUsage=false) {
+      const u=row.metrics?.usage;
       return `<button class="b-link" type="button" data-b-action="answers" data-v="${escape(job.id)}" data-model="${escape(row.model)}">
-        ${modelLabel(row,job)}</button>`;
+        ${modelLabel(row,job)}${withUsage&&u?.totalTokens!=null?`<small class="b-row-usage">${usageValue(u,'totalTokens')} token</small>`:''}</button>`;
     }
     function categoryPanel() {
       const w=weights(),max=Math.max(...Object.values(w));
@@ -372,7 +407,7 @@
         if (i===0||x!==val(list[i-1].row)) place=i+1;
         return `<div class="b-ranked">
           <span class="b-rank" data-rank="${place}">${Number.isFinite(x)?String(place).padStart(2,'0'):'—'}</span>
-          ${modelLink(v)}${meter(x)}<strong>${fmt(x)}</strong>
+          ${modelLink(v,true)}${meter(x)}<strong>${fmt(x)}</strong>
           ${btn('select',selected.has(v.key)?'已选':'对比','',''+v.key,'b-flat',`aria-pressed="${selected.has(v.key)}"`)}
         </div>`;
       }).join('');
@@ -433,26 +468,68 @@
       list.sort((a,b)=>compareDesc(val(a.row),val(b.row)));
       const heads=['模型',...stats.map(([id,name,,sign])=>
         btn('perf-sort',name+(id===perfSort?(sign===-1?' ↑':' ↓'):''),'',id,'b-flat'))];
+      heads.push('总 token');
       return `<section class="b-card">
         ${list.length?table(heads,list.map(item=>`<tr><td>${modelLink(item)}</td>
-          ${stats.map(([id,,places])=>`<td>${fmt(metric(item.row,id),places)}</td>`).join('')}</tr>`).join('')):
+          ${stats.map(([id,,places])=>`<td>${fmt(metric(item.row,id),places)}</td>`).join('')}<td>${usageValue(item.row.metrics.usage,'totalTokens')}</td></tr>`).join('')):
           empty('未找到性能测试记录','选择性能测试可以单独测量响应延迟、吞吐量及硬件占用。','perf')}
         ${notes()}<p class="b-caption">速率与延迟展示中位数，点选模型查看每档有效样本数。显存、内存和 GPU 利用率为整机采样峰值。缺失值以 — 表示。性能分待标定。</p>
       </section>`;
     }
+    function usageNote(){
+      return '<p class="b-caption">合计只统计同时返回输入和输出计数的请求，含有记录的失败和重试，不含预热。缓存属于输入，思考属于输出，均不重复累加。* 表示部分请求有读数，— 表示缺测。</p>';
+    }
+    function usageTable(){
+      const list=rows();
+      if(!list.length)return `<section class="b-card">${empty('暂无 Token 用量','完成评测或导入报告后，可按模型查看用量。','usage')}</section>`;
+      const heads=['模型',...usageFields.map(([,title])=>title),'完整计数 / 请求'];
+      const lines=list.map(item=>{
+        const u=item.row.metrics.usage;
+        return `<tr><td>${modelLink(item)}</td>${usageFields.map(([k,,n])=>
+          `<td title="有读数的请求 ${coverage(u,k)}">${usageValue(u,k,n)}</td>`).join('')}<td>${coverage(u)}</td></tr>`;
+      }).join('');
+      const paired=list.filter(({row})=>{
+        const u=row.metrics.usage;
+        return u?.totalTokens>0&&u.counts.totalTokens===u.requests;
+      });
+      const max=Math.max(1,...paired.map(x=>x.row.metrics.usage.totalTokens));
+      const bars=paired.map(item=>{
+        const {inputTokens:input,tokens:out,totalTokens:total}=item.row.metrics.usage;
+        return `<div class="b-usage-row">${modelLink(item)}
+          <div class="b-usage-track" role="img" aria-label="输入 ${input}，输出 ${out}">
+            <i style="width:${input/max*100}%"></i><i style="width:${out/max*100}%"></i></div>
+          <b>${countTokens(total)}</b></div>`;
+      }).join('');
+      return `<section class="b-card">
+        ${bars?`<div class="b-padding b-usage-bars"><div class="b-flex b-between"><h3>每个配置的总用量</h3>
+        <small class="b-token-legend"><i></i>输入 <i></i>输出</small></div>${bars}</div>`:''}
+        ${table(heads,lines)}${usageNote()}
+        <p class="b-caption">条形图仅展示计数完整的配置。不同模型的分词方式可能不同。点击模型查看各项统计覆盖的请求数。</p></section>`;
+    }
+    function usagePanel(row){
+      const u=row.metrics?.usage;
+      if(!u?.requests)return '';
+      return `<section class="b-section"><h3>Token 用量 <small>${coverage(u)} 次请求有完整计数</small></h3>
+        <div class="b-usage-details">${usageFields.map(([k,name,n])=>
+          `<div><small>${name}</small><b>${usageValue(u,k,n)}</b><small>${coverage(u,k)} 次</small></div>`).join('')}</div>
+        ${usageNote()}</section>`;
+    }
     function energyTable(){
       const list=energyRows(),best=list.length?metric(list[0].row,'tokensPerJ'):null;
+      if(d.demo&&!list.some(x=>x.row.model===curveModel))curveModel=list[0]?.row.model;
       const headers=['名次 · 模型','能效 tokens/J ↓','Wh / 千 token','平均 / 峰值 W','平均 / 最高 °C',
-        '估算耗电 Wh','功耗 / 温度样本','功耗覆盖率','功耗来源'];
+        '估算耗电 Wh',...(d.demo?['输出 token','报告']:['功耗 / 温度样本','功耗覆盖率','功耗来源'])];
       const lines=list.map(item=>{
         const n=(key,places=1)=>fmt(metric(item.row,key),places);
-        return `<tr><td><div class="b-energy-model">
-          <span class="b-rank" data-rank="${item.place}">${String(item.place).padStart(2,'0')}</span>${modelLink(item)}
+        const current=curveModel===item.row.model;
+        const link=d.demo?`<button class="b-link" type="button" data-b-action="curve" data-v="${escape(item.row.model)}" aria-pressed="${current}">${modelLabel(item.row,item.job)}</button>`:modelLink(item);
+        return `<tr${d.demo?` data-b-curve="${escape(item.row.model)}" class="${current?'b-picked':''}"`:''}><td><div class="b-energy-model">
+          <span class="b-rank" data-rank="${item.place}">${String(item.place).padStart(2,'0')}</span>${link}
           </div></td><td><strong class="b-best">${n('tokensPerJ',4)}</strong>${meter(metric(item.row,'tokensPerJ'),best)}</td>
           <td>${n('whPer1k',4)}</td><td>${n('avgPowerW')} / ${n('peakPowerW')}</td>
           <td>${n('avgTempC')} / ${n('peakTempC')}</td><td>${n('energyWh',4)}</td>
-          <td>${n('powerSamples',0)} / ${n('tempSamples',0)}</td><td>${n('coveragePct',2)}%</td>
-          <td>${escape(powerSource(item.row))}</td></tr>`;
+          ${d.demo?`<td>${usageValue(item.row.metrics.usage,'tokens')}</td><td>${btn('answers','详情','next',item.job.id,'b-flat',`data-model="${escape(item.row.model)}"`)}</td>`:
+            `<td>${n('powerSamples',0)} / ${n('tempSamples',0)}</td><td>${n('coveragePct',2)}%</td><td>${escape(powerSource(item.row))}</td>`}</tr>`;
       }).join('');
       const ranked=new Set(list.map(item=>item.config));
       const ineligible=rows().filter(x=>!ranked.has(x.config));
@@ -462,17 +539,72 @@
           <div class="b-flex"><small>${list.length} 个配置上榜</small>${list.length?btn('page','横向对比','compare','compare','b-secondary'):''}</div>
         </div>
         ${lines?table(headers,lines):empty('暂无可排名的能效记录','运行性能测试，或导入这台设备含功耗和输出 token 数的完整报告。','energy')}
+        ${d.demo?'<p class="b-caption">选择模型查看两张显卡的模拟曲线。每秒采样一次，横轴为各自的累计请求时长。</p></section><section data-b-demo-curves aria-live="polite"></section>':`
         ${ineligible.length?`<details class="b-waiting"><summary>缺少有效能效数据 · ${ineligible.length} 个配置</summary>
          ${ineligible.map(item=>`<div class="b-flex b-between b-line">${modelLink(item)}<small>${escape(powerSource(item.row))} · 未上榜</small></div>`).join('')}</details>`:''}
         <p class="b-caption">按相同协议、配置及功耗来源的最近一份有效结果排序。能效为输出 token 总数除以显卡估算耗能（J），等价于每瓦每秒的输出量。包含输入处理，排除加载、预热和请求之间的空闲时间。点击模型查看曲线。</p>
         <p class="b-caption">每秒采样一次。全部性能请求成功且有输出 token 计数、功耗覆盖完整、来源一致并有至少 3 个有效功耗样本才上榜。显卡读数包含其他程序的负载。请优先比较相同功耗来源的结果。</p>
-      </section>`;
+      </section>`}`;
+    }
+    async function drawDemoCurves(){
+      const host=$('[data-b-demo-curves]'),model=curveModel;
+      if(!host||!model)return;
+      const pair=energyRows(true).filter(x=>x.row.model===model).sort((a,b)=>a.job.profile.localeCompare(b.job.profile));
+      const load=id=>{
+        if(!demoReports.has(id))demoReports.set(id,call('report/'+encodeURIComponent(id)).catch(e=>{demoReports.delete(id);throw e}));
+        return demoReports.get(id);
+      };
+      try{
+        const reports=await Promise.all(pair.map(x=>load(x.job.id)));
+        if(!alive||!host.isConnected||curveModel!==model||!d.demo)return;
+        host.innerHTML=`<div class="b-flex b-between"><h3>功耗与温度</h3><b>${escape(pair[0].row.name)}</b></div>
+          <div class="b-duo">${pair.map(({job,row},i)=>{
+            const a=reports[i].answers.filter(x=>x.model===model),m=row.metrics;
+            const seconds=a.reduce((s,x)=>s+x.telemetry.durationMs,0)/1000;
+            return `<article class="b-card b-padding ${job.profile===profile?'b-current-gpu':''}">
+              <div class="b-flex b-between"><b>${hardwareName(job.profile)} ${hardwareLabel(job.profile)}</b>
+                <small>${m.powerSamples} 个模拟采样点 · ${fmt(seconds)} 秒</small></div>
+              ${telemetryChart(a)}
+              <div class="b-flex b-between b-curve-summary"><span>平均功耗 <b>${fmt(m.avgPowerW)} W</b></span><span>最高温度 <b>${fmt(m.peakTempC)} °C</b></span></div>
+            </article>`;
+          }).join('')}</div>`;
+        host.querySelectorAll('article').forEach((article,i)=>{
+          const svg=article.querySelector('.b-curve'),summary=article.querySelector('.b-curve-summary');
+          if(!svg)return;
+          const points=[],original=summary.innerHTML;
+          let time=0;
+          for(const a of reports[i].answers){
+            if(a.model!==model||a.status!=='ok')continue;
+            for(const [t,w,c] of a.telemetry.samples)points.push([time+t,w,c]);
+            time+=a.telemetry.durationMs;
+          }
+          if(!points.length)return;
+          const line=document.createElementNS('http://www.w3.org/2000/svg','path');
+          line.setAttribute('stroke','#a4b2cb');
+          line.setAttribute('stroke-dasharray','3 3');
+          svg.appendChild(line);
+          svg.addEventListener('pointermove',e=>{
+            const screen=svg.getScreenCTM();
+            if(!screen)return;
+            const at=(new DOMPoint(e.clientX,e.clientY).matrixTransform(screen.inverse()).x-52)/444*time;
+            const [ms,w,c]=points.reduce((p,q)=>Math.abs(at-p[0])<Math.abs(at-q[0])?p:q);
+            const x=52+444*ms/time;
+            line.setAttribute('d',`M${x} 26V90 M${x} 136V200`);
+            summary.innerHTML=`<span>${fmt(ms/1000)} s</span><span>功耗 <b>${fmt(w)} W</b></span><span>温度 <b>${fmt(c)} °C</b></span>`;
+          });
+          svg.addEventListener('pointerleave',()=>{line.removeAttribute('d');summary.innerHTML=original});
+        });
+      }catch(err){if(host.isConnected)host.textContent=err.message}
     }
     function compare() {
       const isPerf=mode==='performance';
       const list=isPerf&&energyOnly?energyRows(cross):rows(cross),chosen=list.filter(x=>selected.has(x.key));
       const fields=isPerf?[...stats,...sensors].map(([id,name,n,dir])=>[name,r=>metric(r,id),n,dir]):
         [['能力分',score,1,1],...d.categories.map(c=>[c.name,r=>r.categories?.[c.id],1,1])];
+      for(const [k,label,n] of usageFields)fields.push([k==='cachePct'?label:label+' token',r=>{
+        const u=r.metrics?.usage;
+        return u?.counts[coverageKey(k)]===u?.requests?u?.[k]:null;
+      },n,0]);
       const comparison=fields.map(([label,get,places,dir])=>{
         const values=chosen.map(({row})=>get(row));
         const best=Math.max(...values.filter(Number.isFinite).map(x=>x*dir));
@@ -499,7 +631,7 @@
 
     function numberedPrompt(q,version=d.version) {
       const image=/^V0[1-6]\.svg$/.test(q.image||'')?
-        `<img src="/bench/vision/${q.image}" alt="${escape(q.name)}" loading="lazy">`:'';
+        `<img src="${escape(d.offlineDemo?d.images[q.image]:'/bench/vision/'+q.image)}" alt="${escape(q.name)}" loading="lazy">`:'';
       const fixed=q.type==='number'&&Number.isInteger(q.decimals);
       const ans=q.type==='json'?JSON.stringify(q.answer,null,2):fixed?Number(q.answer).toFixed(q.decimals):[q.answer].flat().join(' 或 ');
       const rule=q.type==='number'?`容差 ${q.tolerance??1e-8}${fixed?'，须保留 '+q.decimals+' 位小数':''}`:
@@ -555,7 +687,7 @@
         (limit<qs.length?btn('more','再显示 20 道','','','b-flat'):'');
     }
     function actions(j){
-      if (j.imported) return '';
+      if (j.demo||j.imported) return '';
       const active=d.active===j.id;
       const canResume=canAct(d,j.profile)&&j.profile===profile&&supported(j.version)&&
         j.source===(d.integrated?'luma':'external')&&j.rows.every(r=>d.models.some(m=>m.id===r.model));
@@ -565,7 +697,7 @@
         (active||j.status==='paused'?btn('cancel','取消任务','stop',j.id,'b-danger'):'');
     }
     function fileButtons(j) {
-      return btn('json','导出 JSON','save',j.id,'b-flat')+btn('job','详情','next',j.id,'b-secondary');
+      return (d.demo?'':btn('json','导出 JSON','save',j.id,'b-flat'))+btn('job','详情','next',j.id,'b-secondary');
     }
     function history(){
       const list=getJobs(),subset=histAll?list:list.slice(0,10);
@@ -578,7 +710,7 @@
             </div>
             <div class="b-flex">${actions(j)}${fileButtons(j)}</div>
           </div>
-          <div class="b-flex b-progress">${meter(j.done,j.total)}<small>${escape(j.done)}/${escape(j.total)}　·　${j.rows.length} 个配置</small></div>
+          <div class="b-flex b-progress">${meter(j.done,j.total)}<small>${escape(j.done)}/${escape(j.total)}　·　${j.rows.length} 个配置　${jobTokens(j)}</small></div>
           <div class="b-flex">${j.rows.map(r=>`<small class="b-tag">${escape(r.name)}　${Number.isFinite(r.score)?fmt(r.score)+' 分':status[r.status]}</small>`).join('')}</div>
           ${j.error?`<p class="b-error">${escape(j.error)}</p>`:''}
         </section>`).join('')}
@@ -593,18 +725,18 @@
     function jobView(j){
       const h=j.hardware||{};
       return `<div class="b-flex">${badge(j.status)}${source(j)}<b>${escape(j.gpu)}</b><small>${date(j.created)}</small></div>
-        <p>${escape(params(j))} · ${escape(j.done)} / ${escape(j.total)}</p>
+        <p>${escape(params(j))} · ${escape(j.done)} / ${escape(j.total)}　${jobTokens(j)}</p>
         ${info([['驱动',h.driver],['CPU',h.cpu],['显存 MiB',h.totalMiB],['内存 MiB',h.ramMiB]])}
         ${j.id===d.active?`<div data-b-live>${liveReading()}</div>`:''}
         ${j.error?`<p class="b-error">${escape(j.error)}</p>`:''}
         ${j.rows.map(r=>`<div class="b-section">
-          <div class="b-flex b-between">${modelLink({job:j,row:r})}${badge(r.status)}
+          <div class="b-flex b-between">${modelLink({job:j,row:r},true)}${badge(r.status)}
           <span>${escape(r.done)} / ${escape(r.total)}　${Number.isFinite(r.score)?fmt(r.score)+' 分':''}</span>
           ${btn('answers',j.mode==='performance'?'场景详情':'查看答卷','next',j.id,'b-secondary',`data-model="${escape(r.model)}"`)}</div>
           ${info(sensors.filter(([k])=>['avgPowerW','peakTempC','tokensPerJ'].includes(k)&&metric(r,k)!==null)
             .map(([k,label,n])=>[label,fmt(metric(r,k),n)]))}
           ${meter(r.done,r.total)}${r.error?`<p class="b-error">${escape(r.error)}</p>`:''}</div>`).join('')}
-        <div class="b-flex">${actions(j)}${btn('json','导出 JSON','save',j.id)}</div>`;
+        <div class="b-flex">${actions(j)}${d.demo?'':btn('json','导出 JSON','save',j.id)}</div>`;
     }
     function scenarios(row,job) {
       const series=row.metrics?.scenarios||[];
@@ -644,6 +776,7 @@
         ${row.error?`<p class="b-error">${escape(row.error)}</p>`:''}
         ${info([...stats.map(([id,name,places])=>[name,fmt(metric(row,id),places)]),['计入请求数',row.metrics?.attempts]])}
         <p class="b-caption">${successNote(j)}成功率反映请求是否成功，与答案正确率分开统计。</p>
+        ${usagePanel(row)}
         ${sensorPanel(row,j,report.answers.filter(a=>a.model===model))}
         ${scenarios(row,j)}
         ${Object.keys(row.categories||{}).length?info(d.categories.map(c=>[c.name,fmt(row.categories?.[c.id])])):''}
@@ -654,7 +787,7 @@
           </select>
         </div>
         <div class="b-outcomes">${answerList('all')}</div>
-        <div class="b-flex">${btn('job','任务详情','history',j.id)}${btn('json','导出整份报告','save',j.id)}</div>`);
+        <div class="b-flex">${btn('job','任务详情','history',j.id)}${d.demo?'':btn('json','导出整份报告','save',j.id)}</div>`);
     }
     function answerList(filter){
       const all=lastReport.answers.filter(a=>a.model===lastModel);
@@ -673,8 +806,10 @@
           <b>${Number.isFinite(a.score)?fmt(a.score,0)+' 分':''}</b><small>${fmt(a.elapsedMs,0)} ms</small></summary>
           ${q?numberedPrompt(q,lastReport.job.version):''}
           ${a.scoreNote?`<p class="b-error">${escape(a.scoreNote)}</p>`:''}
-          ${failures.length?`<h4>重试前的失败记录</h4><ol>${failures.map(f=>`<li>${badge(f.status)} ${fmt(f.elapsedMs,0)} ms　${escape(f.error)}</li>`).join('')}</ol>`:''}
+          ${failures.length?`<h4>重试前的失败记录</h4><ol>${failures.map(f=>`<li>${badge(f.status)} ${fmt(f.elapsedMs,0)} ms　${escape(f.error)}
+            ${info([['输入 tokens',f.inputTokens],['输出 tokens',f.tokens],['缓存 tokens',f.cachedTokens],['思考 tokens',f.reasoningTokens]])}</li>`).join('')}</ol>`:''}
           ${info([['终止原因',a.finishReason],['首 token ms',fmt(a.ttftMs)],['生成 t/s',fmt(a.tps)],['输入 t/s',fmt(a.promptTps)],
+            ['合计 tokens',Number.isFinite(a.inputTokens)&&Number.isFinite(a.tokens)?a.inputTokens+a.tokens:'—'],
             ['输入 tokens',a.inputTokens],['缓存 tokens',a.cachedTokens],['输出 tokens',a.tokens],['思考 tokens',a.reasoningTokens]])}
           <h4>模型输出</h4><pre>${escape(a.output||'—')}</pre>
           ${a.error?`<p class="b-error">${escape(a.error)}</p>`:''}
@@ -725,15 +860,17 @@
       const headers=['显卡','设备分组','时间','模型','引擎','量化','来源','模式','条件','实际运行配置','任务编号'];
       if(energy)headers.unshift('能效名次');
       if(!isPerf)headers.push('能力分',...d.categories.map(c=>c.name+' '+weights()[c.id]+'%'));
-      headers.push('功耗来源',...fields.map(([,label])=>label));
+      headers.push('功耗来源',...fields.map(([,label])=>label),'记录请求数',
+        ...usageFields.flatMap(([key,label])=>[key==='cachePct'?label:label+' token',label+' 有效请求数']));
       const data=(energy?energyRows():rows()).map(({job:j,row:r,place})=>[
         ...(energy?[place]:[]),
-        j.gpu,j.profile,j.created,r.name,r.engine,r.quant,j.imported?'导入':'本机',modes[j.mode],params(j),runtimeText(r,j),j.id,
+        j.gpu,j.profile,j.created,r.name,r.engine,r.quant,j.demo?'模拟数据':j.imported?'导入':'本机',modes[j.mode],params(j),runtimeText(r,j),j.id,
         ...(isPerf?[]:[score(r),...d.categories.map(c=>r.categories?.[c.id])]),
-        powerSource(r),...fields.map(([field])=>metric(r,field))
+        powerSource(r),...fields.map(([field])=>metric(r,field)),r.metrics.usage?.requests,
+        ...usageFields.flatMap(([k])=>[r.metrics.usage?.[k],r.metrics.usage?.counts[coverageKey(k)]])
       ]);
       const csvText=[headers,...data].map(line=>line.map(csvCell).join(',')).join('\r\n');
-      download('luma-'+profile+'-'+(energy?'energy':mode)+'.csv','\uFEFF'+csvText,'text/csv;charset=utf-8');
+      download((d.demo?'DEMO-':'')+'luma-'+profile+'-'+page+'-'+mode+'.csv','\uFEFF'+csvText,'text/csv;charset=utf-8');
     }
     function exportView(){
       const jobs=getJobs();
@@ -743,8 +880,9 @@
           ${btn('json','JSON','save',j.id)}</div>`).join('')||empty('还没有可导出的报告','请先完成评测或导入已有结果。','save')}`);
     }
     async function exportJSON(id){
+      if(d.demo)return;
       const data=await call('report/'+encodeURIComponent(id));
-      if(alive) download('luma-'+data.job.profile+'-'+id+'.json',JSON.stringify(data),'application/json;charset=utf-8');
+      if(alive&&!d.demo&&!data.demo&&!data.job.demo) download('luma-'+data.job.profile+'-'+id+'.json',JSON.stringify(data),'application/json;charset=utf-8');
     }
     function importView(){
       show('导入评测报告',`<form class="b-stack" data-b-form="import">
@@ -779,9 +917,30 @@
       else toast('最多同时对比 4 个配置。');
       draw();
     }
-    async function refresh(force=true){
-      const serial=++ticket,prev=d,next=await call('state');
+    async function toggleDemo(){
+      if(busy||d.active||d.offlineDemo)return;
+      busy=true;
+      try { await refresh(true,!d.demo); }
+      finally { busy=false; }
+    }
+    async function refresh(force=true,preview=d?.demo??startDemo){
+      const serial=++ticket,prev=d,next=await call('state',undefined,preview);
       if(!alive||serial!==ticket) return;
+      if(!!next.demo!==preview||next.jobs.some(j=>!!j.demo!==preview))throw Error('数据来源不一致，请刷新页面');
+      if(prev&&!!prev.demo!==preview){
+        if(preview)realView={page,mode,profile,key,custom,sort,perfSort};
+        close();
+        dialog.replaceChildren();
+        delete dialog.dataset.job;
+        clearFilter();
+        demoReports.clear();
+        lastReport=lastModel=lastQuestions=curveModel=null;
+        histAll=false;custom=null;sort='score';perfSort='tps';
+        mode='standard';page='rank';
+        if(!preview&&realView)({page,mode,profile,key,custom,sort,perfSort}=realView);
+        else profile=preview?profile:undefined;
+        onModeChange(preview);
+      }
       d=next;
       clearTimeout(liveExpiry);
       if(d.live&&Number.isFinite(d.live.ageMs)&&d.live.ageMs<=2500){
@@ -793,7 +952,7 @@
       }
       if(!profile) {
         profile=d.detected||d.profiles[0].id;
-        const recent=getJobs().find(j=>j.rows.some(r=>r.status==='completed'));
+        const recent=!d.demo&&getJobs().find(j=>j.rows.some(r=>r.status==='completed'));
         if(recent) {mode=recent.mode;key=protocol(recent);if(mode==='performance')page='perf'}
       }
       if(force||!prev||prev.active!==d.active||JSON.stringify(prev.jobs)!==JSON.stringify(d.jobs)) {
@@ -814,7 +973,7 @@
       } else if (d.active) updateLive();
     }
     async function runAction(kind,payload) {
-      if (busy) return;
+      if (busy||d.demo) return;
       busy=true;
       try {
         const {id}=await call(kind,payload);
@@ -862,7 +1021,7 @@
       finally {if(submitter)submitter.disabled=false}
     }
     async function click(e) {
-      const target=e.target.closest('button[data-b-action]');
+      const target=e.target.closest('button[data-b-action]')||e.target.closest('[data-b-curve]')?.querySelector('[data-b-action="curve"]');
       if(!target||!root.contains(target)) return;
       e.stopPropagation();
       if(target.disabled||busy) return;
@@ -870,6 +1029,18 @@
       target.disabled=true;
       try {
         switch(action){
+          case 'demo': await toggleDemo();break;
+          case 'curve':
+            if(d.demo){
+              curveModel=v;
+              for(const row of root.querySelectorAll('[data-b-curve]')){
+                const on=row.dataset.bCurve===v;
+                row.classList.toggle('b-picked',on);
+                row.querySelector('[data-b-action="curve"]').setAttribute('aria-pressed',on);
+              }
+              await drawDemoCurves();
+            }
+            break;
           case 'close': close();break;
           case 'refresh': await refresh();break;
           case 'device': profile=v;clearFilter();draw();break;

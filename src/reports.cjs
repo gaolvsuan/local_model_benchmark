@@ -1,6 +1,7 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
 const { readTelemetry, validateWindows } = require('./energy.cjs');
+const { tokenFields } = require('./usage.cjs');
 const { options, version, versions, legacyVersion, ensure, evaluateAnswer, summarize, select, detect } = require('./suite.cjs');
 
 function newRow(item, total) {
@@ -22,6 +23,8 @@ const pick = (o, keys) => Object.fromEntries(keys.map(key => [key, safeNumber(o?
 // Only ingest answer fields we can display. Re-grade all objective answers locally.
 function importedReport(data) {
   const raw = data?.job;
+  ensure(!data?.demo && !raw?.demo && raw?.source !== 'demo' && !String(raw?.id).startsWith('demo-'),
+    '演示报告不能导入正式评测');
   ensure(raw && versions.includes(raw.version) && ['completed', 'incomplete', 'cancelled'].includes(raw.status),
     '只可导入已支持题库版本的已结束评测');
   const config = options(raw);
@@ -52,7 +55,7 @@ function importedReport(data) {
       '答卷格式不正确');
     const clean = { model: a.model, question: q.id, status: a.status, output: a.output,
       error: label(a.error), finishReason: label(a.finishReason),
-      ...pick(a, ['elapsedMs', 'tps', 'promptTps', 'ttftMs', 'tokens', 'inputTokens', 'cachedTokens', 'reasoningTokens']) };
+      ...pick(a, ['elapsedMs', 'tps', 'promptTps', 'ttftMs']), ...tokenFields(a) };
     if (a.telemetry !== undefined) {
       clean.telemetry = readTelemetry(a.telemetry, config.timeout, ensure);
       ensure(clean.elapsedMs == null || clean.telemetry.durationMs + 5 >= clean.elapsedMs,
@@ -61,13 +64,14 @@ function importedReport(data) {
     if (raw.version !== legacyVersion) {
       ensure(a.finishReason == null || typeof a.finishReason === 'string', '异常终止标记');
       ensure(clean.ttftMs == null || clean.elapsedMs == null || clean.ttftMs <= clean.elapsedMs, '首字延迟超过整轮时间');
-      if (a.failedAttempts !== undefined) {
-        ensure(Array.isArray(a.failedAttempts), '重试记录无效');
-        clean.failedAttempts = a.failedAttempts.map(attempt => {
-          ensure(['error', 'timeout'].includes(attempt?.status), '失败记录状态无效');
-          return { status: attempt.status, elapsedMs: safeNumber(attempt.elapsedMs), error: label(attempt.error) };
-        });
-      }
+    }
+    if (a.failedAttempts !== undefined) {
+      ensure(Array.isArray(a.failedAttempts), '重试记录无效');
+      clean.failedAttempts = a.failedAttempts.map(attempt => {
+        ensure(['error', 'timeout'].includes(attempt?.status), '失败记录状态无效');
+        return { status: attempt.status, elapsedMs: safeNumber(attempt.elapsedMs), error: label(attempt.error),
+          ...tokenFields(attempt) };
+      });
     }
     evaluateAnswer(q, clean, job.version);
     return clean;

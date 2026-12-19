@@ -74,6 +74,33 @@
 .bench .b-utilities {display:grid;justify-items:end;gap:7px}
 .bench .b-utilities .b-flex {gap:7px}
 .bench .b-utilities small {text-align:right}
+.bench button.b-demo-switch {color:#ffd18a;border-color:#ffd18a48;background:#ffbd4310}
+.bench button.b-demo-switch:hover {color:#ffdfa9;border-color:#ffd18a96;background:#ffbd431e}
+.bench .b-ribbon.b-demo-notice {background:#e5b2600c;border-color:#e5b26033;color:#e6d9c2}
+.bench .b-demo-tag {font-size:12px;letter-spacing:.03em;font-weight:600;color:#ffd18a;background:#ffbe4518;padding:4px 9px;border-radius:6px;vertical-align:middle;white-space:nowrap}
+.bench [data-b-demo-curves] {display:grid;gap:12px;min-width:0}
+.bench [data-b-demo-curves] .b-curve {cursor:crosshair;touch-action:pan-y}
+.bench [data-b-demo-curves] .b-curve text {font-size:13px}
+.bench [data-b-demo-curves] .b-current-gpu {border-color:#65ead165}
+.bench [data-b-curve] {cursor:pointer}
+.bench .b-energy tr.b-picked td {background:#19313b}
+.bench .b-picked td:first-child {box-shadow:inset 3px 0 var(--accent)}
+.bench .b-curve-summary {font-size:12px;color:var(--sub)}
+.bench .b-curve-summary b {color:var(--accent);font-size:14px}
+.bench .b-curve-summary span+span b {color:#ffd18a}
+.bench .b-usage-details {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr));gap:8px}
+.bench .b-usage-details>div {background:#879bc30d;padding:10px 13px;display:grid;gap:3px;border-radius:10px}
+.bench .b-usage-details b {font-size:17px;font-weight:600}
+.bench .b-usage-details>div:first-child b {color:var(--accent)}
+.bench .b-usage-row {display:grid;align-items:center;grid-template-columns:minmax(130px,23%) minmax(0,1fr) minmax(75px,auto);gap:16px}
+.bench .b-usage-row>b {text-align:right}
+.bench .b-usage-track {display:flex;border-radius:5px;overflow:hidden;background:#94b2e712;height:12px}
+.bench .b-token-legend {display:inline-flex;gap:6px;align-items:center}
+.bench .b-token-legend i {width:9px;height:9px;border-radius:3px;margin-left:7px}
+.bench :is(.b-token-legend,.b-usage-track) i:first-child {background:var(--accent)}
+.bench :is(.b-token-legend,.b-usage-track) i+i {background:var(--violet)}
+.bench .b-ranked button.b-link,.bench .b-section button.b-link:has(.b-row-usage) {display:grid;gap:2px}
+.bench small.b-row-usage {font-size:11.5px;color:#a8c7eb}
 .bench .b-sections {display:flex;gap:clamp(6px,1.6cqi,21px);overflow:auto;scrollbar-width:thin;border-bottom:1px solid var(--line)}
 .bench .b-sections button {
   border:0;border-radius:0;padding:11px 7px 13px;position:relative;color:var(--sub);
@@ -211,6 +238,9 @@
   .bench .b-weights {grid-template-columns:repeat(2,minmax(0,1fr));column-gap:25px}
 }
 @container (max-width: 645px) {
+  .bench .b-usage-row {grid-template-columns:minmax(0,1fr) auto;gap:6px}
+  .bench .b-usage-track {grid-row:2;grid-column:1/-1;height:8px}
+  .bench .b-ribbon.b-demo-notice {font-size:12px;padding:10px 12px}
   .bench .b-duo,.bench .b-weights {grid-template-columns:minmax(0,1fr)}
   .bench button.b-device {gap:7px;padding:11px 10px}
   .bench .b-chip {height:32px;width:32px;border-radius:9px}

@@ -4,6 +4,7 @@ const { promisify } = require('node:util');
 const run = promisify(require('node:child_process').execFile);
 const { setTimeout: delay } = require('node:timers/promises');
 const { detect, ensure, sha, settings, legacyVersion, InputError } = require('./suite.cjs');
+const { counter, tokenFields } = require('./usage.cjs');
 
 function snapshot(gpus, cpu, ram) {
   const gpu = gpus.length === 1 ? gpus[0] : null;
@@ -129,7 +130,16 @@ function external({ name, port = 8080, engine = 'openai-compatible', quant = '',
 }
 
 function positive(value) { return Number.isFinite(value) && value > 0 ? value : null; }
-async function completion(endpoint, engine, job, content, signal, limit) {
+function reportedTokens(usage, timings, version) {
+  const cachedTokens = counter(usage.prompt_tokens_details?.cached_tokens ?? usage.input_tokens_details?.cached_tokens ?? timings.cache_n);
+  const prompt = counter(timings.prompt_n);
+  const fallback = version === legacyVersion ? prompt :
+    prompt !== null && cachedTokens !== null ? prompt + cachedTokens : null;
+  return tokenFields({ inputTokens: usage.prompt_tokens ?? usage.input_tokens ?? fallback,
+    tokens: usage.completion_tokens ?? usage.output_tokens ?? timings.predicted_n, cachedTokens,
+    reasoningTokens: usage.completion_tokens_details?.reasoning_tokens ?? usage.output_tokens_details?.reasoning_tokens });
+}
+async function completion(endpoint, engine, job, content, signal, limit, onUsage) {
   const body = { model: endpoint.name, messages: [{ role: 'user', content }],
     temperature: settings.temperature, seed: settings.seed, stream: true, stream_options: { include_usage: true },
     max_tokens: limit || (job.mode === 'performance' ? settings.perfMax : settings.maxTokens) };
@@ -141,14 +151,38 @@ async function completion(endpoint, engine, job, content, signal, limit) {
   const response = await fetch('http://127.0.0.1:' + endpoint.port + '/v1/chat/completions',
     { method: 'POST', headers, body: JSON.stringify(body), redirect: 'error', signal });
   if (!response.ok) {
-    await response.body?.cancel();
+    // Some local adapters include usage even for rejected requests. Preserve
+    // only those counters, never the response body or provider error text.
+    if (onUsage && response.headers.get('content-type')?.includes('application/json')) {
+      try {
+        const chunks = [];
+        let size = 0;
+        for await (const chunk of response.body) {
+          size += chunk.length;
+          if (size > 65536) break;
+          chunks.push(chunk);
+        }
+        if (size <= 65536) {
+          const packet = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          onUsage(reportedTokens(packet.usage ?? {}, packet.timings ?? {}, job.version));
+        }
+      } catch { /* Retain the HTTP status if no usable counts were returned. */ }
+    } else await response.body?.cancel();
     throw new InputError('本机模型接口返回 HTTP ' + response.status);
   }
-  let output = '', first = null, last = null, usage, timings, finished = false, finishReason;
+  let output = '', first = null, last = null, finished = false, finishReason;
+  const usage = Object.create(null), timings = Object.create(null);
   const stream = response.headers.get('content-type')?.includes('text/event-stream');
   function read(data) {
     if (data === '[DONE]') { finished = true; return; }
     const packet = JSON.parse(data);
+    // Each usage packet is a snapshot. Keep the latest counters even if the
+    // stream subsequently ends in a timeout, invalid JSON or a server error.
+    if (packet.usage || packet.timings) {
+      Object.assign(usage, packet.usage);
+      Object.assign(timings, packet.timings);
+      onUsage?.(reportedTokens(usage, timings, job.version));
+    }
     ensure(!packet.error, '推理服务返回异常');
     const choice = packet.choices?.[0];
     const delta = choice?.delta || choice?.message;
@@ -159,8 +193,6 @@ async function completion(endpoint, engine, job, content, signal, limit) {
       if (typeof delta.content === 'string') output += delta.content;
       ensure(output.length <= 32768, '输出超出保存上限');
     }
-    usage = packet.usage ?? usage;
-    timings = packet.timings ?? timings;
   }
   const decoder = new TextDecoder();
   let pending = '', bytes = 0;
@@ -182,16 +214,11 @@ async function completion(endpoint, engine, job, content, signal, limit) {
   else read(pending);
   ensure(finished || (!stream && last), '推理响应意外中断');
   ensure(last || finishReason === 'length' || (job.version !== legacyVersion && finishReason === 'max_tokens'), '未收到模型输出');
-  const tokens = positive(usage?.completion_tokens ?? timings?.predicted_n);
+  const fields = reportedTokens(usage, timings, job.version);
+  const { tokens } = fields;
   const fallback = first && last > first && tokens > 1 ? (tokens - 1) * 1000 / (last - first) : null;
-  const cachedTokens = usage?.prompt_tokens_details?.cached_tokens ?? timings?.cache_n;
-  const reasoningTokens = usage?.completion_tokens_details?.reasoning_tokens;
-  const counted = Number.isSafeInteger(cachedTokens) && cachedTokens >= 0 ? cachedTokens : null;
-  const total = job.version === legacyVersion ? timings?.prompt_n :
-    counted !== null && Number.isSafeInteger(timings?.prompt_n) ? timings.prompt_n + counted : null;
   return { output: output.replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, ''),
-    finishReason, tokens, inputTokens: positive(usage?.prompt_tokens ?? total), cachedTokens: counted,
-    reasoningTokens: Number.isSafeInteger(reasoningTokens) && reasoningTokens >= 0 ? reasoningTokens : null,
+    finishReason, ...fields,
     elapsedMs: performance.now() - start, ttftMs: first ? first - start : null,
     tps: positive(timings?.predicted_per_second) || fallback, promptTps: positive(timings?.prompt_per_second) };
 }

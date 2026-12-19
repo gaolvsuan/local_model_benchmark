@@ -17,4 +17,10 @@ function toast(message) {
   notice.textContent = message;
   timer = setTimeout(() => { notice.hidden = true; }, 4000);
 }
-window.LumaBench.mount(document.querySelector('#root'), api, toast);
+const url = new URL(location.href);
+window.LumaBench.mount(document.querySelector('#root'), api, toast,
+  url.searchParams.get('demo') === '1', preview => {
+    if (preview) url.searchParams.set('demo','1');
+    else url.searchParams.delete('demo');
+    history.replaceState(null,'',url);
+  });
