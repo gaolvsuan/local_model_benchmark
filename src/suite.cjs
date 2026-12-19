@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { isDeepStrictEqual } = require('node:util');
+const { energyMetrics } = require('./energy.cjs');
 
 class InputError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
@@ -169,6 +170,7 @@ function median(ns) {
 function summarize(row, answers, job) {
   const ok = answers.filter(a => a.status === 'ok');
   const metrics = row.metrics;
+  Object.assign(metrics, energyMetrics(ok, row.total));
   row.done = answers.length;
   const legacy = job.version === legacyVersion;
   const retries = legacy ? 0 : answers.reduce((n, a) => n + (a.failedAttempts?.length || 0), 0);

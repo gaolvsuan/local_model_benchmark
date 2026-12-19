@@ -1,5 +1,6 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
+const { readTelemetry, validateWindows } = require('./energy.cjs');
 const { options, version, versions, legacyVersion, ensure, evaluateAnswer, summarize, select, detect } = require('./suite.cjs');
 
 function newRow(item, total) {
@@ -52,6 +53,11 @@ function importedReport(data) {
     const clean = { model: a.model, question: q.id, status: a.status, output: a.output,
       error: label(a.error), finishReason: label(a.finishReason),
       ...pick(a, ['elapsedMs', 'tps', 'promptTps', 'ttftMs', 'tokens', 'inputTokens', 'cachedTokens', 'reasoningTokens']) };
+    if (a.telemetry !== undefined) {
+      clean.telemetry = readTelemetry(a.telemetry, config.timeout, ensure);
+      ensure(clean.elapsedMs == null || clean.telemetry.durationMs + 5 >= clean.elapsedMs,
+        '采样时段短于请求时间');
+    }
     if (raw.version !== legacyVersion) {
       ensure(a.finishReason == null || typeof a.finishReason === 'string', '异常终止标记');
       ensure(clean.ttftMs == null || clean.elapsedMs == null || clean.ttftMs <= clean.elapsedMs, '首字延迟超过整轮时间');
@@ -75,6 +81,7 @@ function importedReport(data) {
     ensure(row.runtime.ctx == null || row.runtime.ctx === job.ctx, '实测上下文与任务配置不匹配');
     row.error = label(source.error);
     const list = answers.filter(a => a.model === row.model);
+    validateWindows(list, ensure);
     summarize(row, list, job);
     row.status = row.done === row.total && list.every(a => a.status === 'ok') ? 'completed' : 'incomplete';
   }

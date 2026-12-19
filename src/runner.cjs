@@ -2,14 +2,10 @@
 const { InputError, ensure, version, versions, legacyVersion, bankFor, profiles, categories, options, prompt, evaluateAnswer, select, summarize } = require('./suite.cjs');
 const { create, importedReport } = require('./reports.cjs');
 const { completion } = require('./drivers.cjs');
+const { Monitor } = require('./monitor.cjs');
 
 const message = error => error instanceof InputError || error?.name === 'Notice'
   ? error.message : '本机服务或存储异常，请检查模型日志及磁盘空间';
-function recordPeak(row, sample) {
-  for (const key of ['vramMiB', 'ramMiB', 'gpuPct']) {
-    if (Number.isFinite(sample[key])) row.metrics[key] = Math.max(row.metrics[key] || 0, sample[key]);
-  }
-}
 
 class Runner {
   constructor(driver, store, infer = completion) {
@@ -22,9 +18,10 @@ class Runner {
   }
   get busy() { return this.pending || !!this.current; }
   async state() {
-    const { gpu, detected, hardware } = await this.driver.inspect();
+    const { gpu, detected, hardware } = this.current?.machine ?? await this.driver.inspect();
     return { gpu, detected, hardware, version, versions, profiles, categories, integrated: this.driver.integrated,
-      models: this.driver.models(), active: this.current?.job.id || null, jobs: this.store.jobs() };
+      models: this.driver.models(), active: this.current?.job.id || null, live: this.current?.monitor?.live() ?? null,
+      jobs: this.store.jobs() };
   }
   async request(method, route, body) {
     if (method === 'GET') {
@@ -97,7 +94,7 @@ class Runner {
       job.status = 'running';
       delete job.error;
       this.store.save(job);
-      const run = { job, controller: new AbortController(), stop: null };
+      const run = { job, machine, controller: new AbortController(), stop: null };
       this.current = run;
       run.promise = this.work(run, answers).catch(error => {
         job.status = 'incomplete';
@@ -131,21 +128,13 @@ class Runner {
       row.status = 'running';
       delete row.error;
       this.store.save(job);
-      let timer, sampling = false;
-      const sample = async () => {
-        if (sampling) return;
-        sampling = true;
-        try {
-          const hw = await this.driver.sample();
-          if (hw.detected === job.profile) recordPeak(row, hw);
-        } catch { /* A missing sample is not a zero measurement. */ }
-        finally { sampling = false; }
-      };
+      const monitor = run.monitor = new Monitor(this.driver, job, row);
       try {
         const hw = await this.driver.sample();
         ensure(hw.detected === job.profile && hw.hardware.driver === job.hardware.driver, 'GPU 或驱动与任务不一致');
         signal.throwIfAborted();
-        timer = setInterval(sample, 2000);
+        if (todo.length === tasks.length) row.metrics = {};
+        monitor.start(hw);
         const endpoint = await this.driver.open(row, job, signal);
         if (todo.length < tasks.length) {
           const keys = ['ctx', 'ngl', 'threads', 'kvType', 'mode', 'build', 'requestedCtx'];
@@ -153,35 +142,36 @@ class Runner {
             '实际引擎版本、GPU 层数或推理配置已变化，请恢复配置或新建任务');
         } else {
           row.runtime = endpoint.runtime;
-          row.metrics = { loadMs: endpoint.loadMs };
+          row.metrics.loadMs = endpoint.loadMs;
         }
-        await sample();
+        monitor.phase = 'warmup';
         // No latency or scores from the warm-up enter the leaderboard.
         await this.infer(endpoint, row.engine, job, 'Reply with OK.', AbortSignal.any([signal, AbortSignal.timeout(job.timeout * 1000)]), 16);
         let failures = 0;
         for (const q of todo) {
           if (signal.aborted) break;
           const timeout = AbortSignal.timeout(job.timeout * 1000);
-          const start = Date.now();
           const a = { model: row.model, question: q.id, output: '', score: null, status: 'ok' };
           const previous = list.get(q.id);
           if (previous && job.version !== legacyVersion) {
             const { status, error, elapsedMs } = previous;
             a.failedAttempts = [...(previous.failedAttempts || []), { status, error, elapsedMs }];
           }
+          const content = prompt(q);
+          monitor.begin();
           try {
-            const result = await this.infer(endpoint, row.engine, job, prompt(q), AbortSignal.any([signal, timeout]));
+            const result = await this.infer(endpoint, row.engine, job, content, AbortSignal.any([signal, timeout]));
             if (signal.aborted) break;
             Object.assign(a, result);
-            evaluateAnswer(q, a, job.version);
-            failures = a.status === 'ok' ? 0 : failures + 1;
           } catch (e) {
             if (signal.aborted) break;
-            a.elapsedMs = Date.now() - start;
             a.status = timeout.aborted ? 'timeout' : 'error';
             a.error = timeout.aborted ? '超过单题时限' : message(e);
-            failures++;
           }
+          a.telemetry = monitor.finish();
+          if (a.status !== 'ok') a.elapsedMs = a.telemetry.durationMs;
+          evaluateAnswer(q, a, job.version);
+          failures = a.status === 'ok' ? 0 : failures + 1;
           list.set(q.id, a);
           summarize(row, [...list.values()], job);
           job.done = job.rows.reduce((sum, r) => sum + r.done, 0);
@@ -193,7 +183,7 @@ class Runner {
         row.status = 'incomplete';
         if (!signal.aborted) row.error = e.name === 'TimeoutError' ? '预热请求超时' : message(e);
       } finally {
-        clearInterval(timer);
+        monitor.stop();
         try { await this.driver.close(); }
         catch { job.error = '无法确认实例已释放，后续模型未启动'; run.stop ||= 'paused'; }
         if (run.stop && row.status !== 'completed') row.status = 'waiting';

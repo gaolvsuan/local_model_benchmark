@@ -13,6 +13,7 @@
     rank:'M4 4v16h16M8 7h11M8 11h8M8 15h5',
     matrix:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     perf:'M3 17a10 10 0 1 1 18 0M12 14l5-6m-6 7a1 1 0 1 0 2 0 1 1 0 1 0-2 0M5 19h14',
+    energy:'M13 2L4 14h7l-1 8 10-13h-8z',
     compare:'M3 7h17l-4-4m5 14H4l4 4',
     bank:'M4 4h5v16H4zM12 6l5-1 3 14-5 1zM5 8h4m5 1 3-.6',
     history:'M3 4v5h5M3 9a9 9 0 1 1 .4 7M12 7v6l3 2',
@@ -46,7 +47,7 @@
   };
 
   const pages = {
-    rank:'排行总榜', matrix:'分类成绩', perf:'性能榜', compare:'横向对比', bank:'题库', history:'评测记录'
+    rank:'排行总榜', matrix:'分类成绩', perf:'性能榜', energy:'能效榜', compare:'横向对比', bank:'题库', history:'评测记录'
   };
   const modes = {quick:'快速 · 20 题',standard:'标准 · 100 题',deep:'深度 · 300 题',performance:'性能测试'};
   const status = {
@@ -79,6 +80,13 @@
     ['tps','生成 t/s',1,1],['promptTps','输入 t/s',1,1],['vramMiB','显存 GiB',2,-1],
     ['ramMiB','内存 GiB',2,-1],['gpuPct','GPU %',1,0],['success','成功率 %',1,1]
   ];
+  const sensors = [
+    ['tokensPerJ','能效 tokens/J',4,1],['whPer1k','每千 token 耗电 Wh',4,-1],
+    ['energyWh','估算耗电 Wh',4,0],['avgPowerW','平均功耗 W',1,-1],['peakPowerW','采样峰值 W',1,-1],
+    ['avgTempC','平均温度 °C',1,0],['peakTempC','最高温度 °C',1,0],
+    ['powerSamples','功耗样本',0,0],['tempSamples','温度样本',0,0],['coveragePct','功耗覆盖率 %',2,0]
+  ];
+  const powerSource = row => ({instant:'瞬时采样',draw:'驱动功耗',mixed:'混合来源'})[row.metrics?.powerSource] || '—';
   function metric(row,key) {
     const n=row.metrics?.[key];
     return Number.isFinite(n)?(key.endsWith('MiB')?n/1024:n):null;
@@ -89,19 +97,29 @@
     return `<td><span class="b-heat" style="--cell:${color};--alpha:${Math.round(8+Math.abs(50-x)*0.45)}%">${fmt(x)}</span></td>`;
   }
   // Different challenge versions and decoding budgets never compete in a single ranking.
-  function candidates(d,protocolKey,profiles) {
+  function candidates(d,protocolKey,profiles,energyOnly=false) {
     const found = new Map();
     for (const job of d.jobs) {
       if (!profiles.includes(job.profile) || protocol(job)!==protocolKey) continue;
       for (const row of job.rows) {
         if (row.status!=='completed') continue;
-        const key=JSON.stringify([job.profile,row.model,runtimeFields(row,job)]);
-        if (!found.has(key) || found.get(key).job.created<job.created) found.set(key,{job,row,key});
+        if (energyOnly && !(job.mode==='performance' && metric(row,'tokensPerJ')>0)) continue;
+        const config=JSON.stringify([job.profile,row.model,runtimeFields(row,job)]);
+        const key=energyOnly?config+'|'+row.metrics?.powerSource:config;
+        if (!found.has(key) || found.get(key).job.created<job.created) found.set(key,{job,row,key,config});
       }
     }
     return Array.from(found.values());
   }
   function compareDesc(a,b){return (b??-Infinity)-(a??-Infinity)}
+  function rankedEnergy(entries){
+    entries.sort((a,b)=>compareDesc(metric(a.row,'tokensPerJ'),metric(b.row,'tokensPerJ')));
+    let place=0;
+    return entries.map((entry,i)=>{
+      if (!i||metric(entry.row,'tokensPerJ')!==metric(entries[i-1].row,'tokensPerJ')) place=i+1;
+      return {...entry,place};
+    });
+  }
   function plotRadar(list,categories) {
     if (!list.length || !categories.length) return '';
     const point=(i,r) => {
@@ -146,6 +164,65 @@
       ${curves}</svg>`;
   }
 
+  // The two lanes share elapsed request time. A missing reading breaks its own line.
+  // Keep extrema when many samples fall into the same horizontal pixel.
+  function telemetryChart(answers){
+    const series=[];
+    let duration=0,session,lastEnd;
+    for(const {status,telemetry:t} of answers) {
+      if(status!=='ok'||!t||!Number.isFinite(t.durationMs)||t.durationMs<=0) continue;
+      if(t.session!==session||t.startMs<lastEnd||t.startMs>lastEnd+2000) series.push([duration,null,null]);
+      for(const [offset,power,temp] of t.samples) series.push([duration+offset,power,temp]);
+      session=t.session;
+      lastEnd=t.startMs+t.durationMs;
+      duration+=t.durationMs;
+    }
+    if(!duration||!series.length) return '';
+    const axis=ms=>ms<60000?fmt(ms/1000,1)+'s':fmt(ms/60000,1)+'m';
+    const x=ms=>52+444*ms/duration;
+    function lane(col,label,top,color){
+      let lo=Infinity,hi=-Infinity,previous=null,segment=0;
+      const bins=new Map();
+      for(const sample of series){
+        const ms=sample[0],v=sample[col];
+        if(!Number.isFinite(v)){previous=null;continue}
+        if(previous===null||ms-previous>2000) segment++;
+        previous=ms;
+        lo=Math.min(lo,v);hi=Math.max(hi,v);
+        const bin=Math.floor(x(ms)),point={ms,v,segment};
+        const b=bins.get(bin);
+        if(!b) bins.set(bin,{min:point,max:point});
+        else if(v<b.min.v) b.min=point;
+        else if(v>b.max.v) b.max=point;
+      }
+      if(!bins.size)return '';
+      const pad=Math.max(1,(hi-lo)*.1);
+      const min=Math.floor(lo-pad),max=Math.ceil(hi+pad);
+      const y=v=>top+64*(max-v)/(max-min);
+      const ticks=[min,(min+max)/2,max].map(v=>
+        `<path d="M52 ${y(v)}H496" stroke="#364459"/><text x="45" y="${y(v)+4}" text-anchor="end">${fmt(v)}</text>`).join('');
+      let path='',dots='',last;
+      for(const {min:a,max:b} of bins.values()){
+        for(const p of a===b?[a]:a.ms<=b.ms?[a,b]:[b,a]){
+          const cx=fmt(x(p.ms)),cy=fmt(y(p.v));
+          path+=(p.segment===last?'L':'M')+cx+' '+cy;
+          dots+=`<circle cx="${cx}" cy="${cy}" r="${bins.size<80?2.8:1.4}"><title>${axis(p.ms)} · ${label} ${fmt(p.v)}</title></circle>`;
+          last=p.segment;
+        }
+      }
+      return `<text x="52" y="${top-14}" style="fill:${color}">${label}</text>${ticks}
+        <path d="${path}" stroke="${color}" stroke-width="1.6" fill="none"/><g fill="${color}">${dots}</g>`;
+    }
+    const power=lane(1,'GPU 功耗（W）',26,colors[0]);
+    const temp=lane(2,'GPU 温度（°C）',power?136:26,colors[2]);
+    if(!power&&!temp)return '';
+    const bottom=power&&temp?220:110;
+    return `<svg class="b-curve" viewBox="0 0 524 ${bottom+6}" role="img" aria-label="显卡功耗和温度随累计请求时间的变化">
+      ${power}${temp}${[0,.25,.5,.75,1].map(f=>
+        `<text x="${x(duration*f)}" y="${bottom}" text-anchor="middle">${axis(duration*f)}</text>`).join('')}
+    </svg>`;
+  }
+
   let detach;
   function unmount() { detach?.(); detach=null; }
   function mount(container,api,toast=()=>{}) {
@@ -154,14 +231,14 @@
     const root=container.querySelector('.bench'), shell=root.querySelector('.b-shell'), dialog=root.querySelector('dialog');
     const $=s=>root.querySelector(s);
     const call=(path,data)=>api('/api/bench/'+path,data);
-    let d,profile,page='rank',mode='standard',key='',timer,busy=false,alive=true,ticket=0,modalTicket=0;
+    let d,profile,page='rank',mode='standard',key='',timer,liveExpiry,busy=false,alive=true,ticket=0,modalTicket=0;
     let bank,library='standard',category='',search='',limit=20,questionType='',histAll=false;
     const archives=new Map();
     const supported=v=>v===d.version||d.versions?.includes(v);
     const versionLabel=j=>(j.version===d.version?'':'旧版 ')+j.version;
     const params=j=>`${versionLabel(j)} · ${j.source==='external'?'外部服务 · GPU 使用未核验':'工作台'} · ${j.ctx/1024}K · ${j.thinking?'思考开':'思考关'} · ${j.timeout}s${j.mode==='performance'?' · ×'+j.repeats:''}`;
     const successNote=j=>j.version===d.version?'成功率按全部请求计算，含重试。':'旧版成功率仅按每题或每次测试的最终结果计算。';
-    let custom=null,sort='score',perfSort='tps',selected=new Set(),cross=false;
+    let custom=null,sort='score',perfSort='tps',selected=new Set(),cross=false,energyOnly=false;
     const weights=()=>custom||Object.fromEntries(d.categories.map(c=>[c.id,c.weight]));
     const weightTotal=()=>Object.values(weights()).reduce((x,y)=>x+y,0);
     function score(row) {
@@ -174,6 +251,9 @@
     }
     function rows(both=false){
       return candidates(d,key,both?d.profiles.map(p=>p.id):[profile]);
+    }
+    function energyRows(both=false){
+      return rankedEnergy(candidates(d,key,both?d.profiles.map(p=>p.id):[profile],true));
     }
     function show(title,content){
       ++modalTicket;
@@ -198,10 +278,10 @@
       const configs=new Map(jobs.map(j=>[protocol(j),params(j)]));
       if (!configs.has(key)) key=configs.keys().next().value||'';
       return `<div class="b-flex b-controls">
-        ${page==='perf'?'':`<select aria-label="测试模式" data-b-change="mode">${options(Object.entries(modes).filter(([v])=>v!=='performance'||page==='compare'),mode)}</select>`}
+        ${['perf','energy'].includes(page)?'':`<select aria-label="测试模式" data-b-change="mode">${options(Object.entries(modes).filter(([v])=>v!=='performance'||page==='compare'),mode)}</select>`}
         ${configs.size?`<select aria-label="评测参数与版本" title="${escape(configs.get(key))}" data-b-change="protocol">${options([...configs],key)}</select>`:''}
         ${mode!=='performance' ?btn('weights',custom?'自定义权重':'调整权重','weights','','b-flat'):''}
-        ${page==='rank'||page==='perf'?btn('csv','CSV','save','','b-flat',rows().length?'':'disabled'):''}
+        ${['rank','perf','energy'].includes(page)?btn('csv','CSV','save','','b-flat',(page==='energy'?energyRows():rows()).length?'':'disabled'):''}
       </div>`;
     }
     function device(p) {
@@ -213,6 +293,19 @@
         ${local?'<span class="b-local">本机</span>':''}
       </button>`;
     }
+    function liveReading(){
+      const live=d.live;
+      if(!live) return '';
+      const phase={loading:'加载中',warmup:'预热中',running:'测量中'}[live.phase]||'监测中';
+      const fresh=Number.isFinite(live.ageMs)&&live.ageMs<=2500;
+      const value=(v,unit)=>fresh&&Number.isFinite(v)?fmt(v)+' '+unit:'—';
+      return `<span class="b-live" title="${escape(d.models.find(m=>m.id===live.model)?.name)}">${icon('energy')}${phase}
+        <span>GPU 功耗 <b>${value(live.powerW,'W')}</b></span>
+        <span>温度 <b>${value(live.tempC,'°C')}</b></span></span>`;
+    }
+    function updateLive(){
+      for(const node of root.querySelectorAll('[data-b-live]'))node.innerHTML=liveReading();
+    }
     function notice(){
       const job=d.jobs.find(j=>j.id===d.active);
       if (job) {
@@ -220,6 +313,7 @@
         const remaining=(active?.total-active?.done)*active?.metrics.elapsedMs;
         return `<div class="b-ribbon b-flex">${badge(job.status)}
         <span>${hardwareName(job.profile)} · ${modes[job.mode]} · ${escape(versionLabel(job))}　${escape(job.done)}/${escape(job.total)}</span>
+        <span data-b-live>${liveReading()}</span>
         ${meter(job.done,job.total)}${Number.isFinite(remaining)&&remaining>0&&job.mode!=='performance'?`<small>当前配置约余 ${Math.ceil(remaining/60000)} 分钟</small>`:''}
         ${btn('job','查看任务','next',job.id,'b-flat')}</div>`;
       }
@@ -245,7 +339,7 @@
       ${notice()}
       <div class="b-sections" role="group" aria-label="评测页面">${tabs}</div>
       <div class="b-flex b-between b-title"><h2>${pages[page]}</h2>${filters}</div>
-      ${({rank:ranking,matrix,perf:performanceTable,compare,history,bank:libraryView})[page]()}
+      ${({rank:ranking,matrix,perf:performanceTable,energy:energyTable,compare,history,bank:libraryView})[page]()}
       <div class="b-foot">${escape(d.gpu||(viewer(d)?'未连接推理服务':'未识别本机显卡'))} <span>当前题库 ${escape(d.version)} · 本地评测</span></div>`;
     }
 
@@ -346,10 +440,38 @@
         ${notes()}<p class="b-caption">速率与延迟展示中位数，点选模型查看每档有效样本数。显存、内存和 GPU 利用率为整机采样峰值。缺失值以 — 表示。性能分待标定。</p>
       </section>`;
     }
+    function energyTable(){
+      const list=energyRows(),best=list.length?metric(list[0].row,'tokensPerJ'):null;
+      const headers=['名次 · 模型','能效 tokens/J ↓','Wh / 千 token','平均 / 峰值 W','平均 / 最高 °C',
+        '估算耗电 Wh','功耗 / 温度样本','功耗覆盖率','功耗来源'];
+      const lines=list.map(item=>{
+        const n=(key,places=1)=>fmt(metric(item.row,key),places);
+        return `<tr><td><div class="b-energy-model">
+          <span class="b-rank" data-rank="${item.place}">${String(item.place).padStart(2,'0')}</span>${modelLink(item)}
+          </div></td><td><strong class="b-best">${n('tokensPerJ',4)}</strong>${meter(metric(item.row,'tokensPerJ'),best)}</td>
+          <td>${n('whPer1k',4)}</td><td>${n('avgPowerW')} / ${n('peakPowerW')}</td>
+          <td>${n('avgTempC')} / ${n('peakTempC')}</td><td>${n('energyWh',4)}</td>
+          <td>${n('powerSamples',0)} / ${n('tempSamples',0)}</td><td>${n('coveragePct',2)}%</td>
+          <td>${escape(powerSource(item.row))}</td></tr>`;
+      }).join('');
+      const ranked=new Set(list.map(item=>item.config));
+      const ineligible=rows().filter(x=>!ranked.has(x.config));
+      return `<section class="b-card b-energy">
+        <div class="b-flex b-between b-padding">
+          <h3>${hardwareName(profile)} ${hardwareLabel(profile)} <small>每焦耳输出 token 数，越高越好</small></h3>
+          <div class="b-flex"><small>${list.length} 个配置上榜</small>${list.length?btn('page','横向对比','compare','compare','b-secondary'):''}</div>
+        </div>
+        ${lines?table(headers,lines):empty('暂无可排名的能效记录','运行性能测试，或导入这台设备含功耗和输出 token 数的完整报告。','energy')}
+        ${ineligible.length?`<details class="b-waiting"><summary>缺少有效能效数据 · ${ineligible.length} 个配置</summary>
+         ${ineligible.map(item=>`<div class="b-flex b-between b-line">${modelLink(item)}<small>${escape(powerSource(item.row))} · 未上榜</small></div>`).join('')}</details>`:''}
+        <p class="b-caption">按相同协议、配置及功耗来源的最近一份有效结果排序。能效为输出 token 总数除以显卡估算耗能（J），等价于每瓦每秒的输出量。包含输入处理，排除加载、预热和请求之间的空闲时间。点击模型查看曲线。</p>
+        <p class="b-caption">每秒采样一次。全部性能请求成功且有输出 token 计数、功耗覆盖完整、来源一致并有至少 3 个有效功耗样本才上榜。显卡读数包含其他程序的负载。请优先比较相同功耗来源的结果。</p>
+      </section>`;
+    }
     function compare() {
-      const list=rows(cross),chosen=list.filter(x=>selected.has(x.key));
       const isPerf=mode==='performance';
-      const fields=isPerf?stats.map(([id,name,n,dir])=>[name,r=>metric(r,id),n,dir]):
+      const list=isPerf&&energyOnly?energyRows(cross):rows(cross),chosen=list.filter(x=>selected.has(x.key));
+      const fields=isPerf?[...stats,...sensors].map(([id,name,n,dir])=>[name,r=>metric(r,id),n,dir]):
         [['能力分',score,1,1],...d.categories.map(c=>[c.name,r=>r.categories?.[c.id],1,1])];
       const comparison=fields.map(([label,get,places,dir])=>{
         const values=chosen.map(({row})=>get(row));
@@ -359,13 +481,14 @@
           return `<td><b class="${dir&&Number.isFinite(x)&&x*dir===best?'b-best':''}">${fmt(x,places)}</b>
             ${delta===null?'':`<small> ${delta>0?'+':''}${fmt(delta,places)}</small>`}</td>`;
         }).join('')}</tr>`;
-      }).join('');
+      }).join('')+(isPerf?`<tr><td>功耗来源</td>${chosen.map(v=>`<td>${escape(powerSource(v.row))}</td>`).join('')}</tr>`:'');
       return `<section class="b-card b-padding">
         <div class="b-flex b-between"><h3>选择 2 至 4 个配置</h3>
           <label class="b-check"><input type="checkbox" data-b-change="cross" ${cross?'checked':''}>跨显卡对比同版本、同评测参数的结果</label></div>
+        ${isPerf?`<label class="b-check"><input type="checkbox" data-b-change="energy-only" ${energyOnly?'checked':''}>只比较能效榜中的配置</label>`:''}
         <div class="b-choices">${list.map(v=>
           `<label class="b-check"><input type="checkbox" data-b-change="compare" value="${escape(v.key)}" ${selected.has(v.key)?'checked':''}>
-            ${modelLabel(v.row,v.job,true)}</label>`).join('')}</div>
+            ${modelLabel(v.row,v.job,true)}${isPerf?`<small>${escape(powerSource(v.row))}</small>`:''}</label>`).join('')}</div>
         ${chosen.length<2?empty('等待选择对比项','请先在当前模式下完成至少两组评测，或导入相同参数的报告。','compare'):
         `<div class="b-flex b-legend">${chosen.map((v,i)=>`<span style="color:${colors[i]}" title="${escape(runtimeText(v.row,v.job))}">● 第 ${i+1} 列 · ${escape(v.row.name)} · ${hardwareName(v.job.profile)}</span>`).join('')}</div>
          ${isPerf?speedChart(chosen):plotRadar(chosen,d.categories)}
@@ -472,11 +595,14 @@
       return `<div class="b-flex">${badge(j.status)}${source(j)}<b>${escape(j.gpu)}</b><small>${date(j.created)}</small></div>
         <p>${escape(params(j))} · ${escape(j.done)} / ${escape(j.total)}</p>
         ${info([['驱动',h.driver],['CPU',h.cpu],['显存 MiB',h.totalMiB],['内存 MiB',h.ramMiB]])}
+        ${j.id===d.active?`<div data-b-live>${liveReading()}</div>`:''}
         ${j.error?`<p class="b-error">${escape(j.error)}</p>`:''}
         ${j.rows.map(r=>`<div class="b-section">
           <div class="b-flex b-between">${modelLink({job:j,row:r})}${badge(r.status)}
           <span>${escape(r.done)} / ${escape(r.total)}　${Number.isFinite(r.score)?fmt(r.score)+' 分':''}</span>
           ${btn('answers',j.mode==='performance'?'场景详情':'查看答卷','next',j.id,'b-secondary',`data-model="${escape(r.model)}"`)}</div>
+          ${info(sensors.filter(([k])=>['avgPowerW','peakTempC','tokensPerJ'].includes(k)&&metric(r,k)!==null)
+            .map(([k,label,n])=>[label,fmt(metric(r,k),n)]))}
           ${meter(r.done,r.total)}${r.error?`<p class="b-error">${escape(r.error)}</p>`:''}</div>`).join('')}
         <div class="b-flex">${actions(j)}${btn('json','导出 JSON','save',j.id)}</div>`;
     }
@@ -489,6 +615,15 @@
         ${table(['目标','最终成功','实际 tokens','首 token ms','生成 t/s','输入 t/s'],series.map(s=>
           `<tr><td>${escape(s.target)}</td><td>${count(s.count)}</td>${cells(s.input)+cells(s.ttft)+cells(s.speed)+cells(s.prefill)}</tr>`).join(''))}
         <p>各指标显示中位数及有效样本数 / 每档预期次数，悬停查看最小值和最大值。${job.version===d.version?'任一档样本不足时，对应的整体指标显示为 —。':'旧版未记录的样本数显示为 —。'}目标档位与实测输入长度可能不同。</p>`;
+    }
+    function sensorPanel(row,job,answers){
+      if(!answers.some(a=>a.telemetry))return '<p class="b-caption">此配置没有保存功耗和温度采样。</p>';
+      const chart=telemetryChart(answers);
+      return `<section class="b-section"><h3>显卡功耗与温度</h3>
+        ${info([['功耗来源',powerSource(row)],...sensors.map(([key,label,n])=>[label,fmt(metric(row,key),n)])])}
+        ${chart}
+        <p class="b-caption">${chart?'横轴为成功请求的累计时长。读数按每秒一次采集，悬停可查看采样值。':'暂无有效采样点。'}显卡耗电为估计值，包含其他应用的显卡负载。缺失读数以 — 表示。${job.mode==='performance'?'能效按输出 token 总数与请求期间耗能计算。':'能效榜只收录性能测试。'}</p>
+      </section>`;
     }
     let lastReport,lastModel,lastQuestions;
     async function answers(id,model){
@@ -509,6 +644,7 @@
         ${row.error?`<p class="b-error">${escape(row.error)}</p>`:''}
         ${info([...stats.map(([id,name,places])=>[name,fmt(metric(row,id),places)]),['计入请求数',row.metrics?.attempts]])}
         <p class="b-caption">${successNote(j)}成功率反映请求是否成功，与答案正确率分开统计。</p>
+        ${sensorPanel(row,j,report.answers.filter(a=>a.model===model))}
         ${scenarios(row,j)}
         ${Object.keys(row.categories||{}).length?info(d.categories.map(c=>[c.name,fmt(row.categories?.[c.id])])):''}
         <div class="b-flex b-between">
@@ -561,7 +697,7 @@
           <label data-b-repeats>每档重复次数（正式对比建议 5 次）<input type="number" name="repeats" min="1" max="5" value="3" required></label>
           <label class="b-check"><input type="checkbox" name="thinking">请求启用思考模式</label>
         </div>
-        <p>运行期间可能占用本机 GPU 和内存。将保存原始回答。思考设置以引擎实际支持为准。</p>
+        <p>运行期间会占用本机 GPU 和内存，每秒读取一次显卡功耗及温度，并保存采样与原始回答。仅性能测试参与能效排名。思考设置以引擎实际支持为准。</p>
         <div class="b-flex b-end">${btn('close','暂不运行')}<button type="submit" class="b-primary">${icon('play')}开始评测</button></div>
       </form>`);
       updateCtx();
@@ -585,20 +721,23 @@
     }
     function csv(){
       const isPerf=mode==='performance';
+      const energy=page==='energy',fields=[...stats,...sensors];
       const headers=['显卡','设备分组','时间','模型','引擎','量化','来源','模式','条件','实际运行配置','任务编号'];
+      if(energy)headers.unshift('能效名次');
       if(!isPerf)headers.push('能力分',...d.categories.map(c=>c.name+' '+weights()[c.id]+'%'));
-      headers.push(...stats.map(([,label])=>label));
-      const data=rows().map(({job:j,row:r})=>[
+      headers.push('功耗来源',...fields.map(([,label])=>label));
+      const data=(energy?energyRows():rows()).map(({job:j,row:r,place})=>[
+        ...(energy?[place]:[]),
         j.gpu,j.profile,j.created,r.name,r.engine,r.quant,j.imported?'导入':'本机',modes[j.mode],params(j),runtimeText(r,j),j.id,
         ...(isPerf?[]:[score(r),...d.categories.map(c=>r.categories?.[c.id])]),
-        ...stats.map(([field])=>metric(r,field))
+        powerSource(r),...fields.map(([field])=>metric(r,field))
       ]);
       const csvText=[headers,...data].map(line=>line.map(csvCell).join(',')).join('\r\n');
-      download('luma-'+profile+'-'+mode+'.csv','\uFEFF'+csvText,'text/csv;charset=utf-8');
+      download('luma-'+profile+'-'+(energy?'energy':mode)+'.csv','\uFEFF'+csvText,'text/csv;charset=utf-8');
     }
     function exportView(){
       const jobs=getJobs();
-      show('导出评测报告',`<p>JSON 包含设备信息与逐题原始输出，可在另一台设备导入。榜单页支持导出当前条件下的 CSV。</p>
+      show('导出评测报告',`<p>JSON 包含设备信息、显卡采样与逐题原始输出，可在另一台设备导入。榜单页支持导出当前条件下的 CSV。</p>
         <p>桌面版如未弹出下载，请按 Ctrl+B 在浏览器中导出。运行中或暂停的报告无法导入。</p>
         ${jobs.map(j=>`<div class="b-flex b-between b-line"><span>${date(j.created)} · ${modes[j.mode]} · ${escape(versionLabel(j))} · ${escape(j.done)}/${escape(j.total)}</span>
           ${btn('json','JSON','save',j.id)}</div>`).join('')||empty('还没有可导出的报告','请先完成评测或导入已有结果。','save')}`);
@@ -616,15 +755,18 @@
       </form>`);
     }
     function setPage(next){
+      if(next==='compare'&&(page==='energy'||page==='perf')){
+        energyOnly=page==='energy';selected.clear();
+      }
       page=next;
       const prev=mode;
-      if (next==='perf') mode='performance';
+      if (next==='perf'||next==='energy') mode='performance';
       else if (['rank','matrix'].includes(next)&&mode==='performance') mode='standard';
       if(prev!==mode) clearFilter();
       draw();
     }
     function clearFilter(){
-      key='';selected.clear();cross=false;
+      key='';selected.clear();cross=false;energyOnly=false;
     }
     async function getLibrary(){
       const prev=page;
@@ -641,6 +783,14 @@
       const serial=++ticket,prev=d,next=await call('state');
       if(!alive||serial!==ticket) return;
       d=next;
+      clearTimeout(liveExpiry);
+      if(d.live&&Number.isFinite(d.live.ageMs)&&d.live.ageMs<=2500){
+        liveExpiry=setTimeout(()=>{
+          if(!alive||d!==next)return;
+          d.live={...d.live,ageMs:Infinity};
+          updateLive();
+        },2500-d.live.ageMs);
+      }
       if(!profile) {
         profile=d.detected||d.profiles[0].id;
         const recent=getJobs().find(j=>j.rows.some(r=>r.status==='completed'));
@@ -661,7 +811,7 @@
           const job=d.jobs.find(j=>j.id===dialog.dataset.job);
           if(job)dialog.querySelector('.b-modal-body').innerHTML=jobView(job);
         }
-      }
+      } else if (d.active) updateLive();
     }
     async function runAction(kind,payload) {
       if (busy) return;
@@ -771,6 +921,7 @@
         case 'library': library=v;category='';questionType='';search='';limit=20;break;
         case 'compare': toggleSelection(v);return;
         case 'cross': cross=input.checked;selected.clear();break;
+        case 'energy-only': energyOnly=input.checked;selected.clear();break;
         case 'answer-filter': $('.b-outcomes').innerHTML=answerList(v);return;
         default:return;
       }
@@ -790,7 +941,7 @@
     root.addEventListener('input',input);
     root.addEventListener('keydown',e=>{ if(dialog.open)e.stopPropagation() });
     dialog.addEventListener('cancel',()=>{++modalTicket});
-    detach=()=>{alive=false;clearTimeout(timer);++ticket;++modalTicket;dialog.close();root.remove()};
+    detach=()=>{alive=false;clearTimeout(timer);clearTimeout(liveExpiry);++ticket;++modalTicket;dialog.close();root.remove()};
     async function poll(){
       if(!alive) return;
       try{ if (!document.hidden&&!busy&&(!d||d.active)) await refresh(false) }
@@ -799,7 +950,7 @@
         if(!d) shell.innerHTML=`<section class="b-card b-padding">${empty('读取评测数据失败',err.message)}${btn('refresh','重新连接','refresh')}</section>`;
         else toast('无法刷新任务状态，请检查本地服务。',true);
       }
-      if(alive) timer=setTimeout(poll,3000);
+      if(alive) timer=setTimeout(poll,1000);
     }
     poll();
   }

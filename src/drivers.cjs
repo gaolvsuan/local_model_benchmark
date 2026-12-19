@@ -11,24 +11,56 @@ function snapshot(gpus, cpu, ram) {
     gpu: gpu?.name || gpus.map(g => g.name).join(' + '), detected: detect(gpu?.name),
     hardware: { driver: gpu?.driver, cpu, totalMiB: gpu?.totalMiB, ramMiB: ram.totalMiB },
     vramMiB: gpu?.usedMiB, gpuPct: gpu?.utilPercent, ramMiB: ram.totalMiB - ram.freeMiB,
+    powerW: gpu?.powerW ?? null, tempC: gpu?.tempC ?? null, powerSource: gpu?.powerSource ?? null,
   };
 }
 function machineFromLuma(hw) {
   const gpus = hw?.gpus || (hw?.gpu ? [hw.gpu] : []);
   return snapshot(gpus, hw?.cpu?.model, hw?.ram || {});
 }
+
+const basic = ['name', 'memory.total', 'memory.used', 'driver_version', 'utilization.gpu'];
+const temp = 'temperature.gpu', draw = 'power.draw', instant = 'power.draw.instant';
+const sensorSets = [[temp, draw, instant], [temp, draw], [draw, instant], [draw], [temp], []];
+function reading(value, max = Number.MAX_SAFE_INTEGER) {
+  if (!/^\d+(?:\.\d+)?$/.test(value)) return null;
+  const n = Number(value);
+  return n <= max ? n : null;
+}
+function gpuRow(line, sensors) {
+  const [name, total, used, driver, pct, ...values] = line.split(',').map(s => s.trim());
+  const sensor = (field, max) => reading(values[sensors.indexOf(field)], max);
+  const now = sensor(instant, 2000);
+  const powerW = now || sensor(draw, 2000) || null;
+  return { name, totalMiB: reading(total), usedMiB: reading(used), driver, utilPercent: reading(pct, 100),
+    tempC: sensor(temp, 150), powerW, powerSource: now ? 'instant' : powerW ? 'draw' : null };
+}
+function createGpuReader(execute = run) {
+  // Older drivers reject an unknown query field. Remember the working subset
+  // so normal sampling needs only one process, including when a value is N/A.
+  let preferred = 0;
+  return async () => {
+    for (let i = preferred; i < sensorSets.length; i++) {
+      const sensors = sensorSets[i];
+      try {
+        const { stdout } = await execute('nvidia-smi', [
+          '--query-gpu=' + basic.concat(sensors).join(','), '--format=csv,noheader,nounits',
+        ], { windowsHide: true, timeout: 4500 });
+        preferred = i;
+        return stdout.trim().split(/\r?\n/).filter(Boolean).map(line => gpuRow(line, sensors));
+      } catch (error) {
+        // Missing executable, timeout or driver failure: don't chain retries.
+        if (error.killed || error.signal || (error.code !== 2 &&
+            !/invalid field|not a valid field|unknown field/i.test([error.message,error.stdout,error.stderr].join(' ')))) break;
+      }
+    }
+    return [];
+  };
+}
+const readGpus = createGpuReader();
 async function machine() {
   const ram = { totalMiB: Math.round(os.totalmem() / 1048576), freeMiB: Math.round(os.freemem() / 1048576) };
-  let gpus = [];
-  try {
-    const { stdout } = await run('nvidia-smi', ['--query-gpu=name,memory.total,memory.used,driver_version,utilization.gpu',
-      '--format=csv,noheader,nounits'], { windowsHide: true, timeout: 4500 });
-    gpus = stdout.trim().split(/\r?\n/).map(line => {
-      const [name, total, used, driver, pct] = line.split(',').map(s => s.trim());
-      return { name, totalMiB: +total, usedMiB: +used, driver, utilPercent: +pct };
-    });
-  } catch { /* An unverified device can view reports only. */ }
-  return snapshot(gpus, os.cpus()[0]?.model, ram);
+  return snapshot(await readGpus(), os.cpus()[0]?.model, ram);
 }
 function describe(m) {
   const { name, engine, quant = '', sizeBytes = 0 } = m;
@@ -164,4 +196,4 @@ async function completion(endpoint, engine, job, content, signal, limit) {
     tps: positive(timings?.predicted_per_second) || fallback, promptTps: positive(timings?.prompt_per_second) };
 }
 
-module.exports = { luma, external, machineFromLuma, completion, describe };
+module.exports = { luma, external, machineFromLuma, completion, describe, createGpuReader };

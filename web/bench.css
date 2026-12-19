@@ -142,6 +142,12 @@
 .bench .b-heat {display:block;text-align:center;min-width:50px;border-radius:6px;padding:6px;background:color-mix(in srgb,var(--cell) var(--alpha),transparent);color:var(--cell);font-weight:600}
 .bench tbody tr:hover td {background:#242d40}
 .bench .b-best {color:var(--accent)}
+.bench .b-energy-model {display:flex;align-items:center;gap:12px}
+.bench .b-energy-model .b-rank {font-size:14px}
+.bench .b-energy td .b-track {margin-top:6px;height:4px}
+.bench .b-energy td strong {font-size:16px;font-weight:620}
+.bench .b-energy summary {cursor:pointer;color:var(--sub);font-size:13px}
+.bench .b-energy summary:hover {color:var(--fg)}
 .bench .b-card>svg, .bench svg.b-curve {display:block;width:100%;max-width:570px;margin:auto}
 .bench .b-card>svg text, .bench svg.b-curve text {font-size:11px;fill:#bfcee2}
 .bench .b-card>svg.b-radar text {font-size:12px}
@@ -159,6 +165,12 @@
 .bench .b-badge:is([data-state="running"],[data-state="paused"]) {color:#8fc6ff;background:#69a3e618}
 .bench .b-ribbon {padding:12px 18px;border:1px solid #7facff2a;background:#4981d516;border-radius:14px;font-size:13px}
 .bench .b-ribbon .b-track, .bench .b-progress .b-track {flex:1;min-width:60px}
+.bench [data-b-live]:empty {display:none}
+.bench .b-live {display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap;color:var(--sub);font-size:12px}
+.bench .b-live span {white-space:nowrap}
+.bench .b-live b {color:var(--fg)}
+.bench .b-live svg,.bench .b-live span:first-of-type b {color:var(--accent)}
+.bench .b-live span:last-of-type b {color:#ffd18a}
 .bench .b-info {font-size:12px;color:var(--sub);gap:7px 15px}
 .bench .b-info b {font-size:13px;color:var(--fg);font-weight:550}
 .bench .b-section {display:grid;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
@@ -212,6 +224,9 @@
   .bench .b-ranked strong {font-size:16px}
   .bench th,.bench td {padding:10px 8px}
   .bench td .b-link,.bench th .b-link {min-width:112px;max-width:126px}
+  .bench .b-energy-model {gap:7px}
+  .bench .b-energy-model .b-link {min-width:88px;max-width:98px}
+  .bench .b-energy td strong {font-size:14px}
 }
 @container (max-width: 475px) {
   .bench .b-devices {gap:7px}
