@@ -1,0 +1,462 @@
+[
+  {
+    "id": "zh-01",
+    "category": "zh",
+    "prompt": "工单写道『此次变更仅影响周二以后新建的缓存，周二当天的缓存仍然有效。』下列哪项符合原意？\nA. 周二当天的缓存全部失效\nB. 周三新建的缓存受影响\nC. 周一的缓存需要重建\nD. 所有旧缓存均受影响\n只输出大写选项字母。",
+    "answer": "B",
+    "type": "choice",
+    "difficulty": "easy"
+  },
+  {
+    "id": "zh-02",
+    "category": "zh",
+    "prompt": "从下面的句子中原样摘出表示转折关系的两个字，只输出这两个字。『试验按期完成，然而原始记录仍需复核。』",
+    "answer": "然而",
+    "type": "exact",
+    "difficulty": "easy"
+  },
+  {
+    "id": "zh-03",
+    "category": "zh",
+    "prompt": "整理这段值班交接。『早班由小吕顶替小吴，夜班仍由小吴负责。下午小孟临时请假，原定休息的小严接了他的班。』按早班、下午班、夜班的顺序，用字符串数组给出实际值班人的原称呼。只输出合法 JSON。",
+    "answer": [
+      "小吕",
+      "小严",
+      "小吴"
+    ],
+    "type": "json",
+    "difficulty": "medium"
+  },
+  {
+    "id": "zh-04",
+    "category": "zh",
+    "prompt": "短评写道『给旧仪表装上昂贵的触摸屏，既未消除零漂，也未提高精度，多少有些买椟还珠。』原文中哪个四字成语表达作者对改造方向的评价？只输出成语。",
+    "answer": "买椟还珠",
+    "type": "exact",
+    "difficulty": "medium"
+  },
+  {
+    "id": "zh-05",
+    "category": "zh",
+    "prompt": "公示说『并非每个通过初审的组都拿到了机时。』以下哪项一定成立？\nA. 初审无人通过\nB. 通过初审的组都没拿到机时\nC. 拿到机时的组恰有一半通过了初审\nD. 至少一组通过初审却没拿到机时\n只输出大写选项字母。",
+    "answer": "D",
+    "type": "choice",
+    "difficulty": "medium"
+  },
+  {
+    "id": "zh-06",
+    "category": "zh",
+    "prompt": "『甲楼的监控系统在周一恢复。乙楼原计划同日恢复，后来推迟了两天。丙楼比乙楼实际恢复时间早一天。』按实际恢复时间先后列出楼名，用字符串数组，保留“楼”字。只输出合法 JSON。",
+    "answer": [
+      "甲楼",
+      "丙楼",
+      "乙楼"
+    ],
+    "type": "json",
+    "difficulty": "medium"
+  },
+  {
+    "id": "zh-07",
+    "category": "zh",
+    "prompt": "『编辑先将错别字逐一订正，又把冗长的论证压缩了一半。后者让全文读起来轻快许多。』从前一句原样摘录“后者”所指的动作，从“把”开始，不含标点，只输出原文片段。",
+    "answer": "把冗长的论证压缩了一半",
+    "type": "exact",
+    "difficulty": "medium"
+  },
+  {
+    "id": "zh-08",
+    "category": "zh",
+    "prompt": "按公告提取最终有效的安排。『原通知称周三南门和北门关闭，西门保持开放。修订一取消北门的关闭安排，另将西门列入周三关闭名单。修订二仅将西门的关闭日期改为周四，其他安排不变。』输出含“周三”和“周四”两个键的对象，值是当日关闭的门名数组。只输出合法 JSON。",
+    "answer": {
+      "周三": [
+        "南门"
+      ],
+      "周四": [
+        "西门"
+      ]
+    },
+    "type": "json",
+    "difficulty": "hard"
+  },
+  {
+    "id": "zh-09",
+    "category": "zh",
+    "prompt": "『仅凭平均响应时间下降，就说每位用户体验都改善了，未免草率。若少数更慢的请求被丢弃，平均数同样会下降。』作者的主要意图是什么？\nA. 提醒读者核对样本是否改变，再判断体验改善的范围\nB. 断定系统故意丢弃请求\nC. 建议所有报告只列最慢一次响应\nD. 证明所有用户的体验都变差了\n只输出大写选项字母。",
+    "answer": "A",
+    "type": "choice",
+    "difficulty": "hard"
+  },
+  {
+    "id": "zh-10",
+    "category": "zh",
+    "prompt": "『复审原则上只接收初审已通过的材料，但持有补正函者可例外提交。凡已撤回者，即使满足前述条件也不能提交。』甲通过后撤回，乙未通过但有函，丙通过且未撤回，丁未通过也无函。未说明撤回者均未撤回。按甲乙丙丁顺序输出可提交者的单字代号数组。只输出合法 JSON。",
+    "answer": [
+      "乙",
+      "丙"
+    ],
+    "type": "json",
+    "difficulty": "hard"
+  },
+  {
+    "id": "en-01",
+    "category": "en",
+    "prompt": "The circular reads, “Please keep the service lane clear at all times, including weekends.” Which action complies?\nA. Leave a van there briefly on Sunday\nB. Park there only during lunch\nC. Unload in the designated bay away from the lane\nD. Store empty boxes there overnight\nReturn just the letter A, B, C, or D.",
+    "answer": "C",
+    "type": "choice",
+    "difficulty": "easy"
+  },
+  {
+    "id": "en-02",
+    "category": "en",
+    "prompt": "“The courier arrived before the lab opened, so the guard signed for the parcel.” Who signed for the parcel? Return the single lowercase noun from the sentence.",
+    "answer": "guard",
+    "type": "exact",
+    "difficulty": "easy"
+  },
+  {
+    "id": "en-03",
+    "category": "en",
+    "prompt": "“Theo designed the bracket. Ava reviewed his design, and Jun manufactured the part.” Give a JSON object with the keys designer, reviewer and maker, using first names as values. Return only valid JSON.",
+    "answer": {
+      "designer": "Theo",
+      "reviewer": "Ava",
+      "maker": "Jun"
+    },
+    "type": "json",
+    "difficulty": "medium"
+  },
+  {
+    "id": "en-04",
+    "category": "en",
+    "prompt": "“A weekly backup is necessary, though by itself insufficient, for certification.” Which claim follows?\nA. Every certified team makes a weekly backup\nB. Every team making a weekly backup is certified\nC. Most certified teams skip backups\nD. Certification never requires backups\nReturn just the letter A, B, C, or D.",
+    "answer": "A",
+    "type": "choice",
+    "difficulty": "medium"
+  },
+  {
+    "id": "en-05",
+    "category": "en",
+    "prompt": "“The original estimate omitted shipping. The revised estimate includes it but still excludes insurance.” What does “it” refer to? Return exactly one lowercase word from the passage.",
+    "answer": "shipping",
+    "type": "exact",
+    "difficulty": "medium"
+  },
+  {
+    "id": "en-06",
+    "category": "en",
+    "prompt": "“The first draft reached Nina on Tuesday. She returned it the next day. Two days after that, it went to print.” Give a JSON array containing the weekday of its return and the weekday it went to print, in that order. Spell out both weekday names with an initial capital. Return only valid JSON.",
+    "answer": [
+      "Wednesday",
+      "Friday"
+    ],
+    "type": "json",
+    "difficulty": "medium"
+  },
+  {
+    "id": "en-07",
+    "category": "en",
+    "prompt": "“The old sensor was cheap to buy, if expensive to maintain.” What is the function of “if” here?\nA. To specify when the sensor must be purchased\nB. To question whether it was cheap\nC. To make the purchase conditional on maintenance\nD. To introduce a concession about operating cost\nReturn just the letter A, B, C, or D.",
+    "answer": "D",
+    "type": "choice",
+    "difficulty": "medium"
+  },
+  {
+    "id": "en-08",
+    "category": "en",
+    "prompt": "An editor wrote, “Keep all charts except G and H. On second thought, keep H too and remove J instead.” The draft contains F, G, H, I and J in that order. Give a JSON array of the retained chart letters in draft order. Return only valid JSON.",
+    "answer": [
+      "F",
+      "H",
+      "I"
+    ],
+    "type": "json",
+    "difficulty": "hard"
+  },
+  {
+    "id": "en-09",
+    "category": "en",
+    "prompt": "“By the time Lin corrected the article, Mira had already sent it to the printer. The online edition reflected the correction, but the printed run could no longer be changed.” Which edition retained the error? Return only the adjective from the passage that distinguishes that edition from its counterpart.",
+    "answer": "printed",
+    "type": "exact",
+    "difficulty": "hard"
+  },
+  {
+    "id": "en-10",
+    "category": "en",
+    "prompt": "“The team saw fewer faults after replacing the cables, but also halved the number of devices it monitored. The report gives no fault rate per device.” Which conclusion is best supported?\nA. Each device became twice as reliable\nB. A lower fault count alone does not show a lower fault rate per device\nC. No cable was defective\nD. The replacements caused more faults per device\nReturn just the letter A, B, C, or D.",
+    "answer": "B",
+    "type": "choice",
+    "difficulty": "hard"
+  },
+  {
+    "id": "math-01",
+    "category": "math",
+    "prompt": "有 18 个相同的小箱和 3 个相同的大箱。每个大箱重 14 千克，总重 150 千克。每个小箱重多少千克？只输出数值，不含单位。",
+    "answer": "6",
+    "type": "number",
+    "difficulty": "easy"
+  },
+  {
+    "id": "math-02",
+    "category": "math",
+    "prompt": "请解方程 x²−5x−14=0。将所有实根按从小到大的顺序组成一个数值数组。只输出合法 JSON。",
+    "answer": [
+      -2,
+      7
+    ],
+    "type": "json",
+    "difficulty": "easy"
+  },
+  {
+    "id": "math-03",
+    "category": "math",
+    "prompt": "设 f(x)=x³/(1+x²)，求导数 f′(1)。只输出数值，不含单位。",
+    "answer": "1",
+    "type": "number",
+    "difficulty": "medium"
+  },
+  {
+    "id": "math-04",
+    "category": "math",
+    "prompt": "计算从 0 到 3 的定积分 ∫ |2x−2| dx。只输出数值，不含单位。",
+    "answer": "5",
+    "type": "number",
+    "difficulty": "medium"
+  },
+  {
+    "id": "math-05",
+    "category": "math",
+    "prompt": "令 A=[[2,1],[-1,3]]，B=[[1,4],[0,2]]。计算矩阵乘积 AB 的主对角线元素之和。只输出数值，不含单位。",
+    "answer": "4",
+    "type": "number",
+    "difficulty": "medium"
+  },
+  {
+    "id": "math-06",
+    "category": "math",
+    "prompt": "袋中有 5 个红球、3 个蓝球、2 个白球。随机取两个球且不放回。恰好取到一个红球和一个蓝球的概率是多少？请给出小数，四舍五入保留 6 位。只输出数值，不含单位。",
+    "answer": "0.333333",
+    "type": "number",
+    "difficulty": "medium",
+    "tolerance": 5e-7
+  },
+  {
+    "id": "math-07",
+    "category": "math",
+    "prompt": "数列满足 a₁=2，aₙ₊₁=3aₙ−2。求 a₇。只输出数值，不含单位。",
+    "answer": "730",
+    "type": "number",
+    "difficulty": "medium"
+  },
+  {
+    "id": "math-08",
+    "category": "math",
+    "prompt": "展开 (1+2x)⁵(1−x)³，求 x⁴ 的系数。只输出数值，不含单位。",
+    "answer": "-50",
+    "type": "number",
+    "difficulty": "hard"
+  },
+  {
+    "id": "math-09",
+    "category": "math",
+    "prompt": "函数 f(x)=x³−6x²+9x+1 在闭区间 [0,5] 上的最小值和最大值各是多少？用数值数组依次输出最小值、最大值。只输出合法 JSON。",
+    "answer": [
+      1,
+      21
+    ],
+    "type": "json",
+    "difficulty": "hard"
+  },
+  {
+    "id": "math-10",
+    "category": "math",
+    "prompt": "从整数 1 到 500（含两端）中，能被 4、6、9 这三个数中的恰好两个整除的整数有多少个？只输出数值，不含单位。",
+    "answer": "42",
+    "type": "number",
+    "difficulty": "hard"
+  },
+  {
+    "id": "logic-01",
+    "category": "logic",
+    "prompt": "所有已归档的项目都贴有蓝签。项目 P 没有蓝签。哪项一定成立？\nA. P 未归档\nB. P 已归档\nC. P 已删除\nD. P 有红签\n只输出大写选项字母。",
+    "answer": "A",
+    "type": "choice",
+    "difficulty": "easy"
+  },
+  {
+    "id": "logic-02",
+    "category": "logic",
+    "prompt": "四人排队，安在白前，陈在丁后，白在丁前。按从队首到队尾的顺序给出单字姓氏数组。只输出合法 JSON。",
+    "answer": [
+      "安",
+      "白",
+      "丁",
+      "陈"
+    ],
+    "type": "json",
+    "difficulty": "easy"
+  },
+  {
+    "id": "logic-03",
+    "category": "logic",
+    "prompt": "三个盒子标签分别为“红红”“蓝蓝”“红蓝”，内容恰好也分别是两红、两蓝、一红一蓝这三种，但所有标签均贴错。从标“红蓝”的盒子摸出一个蓝球。哪个标签所在的盒子实际装着一红一蓝？只输出原标签的两个字，不含引号。",
+    "answer": "红红",
+    "type": "exact",
+    "difficulty": "medium"
+  },
+  {
+    "id": "logic-04",
+    "category": "logic",
+    "prompt": "一场评审只在周一至周五举行一次。甲周一、周三缺席，乙周二缺席，丙周五缺席，丁每天都有空。给出所有人均可参会的星期，按时间先后输出形如 [\"周一\"] 的字符串数组。只输出合法 JSON。",
+    "answer": [
+      "周四"
+    ],
+    "type": "json",
+    "difficulty": "medium"
+  },
+  {
+    "id": "logic-05",
+    "category": "logic",
+    "prompt": "系统执行两条规则。只要触发 A 就触发 B，触发 B 或 C 中至少一项就会发出告警。已知本轮没有告警。哪项一定为真？\nA. 仅 C 被触发\nB. A 和 C 均被触发\nC. A、B、C 均未触发\nD. B 被触发但 C 未触发\n只输出大写选项字母。",
+    "answer": "C",
+    "type": "choice",
+    "difficulty": "medium"
+  },
+  {
+    "id": "logic-06",
+    "category": "logic",
+    "prompt": "甲、乙、丙三人中恰有一人拿了钥匙。甲说“乙拿了”，乙说“我没拿”，丙说“甲没拿”。恰有一人说真话。谁拿了钥匙？只答甲、乙或丙中的一个字。",
+    "answer": "甲",
+    "type": "exact",
+    "difficulty": "medium"
+  },
+  {
+    "id": "logic-07",
+    "category": "logic",
+    "prompt": "四名选手甲乙丙丁无并列。甲的名次比丙好，丁恰好排在乙前一名，且丙排在丁之前。按第一至第四名输出单字代号数组。只输出合法 JSON。",
+    "answer": [
+      "甲",
+      "丙",
+      "丁",
+      "乙"
+    ],
+    "type": "json",
+    "difficulty": "medium"
+  },
+  {
+    "id": "logic-08",
+    "category": "logic",
+    "prompt": "A、B、C、D、E 五项工作各占一个互不重叠的时段，按顺序一次只做一项。要求 A 在 C 前，B 在 C 前，D 在 E 前，且 C 在 E 前。不同的有效工作顺序共有多少种？只输出数值，不含单位。",
+    "answer": "8",
+    "type": "number",
+    "difficulty": "hard"
+  },
+  {
+    "id": "logic-09",
+    "category": "logic",
+    "prompt": "有三个开关 A、B、C，最初都关闭。操作 X 同时翻转 A 和 B，操作 Y 同时翻转 B 和 C，操作 Z 同时翻转 A、B、C。每种操作最多执行一次。最终只有 B 打开。输出必须执行的操作名，按字母升序排列成字符串数组。只输出合法 JSON。",
+    "answer": [
+      "X",
+      "Y",
+      "Z"
+    ],
+    "type": "json",
+    "difficulty": "hard"
+  },
+  {
+    "id": "logic-10",
+    "category": "logic",
+    "prompt": "五栋房子编号 1 至 5，从左向右递增。红房紧靠蓝房左侧，绿房在蓝房右边且与蓝房间隔恰好一栋，黄房在最左边，白房占余下的位置。问白房编号是多少？只输出数值，不含单位。",
+    "answer": "4",
+    "type": "number",
+    "difficulty": "hard"
+  },
+  {
+    "id": "science-01",
+    "category": "science",
+    "prompt": "实验记录仪以每秒 250 次的固定速率采集单通道信号，持续采集 12 秒，采样区间含起点、不含终点。获得多少个采样点？只输出数值，不含单位。",
+    "answer": "3000",
+    "type": "number",
+    "difficulty": "easy"
+  },
+  {
+    "id": "science-02",
+    "category": "science",
+    "prompt": "传感器满足线性关系 U=0.4T+2，U 的单位为伏，T 的单位为摄氏度。按输入电压 2 V、6 V、10 V 的顺序，给出对应温度的数值数组。只输出合法 JSON。",
+    "answer": [
+      0,
+      10,
+      20
+    ],
+    "type": "json",
+    "difficulty": "easy"
+  },
+  {
+    "id": "science-03",
+    "category": "science",
+    "prompt": "一组重复测量值为 8、9、10、11、12。采用以 n−1 为分母的样本方差估计，结果是多少？只输出数值，不含单位。",
+    "answer": "2.5",
+    "type": "number",
+    "difficulty": "medium"
+  },
+  {
+    "id": "science-04",
+    "category": "science",
+    "prompt": "比较两种求解器的计算速度时，哪种方案最能隔离求解器本身的影响？\nA. 分别使用两台不同的电脑，各测一次\nB. 给较慢的算法更宽松的收敛容限\nC. 在同一硬件上固定输入和精度要求，预热后交替运行并多次计时\nD. 将一个求解器的初始化时间计入另一个求解器\n只输出大写选项字母。",
+    "answer": "C",
+    "type": "choice",
+    "difficulty": "medium"
+  },
+  {
+    "id": "science-05",
+    "category": "science",
+    "prompt": "采用显式欧拉法求解 y′=−2y，y(0)=5，固定步长 h=0.1。迭代两步后，y(0.2) 的近似值为多少？只输出数值，不含单位。",
+    "answer": "3.2",
+    "type": "number",
+    "difficulty": "medium"
+  },
+  {
+    "id": "science-06",
+    "category": "science",
+    "prompt": "一段程序在单核运行时，20% 的时间必须串行执行，其余部分可理想并行。忽略调度开销，按 Amdahl 定律计算使用 4 个相同核心后的整体加速比。只输出数值，不含单位。",
+    "answer": "2.5",
+    "type": "number",
+    "difficulty": "medium"
+  },
+  {
+    "id": "science-07",
+    "category": "science",
+    "prompt": "某次测量中，端口向负载输出的电功率为 24 W，系统效率为 80%，工作 15 分钟。其输入端消耗多少瓦时的能量？只输出数值，不含单位。",
+    "answer": "7.5",
+    "type": "number",
+    "difficulty": "medium"
+  },
+  {
+    "id": "science-08",
+    "category": "science",
+    "prompt": "某分类器的混淆矩阵按行表示真实类别、列表示预测类别，行列均按 [负类,正类] 排列。矩阵为 [[72,8],[12,8]]。计算正类的精确率和召回率，以 [精确率,召回率] 输出小数数值数组。只输出合法 JSON。",
+    "answer": [
+      0.5,
+      0.4
+    ],
+    "type": "json",
+    "difficulty": "hard"
+  },
+  {
+    "id": "science-09",
+    "category": "science",
+    "prompt": "在等间距网格上用中心差分公式 [f(x+h)−f(x−h)]/(2h) 近似 f(x)=x³ 在 x=2 处的一阶导数。给定 h=0.5，求该近似导数与解析导数之差的绝对值。只输出数值，不含单位。",
+    "answer": "0.25",
+    "type": "number",
+    "difficulty": "hard"
+  },
+  {
+    "id": "science-10",
+    "category": "science",
+    "prompt": "两个相互独立的测量量 X、Y 分别为 (3±0.1)、(4±0.2)，其中 ± 后的数值均为标准不确定度。对乘积 Z=XY 按一阶误差传播公式计算其合成标准不确定度，四舍五入保留 6 位小数。只输出数值，不含单位。",
+    "answer": "0.721110",
+    "type": "number",
+    "difficulty": "hard",
+    "tolerance": 5e-7
+  }
+]

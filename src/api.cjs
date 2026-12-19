@@ -1,0 +1,65 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { InputError, ensure } = require('./suite.cjs');
+const { Runner } = require('./runner.cjs');
+const { Store } = require('./store.cjs');
+const { luma } = require('./drivers.cjs');
+
+const assets = new Map([
+  ['/bench/bench.js', ['web/bench.js', 'text/javascript']],
+  ['/bench/bench.css', ['web/bench.css', 'text/css']],
+  ...Array.from({ length: 6 }, (_, i) => {
+    const filename = 'V0' + (i + 1) + '.svg';
+    return ['/bench/vision/' + filename, ['datasets/vision/' + filename, 'image/svg+xml']];
+  }),
+]);
+function asset(route, response) {
+  if (!assets.has(route)) return false;
+  const [filename, type] = assets.get(route);
+  const bytes = fs.readFileSync(path.resolve(__dirname, '..', filename));
+  response.writeHead(200, { 'Content-Type': type + '; charset=utf-8' });
+  response.end(bytes);
+  return true;
+}
+function json(response, value, status = 200) {
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  response.end(JSON.stringify(value));
+}
+async function readBody(req, action) {
+  ensure(/^application\/json\b/i.test(req.headers['content-type'] || ''), '需要 JSON 请求', 415);
+  const max = action === 'import' ? 32 * 1024 * 1024 : 64 * 1024;
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of req) {
+    bytes += chunk.length;
+    ensure(bytes <= max, '请求超过大小限制', 413);
+    chunks.push(chunk);
+  }
+  let value;
+  try { value = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+  catch { throw new InputError('无效的 JSON'); }
+  ensure(value && typeof value === 'object' && !Array.isArray(value), '请求格式不正确');
+  return value;
+}
+function service(driver, file = path.resolve(__dirname, '../results/benchmark.sqlite')) {
+  let runner;
+  return {
+    asset,
+    get busy() { return !!runner?.busy; },
+    async handle(req, res, route, origin) {
+      try {
+        ensure(req.method === 'GET' || (req.method === 'POST' && req.headers.origin === origin), '只允许同源请求', 403);
+        const action = route.slice('/api/bench/'.length);
+        const data = req.method === 'POST' ? await readBody(req, action) : {};
+        runner ??= new Runner(driver, new Store(file));
+        json(res, await runner.request(req.method, action, data));
+      } catch (e) {
+        const known = e instanceof InputError;
+        json(res, { error: { message: known ? e.message : '无法处理评测请求，请检查数据格式或存储权限' } }, known ? e.status : 500);
+      }
+    },
+    async shutdown() { await runner?.shutdown(); },
+  };
+}
+module.exports = { service, attach: engine => service(luma(engine)), json };

@@ -1,0 +1,772 @@
+// Shared by the Luma workbench and the standalone localhost server.
+(() => {
+  'use strict';
+  const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[c]);
+  const iconPaths = {
+    laptop:'M4 16V5h16v11M2 16h20l-1 3H3zM9 12l2-3 2 2 2-3',
+    desktop:'M3 4h12v12H3zM9 16v4m-4 0h8m5-17h4v17h-4zM20 6h.1',
+    add:'M5 12h14M12 5v14',
+    save:'M12 3v11m-5-5 5 5 5-5M4 15v5h16v-5',
+    open:'M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5',
+    rank:'M4 4v16h16M8 7h11M8 11h8M8 15h5',
+    matrix:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    perf:'M3 17a10 10 0 1 1 18 0M12 14l5-6m-6 7a1 1 0 1 0 2 0 1 1 0 1 0-2 0M5 19h14',
+    compare:'M3 7h17l-4-4m5 14H4l4 4',
+    bank:'M4 4h5v16H4zM12 6l5-1 3 14-5 1zM5 8h4m5 1 3-.6',
+    history:'M3 4v5h5M3 9a9 9 0 1 1 .4 7M12 7v6l3 2',
+    weights:'M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M8 4h4v4H8zM14 10h4v4h-4zM6 16h4v4H6z',
+    close:'M6 6l12 12M18 6 6 18',
+    refresh:'M4 11a8 8 0 1 1 1 5M4 5v6h6',
+    next:'M9 6l6 6-6 6',
+    play:'M6 4v16l13-8z',
+    pause:'M8 5v14M16 5v14',
+    stop:'M5 5h14v14H5z'
+  };
+  const icon = (name,size=16) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${iconPaths[name]}"/></svg>`;
+  const btn = (action,title,symbol='',value='',className='',extra='') =>
+    `<button type="button" class="${className}" data-b-action="${action}" data-v="${escape(value)}" ${extra}>${symbol?icon(symbol):''}${escape(title)}</button>`;
+  const options = (items,selected) => items.map(([v,name]) =>
+    `<option value="${escape(v)}" ${v===selected?'selected':''}>${escape(name)}</option>`).join('');
+  const fmt = (x,n=1) => Number.isFinite(x) ? x.toFixed(n) : '—';
+  const date = x => !x || Number.isNaN(+new Date(x)) ? '—' :
+    new Date(x).toLocaleString('zh-CN',{hour12:false,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+  const meter = (value,max=100) => `<span class="b-track"><i style="width:${max>0&&Number.isFinite(value)?Math.min(100,Math.max(0,value/max*100)):0}%"></i></span>`;
+  const empty = (title,text,symbol='rank') => `<div class="b-empty">${icon(symbol,28)}<b>${escape(title)}</b><p>${escape(text)}</p></div>`;
+  const download = (filename,data,type) => {
+    const url=URL.createObjectURL(new Blob([data],{type})),link=document.createElement('a');
+    link.download=filename; link.href=url; link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  };
+  const csvCell = value => {
+    let v=String(value??'');
+    if (/^\s*[+@=\-]/.test(v)) v="'"+v;
+    return '"'+v.replaceAll('"','""')+'"';
+  };
+
+  const pages = {
+    rank:'排行总榜', matrix:'分类成绩', perf:'性能榜', compare:'横向对比', bank:'题库', history:'评测记录'
+  };
+  const modes = {quick:'快速 · 20 题',standard:'标准 · 100 题',deep:'深度 · 300 题',performance:'性能测试'};
+  const status = {
+    running:'进行中',waiting:'等待中',paused:'已暂停',cancelled:'已取消',completed:'已完成',incomplete:'未完成',
+    ok:'已作答',timeout:'超时',error:'异常'
+  };
+  const difficulties = {easy:'基础',medium:'提高',hard:'挑战'};
+  const colors=['#66e6cb','#b9a6ff','#ffd18a','#72bdff'];
+  const hardwareName = id => id==='4070-laptop'?'RTX 4070':'RTX 5080';
+  const hardwareLabel = id => id==='4070-laptop'?'笔记本':'台式机';
+  const protocol = j => [
+    j.version,j.source,j.mode,j.ctx,Number(j.thinking),j.timeout,j.mode==='performance'?j.repeats:1
+  ].join('/');
+  const params = j => `${j.source==='external'?'外部服务 · GPU 使用未核验':'工作台'} · ${j.ctx/1024}K · ${j.thinking?'思考开':'思考关'} · ${j.timeout}s${j.mode==='performance'?' · ×'+j.repeats:''} · ${j.version}`;
+  const modelLabel = r => `<div class="b-model"><b>${escape(r.name)}</b><small>${escape([r.engine,r.quant].filter(Boolean).join(' · '))}</small></div>`;
+  const badge = s => `<span class="b-badge" data-state="${escape(s)}">${escape(status[s] || s)}</span>`;
+  const source = j => j.imported?'<span class="b-badge">导入</span>':'';
+  const canAct = (d,profile) => d.detected === profile && d.models.length>0 && !d.active;
+  const viewer = d => !d.integrated && !d.models.length;
+  const table = (heads,body) => `<div class="b-scroll"><table><thead><tr>${heads.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
+  const stats = [
+    ['loadMs','加载 ms',0,-1],['ttftMs','首字 ms',0,-1],
+    ['tps','生成 t/s',1,1],['promptTps','输入 t/s',1,1],['vramMiB','显存 GiB',2,-1],
+    ['ramMiB','内存 GiB',2,-1],['gpuPct','GPU %',1,0],['success','成功率 %',1,1]
+  ];
+  function metric(row,key) {
+    const n=row.metrics?.[key];
+    return Number.isFinite(n)?(key.endsWith('MiB')?n/1024:n):null;
+  }
+  function heat(x){
+    if (!Number.isFinite(x)) return '<td>—</td>';
+    const color=x>=70?'#52e5c9':x>=40?'#edc476':'#fa858f';
+    return `<td><span class="b-heat" style="--cell:${color};--alpha:${Math.round(8+Math.abs(50-x)*0.45)}%">${fmt(x)}</span></td>`;
+  }
+  // Different challenge versions and decoding budgets never compete in a single ranking.
+  function candidates(d,protocolKey,profiles) {
+    const found = new Map();
+    for (const job of d.jobs) {
+      if (!profiles.includes(job.profile) || protocol(job)!==protocolKey) continue;
+      for (const row of job.rows) {
+        if (row.status!=='completed') continue;
+        const key=JSON.stringify([job.profile,row.model]);
+        if (!found.has(key) || found.get(key).job.created<job.created) found.set(key,{job,row,key});
+      }
+    }
+    return Array.from(found.values());
+  }
+  function compareDesc(a,b){return (b??-Infinity)-(a??-Infinity)}
+  function plotRadar(list,categories) {
+    if (!list.length || !categories.length) return '';
+    const point=(i,r) => {
+      const angle=2*Math.PI*i/categories.length;
+      return [235+Math.sin(angle)*r,172-Math.cos(angle)*r];
+    };
+    const polygon=(getRadius,color,opacity,width) => `<polygon points="${categories.map((c,i)=>point(i,getRadius(c)).join(',')).join(' ')}"
+      stroke="${color}" fill="${color}" fill-opacity="${opacity}" stroke-width="${width}"/>`;
+    return `<svg class="b-radar" viewBox="0 0 470 346" role="img" aria-label="分类能力雷达图，数据见下表">
+      ${[1,.75,.5,.25].map(x=>polygon(()=>120*x,'#364459',.07,1)).join('')}
+      ${categories.map((c,i)=>{
+        const [x,y]=point(i,143), [x2,y2]=point(i,120);
+        return `<path stroke="#364459" d="M235 172L${x2} ${y2}"/><text x="${x}" y="${y+4}" fill="#c9d5e6" text-anchor="${x>240?'start':x<230?'end':'middle'}">${escape(c.name)}</text>`;
+      }).join('')}
+      ${list.map(({row},i)=>polygon(c=>(row.categories?.[c.id]??0)*1.2,colors[i],.09,2)).join('')}
+    </svg>`;
+  }
+  function speedChart(list) {
+    const lines=list.map(({row})=>row.metrics?.scenarios||[]);
+    const labels=[...new Set(lines.flatMap(line=>line.map(s=>s.target)))].sort((a,b)=>a-b);
+    const measured=lines.flatMap(line=>line.map(s=>s.speed?.median)).filter(Number.isFinite);
+    if(labels.length<2||measured.length<2) return '';
+    const max=Math.max(1,Math.ceil(Math.max(...measured)*1.05));
+    const pos=i=>45+i*405/(labels.length-1);
+    const curves=lines.map((line,index)=>{
+      let previous=null;
+      return labels.map((target,i)=>{
+        const value=line.find(s=>s.target===target)?.speed?.median;
+        if (!Number.isFinite(value)) {previous=null;return ''}
+        const x=pos(i),y=160-135*value/max,color=colors[index%colors.length];
+        const segment=previous?`<path d="M${previous} L${x} ${y}" fill="none" stroke="${color}" stroke-width="1.8"/>`:'';
+        previous=[x,y].join(' ');
+        return segment+`<circle cx="${x}" cy="${y}" r="3.7" fill="${color}">
+          <title>${escape(list[index].row.name)} · ${target} · ${fmt(value)} t/s</title></circle>`;
+      }).join('');
+    }).join('');
+    return `<svg class="b-curve" role="img" aria-label="不同目标输入档位下的生成速度中位数" viewBox="0 0 490 191">
+      <text x="6" y="12">生成速度（tokens/s）</text>
+      ${[0,.25,.5,.75,1].map(v=>`<path d="M45 ${160-v*135}H450" stroke="#364459"/>
+        <text x="39" y="${164-135*v}" text-anchor="end">${fmt(max*v,1)}</text>`).join('')}
+      ${labels.map((n,i)=>`<text x="${pos(i)}" y="179" text-anchor="middle">${n>=1024?n/1024+'K':n}</text>`).join('')}
+      ${curves}</svg>`;
+  }
+
+  let detach;
+  function unmount() { detach?.(); detach=null; }
+  function mount(container,api,toast=()=>{}) {
+    unmount();
+    container.innerHTML='<div class="bench"><div class="b-shell"><div class="b-empty" role="status">正在读取本地评测记录…</div></div><dialog aria-labelledby="b-dialog-title"></dialog></div>';
+    const root=container.querySelector('.bench'), shell=root.querySelector('.b-shell'), dialog=root.querySelector('dialog');
+    const $=s=>root.querySelector(s);
+    const call=(path,data)=>api('/api/bench/'+path,data);
+    let d,profile,page='rank',mode='standard',key='',timer,busy=false,alive=true,ticket=0,modalTicket=0;
+    let bank,library='standard',category='',search='',limit=20,questionType='',histAll=false;
+    let custom=null,sort='score',perfSort='tps',selected=new Set(),cross=false;
+    const weights=()=>custom||Object.fromEntries(d.categories.map(c=>[c.id,c.weight]));
+    const weightTotal=()=>Object.values(weights()).reduce((x,y)=>x+y,0);
+    function score(row) {
+      if (!custom || !Number.isFinite(row.score)) return row.score;
+      if (d.categories.some(c=>!Number.isFinite(row.categories?.[c.id]))) return null;
+      return d.categories.reduce((x,c)=>x+custom[c.id]*row.categories[c.id],0)/weightTotal();
+    }
+    function getJobs(){
+      return d.jobs.filter(j=>j.profile===profile).sort((a,b)=>b.created.localeCompare(a.created));
+    }
+    function rows(both=false){
+      return candidates(d,key,both?d.profiles.map(p=>p.id):[profile]);
+    }
+    function show(title,content){
+      ++modalTicket;
+      if (!alive) return;
+      delete dialog.dataset.job;
+      dialog.innerHTML=`<div class="b-flex b-between"><h2 id="b-dialog-title">${escape(title)}</h2>
+        ${btn('close','','close','','b-flat','aria-label="关闭"')}</div>
+        <div class="b-modal-body">${content}</div><div role="alert" class="b-error"></div>`;
+      if (!dialog.open) dialog.showModal();
+      dialog.scrollTop=0;
+    }
+    function close(){++modalTicket;dialog.close()}
+    function error(err) {
+      if (!alive) return;
+      if (dialog.open) {
+        const box=dialog.querySelector('[role="alert"]');
+        box.textContent=err.message;box.scrollIntoView({block:'nearest'});
+      } else toast(err.message,true);
+    }
+    function controls() {
+      const jobs=getJobs().filter(j=>j.mode===mode);
+      const configs=new Map(jobs.map(j=>[protocol(j),params(j)]));
+      if (!configs.has(key)) key=configs.keys().next().value||'';
+      return `<div class="b-flex b-controls">
+        ${page==='perf'?'':`<select aria-label="测试模式" data-b-change="mode">${options(Object.entries(modes).filter(([v])=>v!=='performance'||page==='compare'),mode)}</select>`}
+        ${configs.size?`<select aria-label="评测参数与版本" title="${escape(configs.get(key))}" data-b-change="protocol">${options([...configs],key)}</select>`:''}
+        ${mode!=='performance' ?btn('weights',custom?'自定义权重':'调整权重','weights','','b-flat'):''}
+        ${page==='rank'||page==='perf'?btn('csv','CSV','save','','b-flat',rows().length?'':'disabled'):''}
+      </div>`;
+    }
+    function device(p) {
+      const current=p.id===profile,local=p.id===d.detected, jobs=d.jobs.filter(j=>j.profile===p.id);
+      const count=jobs.filter(j=>j.rows.some(r=>r.status==='completed')).length;
+      return `<button type="button" data-b-action="device" data-v="${escape(p.id)}" class="b-device" aria-pressed="${current}" title="${escape(p.name)}">
+        <span class="b-chip">${icon(p.id==='4070-laptop'?'laptop':'desktop',27)}</span>
+        <span class="b-machine"><strong>${hardwareName(p.id)}</strong><small>${hardwareLabel(p.id)} · ${count} 份成绩</small></span>
+        ${local?'<span class="b-local">本机</span>':''}
+      </button>`;
+    }
+    function notice(){
+      const job=d.jobs.find(j=>j.id===d.active);
+      if (job) {
+        const active=job.rows.find(r=>r.status==='running');
+        const remaining=(active?.total-active?.done)*active?.metrics.elapsedMs;
+        return `<div class="b-ribbon b-flex">${badge(job.status)}
+        <span>${hardwareName(job.profile)} · ${modes[job.mode]}　${escape(job.done)}/${escape(job.total)}</span>
+        ${meter(job.done,job.total)}${Number.isFinite(remaining)&&remaining>0&&job.mode!=='performance'?`<small>当前配置约余 ${Math.ceil(remaining/60000)} 分钟</small>`:''}
+        ${btn('job','查看任务','next',job.id,'b-flat')}</div>`;
+      }
+      return '';
+    }
+    function draw() {
+      if (!alive||!d) return;
+      const hideControl=page==='history'||page==='bank';
+      const lock=!canAct(d,profile);
+      const reason=d.active?'当前有未结束的任务':viewer(d)?'浏览模式 · 可查阅题库及导入报告':!d.detected?'未匹配到已配置的显卡':profile!==d.detected?'请切回本机显卡新建任务':!d.models.length?'未连接本地模型':'';
+      const tabs=Object.entries(pages).map(([id,name])=>btn('page',name,id,id,'',`aria-pressed="${id===page}"`)).join('');
+      const filters=hideControl?'':controls();
+      shell.innerHTML=`<div class="b-top">
+        <div class="b-devices" role="group" aria-label="显卡分榜">${d.profiles.map(device).join('')}</div>
+        <div class="b-utilities">
+          <div class="b-flex">
+            ${btn('refresh','','refresh','','b-flat','aria-label="刷新" title="刷新"')}
+            ${btn('import','导入','open')+btn('exports','导出','save')+btn('start','新建评测','add','','b-primary',lock?'disabled':'')}
+          </div>
+          <small>${escape(reason||(d.integrated?'工作台':'外部服务 · GPU 使用未核验')+' · '+d.models.length+' 个本地配置')}</small>
+        </div>
+      </div>
+      ${notice()}
+      <div class="b-sections" role="group" aria-label="评测页面">${tabs}</div>
+      <div class="b-flex b-between b-title"><h2>${pages[page]}</h2>${filters}</div>
+      ${({rank:ranking,matrix,perf:performanceTable,compare,history,bank:libraryView})[page]()}
+      <div class="b-foot">${escape(d.gpu||(viewer(d)?'未连接推理服务':'未识别本机显卡'))} <span>题库 ${escape(d.version)} · 本地评测</span></div>`;
+    }
+
+    function notes() {
+      return `<p class="b-caption">${hardwareName(profile)} · ${modes[mode]}。按相同参数下每个配置最近一次完整成绩排名。${custom&&mode!=='performance'?'按自定义权重计算，原始报告保持原分。':''}</p>`;
+    }
+    function modelLink({row,job}) {
+      return `<button class="b-link" type="button" data-b-action="answers" data-v="${escape(job.id)}" data-model="${escape(row.model)}">
+        ${modelLabel(row)}${source(job)}</button>`;
+    }
+    function categoryPanel() {
+      const w=weights(),max=Math.max(...Object.values(w));
+      return `<section class="b-card b-padding">
+        <div class="b-flex b-between"><h3>能力权重</h3><small>${custom?'自定义':'默认'} · 100%</small></div>
+        <div class="b-splitbar" aria-hidden="true">${d.categories.map((c,i)=>
+          `<i style="flex:${w[c.id]};background:hsl(${168+i*10} 68% 68%)"></i>`).join('')}</div>
+        <div class="b-weights">${d.categories.map((c,i)=>
+          `<button type="button" class="b-weight" data-b-action="category" data-v="${escape(c.id)}" style="--accent:hsl(${168+i*10} 68% 68%)">
+            <span>${escape(c.name)}</span>${meter(w[c.id],max)}<b>${fmt(100*w[c.id]/weightTotal(),0)}%</b></button>`).join('')}</div>
+        <p class="b-caption">点选分类查看题目。实战与视觉专项单独列出，暂不合成综合分。</p>
+      </section>`;
+    }
+    function rankRows(list) {
+      const val=score;
+      list.sort((a,b)=>compareDesc(val(a.row),val(b.row)));
+      let place=0;
+      return list.map((v,i)=>{
+        const x=val(v.row);
+        if (i===0||x!==val(list[i-1].row)) place=i+1;
+        return `<div class="b-ranked">
+          <span class="b-rank" data-rank="${place}">${Number.isFinite(x)?String(place).padStart(2,'0'):'—'}</span>
+          ${modelLink(v)}${meter(x)}<strong>${fmt(x)}</strong>
+          ${btn('select',selected.has(v.key)?'已选':'对比','',''+v.key,'b-flat',`aria-pressed="${selected.has(v.key)}"`)}
+        </div>`;
+      }).join('');
+    }
+    function ranking() {
+      const list=rows();
+      const waiting=d.models.filter(m=>d.detected===profile&&!list.some(x=>x.row.model===m.id));
+      return `<div class="b-grid"><section class="b-card b-ranking">
+        <div class="b-flex b-between b-padding"><h3>能力得分 <small>满分 100</small></h3>
+          ${selected.size?btn('page',`查看对比 · ${selected.size}`,'compare','compare','b-secondary'):
+            `<small>${list.length} 个配置上榜</small>`}</div>
+        ${list.length?rankRows(list):empty('暂无完整成绩',profile===d.detected?'可先浏览题库，或新建 20 题的快速测试。':'可导入这台设备的评测报告，两款显卡的成绩分开保存。')}
+        ${!list.length&&!waiting.length?`<div class="b-flex b-center">${btn('page','浏览题库','bank','bank','b-secondary')}${btn('import','导入报告','open')}</div>`:''}
+        ${waiting.length?`<div class="b-waiting">
+          <div class="b-flex b-between"><h3>待测配置 <small>${waiting.length}</small></h3>
+          ${btn('page','查看题库','bank','bank','b-flat')}</div>
+          ${waiting.map(m=>`<div class="b-flex b-between b-line">${modelLabel(m)}<small>未上榜</small></div>`).join('')}
+        </div>`:''}
+        ${notes()}
+      </section>${categoryPanel()}</div>${scatter(list,'tps','能力分与生成速度','生成速度（tokens/s）','vramMiB','能力分与显存','显存（GiB）')}`;
+    }
+    function scatter(list,...spec) {
+      const cards=[];
+      for(let i=0;i<spec.length;i+=3){
+        const [name,title,axis]=spec.slice(i,i+3);
+        const data=list.map(({row},index)=>({
+          x:metric(row,name), y:score(row), name:row.name, index
+        })).filter(v=>Number.isFinite(v.x)&&Number.isFinite(v.y));
+        if (!data.length) continue;
+        const max=Math.max(1,Math.ceil(Math.max(...data.map(v=>v.x))*1.1));
+        cards.push(`<section class="b-card b-padding"><h3>${title}</h3>
+          <svg viewBox="0 0 400 214" role="img" aria-label="${title}，纵轴为能力分，横轴为${axis}">
+            ${[0,25,50,75,100].map(v=>`<path stroke="#364459" d="M34 ${173-v*1.56}H378"/>
+            <text x="27" y="${177-v*1.56}" text-anchor="end">${v}</text><text x="${34+v*3.44}" y="190" text-anchor="middle">${fmt(max*v/100,1)}</text>`).join('')}
+            ${data.map(p=>`<g transform="translate(${34+p.x/max*344} ${173-p.y*1.56})">
+              <title>${escape(p.name)} · ${fmt(p.y)} 分 · ${fmt(p.x)}</title>
+              <circle r="5" fill="${colors[p.index%4]}"/><text x="7" y="-4">${p.index+1}</text></g>`).join('')}
+            <text x="205" y="210" text-anchor="middle">${axis}</text>
+          </svg><small>图中编号对应榜单行序，悬停查看详情。</small></section>`);
+      }
+      return cards.length?`<div class="b-duo">${cards.join('')}</div>`:'';
+    }
+    function matrix(){
+      const list=rows(),value=r=>sort==='score'?score(r):r.categories?.[sort];
+      list.sort((a,b)=>compareDesc(value(a.row),value(b.row)));
+      const fields=[['score','能力分'],...d.categories.map(c=>[c.id,c.name])];
+      const heads=['模型',...fields.map(([id,name])=>btn('sort',name+(sort===id?' ↓':''),'',id,'b-flat'))];
+      return `<section class="b-card">
+        ${list.length?table(heads,list.map(item=>`<tr><td>${modelLink(item)}</td>${heat(score(item.row))}
+          ${d.categories.map(c=>heat(item.row.categories?.[c.id])).join('')}</tr>`).join('')):
+          empty('还没有分类成绩','完成能力测试后，可按任意分类排序并查看单题答卷。','matrix')}
+        ${notes()}
+      </section>`;
+    }
+    function performanceTable(){
+      const list=rows(),dir=stats.find(s=>s[0]===perfSort)?.[3]||1;
+      const val=r=>{const n=metric(r,perfSort);return n===null?null:n*dir};
+      list.sort((a,b)=>compareDesc(val(a.row),val(b.row)));
+      const heads=['模型',...stats.map(([id,name,,sign])=>
+        btn('perf-sort',name+(id===perfSort?(sign===-1?' ↑':' ↓'):''),'',id,'b-flat'))];
+      return `<section class="b-card">
+        ${list.length?table(heads,list.map(item=>`<tr><td>${modelLink(item)}</td>
+          ${stats.map(([id,,places])=>`<td>${fmt(metric(item.row,id),places)}</td>`).join('')}</tr>`).join('')):
+          empty('未找到性能测试记录','选择性能测试可以单独测量响应延迟、吞吐量及硬件占用。','perf')}
+        ${notes()}<p class="b-caption">速率与延迟展示中位数。显存、内存和 GPU 利用率为整机采样峰值，缺失值记作 —。性能分待标定。</p>
+      </section>`;
+    }
+    function compare() {
+      const list=rows(cross),chosen=list.filter(x=>selected.has(x.key));
+      const isPerf=mode==='performance';
+      const fields=isPerf?stats.map(([id,name,n,dir])=>[name,r=>metric(r,id),n,dir]):
+        [['能力分',score,1,1],...d.categories.map(c=>[c.name,r=>r.categories?.[c.id],1,1])];
+      const comparison=fields.map(([label,get,places,dir])=>{
+        const values=chosen.map(({row})=>get(row));
+        const best=Math.max(...values.filter(Number.isFinite).map(x=>x*dir));
+        return `<tr><td>${escape(label)}</td>${values.map((x,i)=>{
+          const delta=Number.isFinite(x)&&i&&Number.isFinite(values[0])?x-values[0]:null;
+          return `<td><b class="${dir&&Number.isFinite(x)&&x*dir===best?'b-best':''}">${fmt(x,places)}</b>
+            ${delta===null?'':`<small> ${delta>0?'+':''}${fmt(delta,places)}</small>`}</td>`;
+        }).join('')}</tr>`;
+      }).join('');
+      return `<section class="b-card b-padding">
+        <div class="b-flex b-between"><h3>选择 2 至 4 个配置</h3>
+          <label class="b-check"><input type="checkbox" data-b-change="cross" ${cross?'checked':''}>跨显卡对照相同测试条件</label></div>
+        <div class="b-choices">${list.map(v=>
+          `<label class="b-check"><input type="checkbox" data-b-change="compare" value="${escape(v.key)}" ${selected.has(v.key)?'checked':''}>
+            ${modelLabel(v.row)}<small>${hardwareName(v.job.profile)}</small>${source(v.job)}</label>`).join('')}</div>
+        ${chosen.length<2?empty('等待选择对比项','请先在当前模式下完成至少两组评测，或导入相同参数的报告。','compare'):
+        `<div class="b-flex b-legend">${chosen.map((v,i)=>`<span style="color:${colors[i]}">● ${escape(v.row.name)} · ${hardwareName(v.job.profile)}</span>`).join('')}</div>
+         ${isPerf?speedChart(chosen):plotRadar(chosen,d.categories)}
+         ${table(['指标',...chosen.map((v,i)=>`<span style="color:${colors[i]}">${hardwareName(v.job.profile)}</span>${modelLink(v)}`)],comparison)}
+         <p class="b-caption">浅色小字为与第一列配置的差值。${cross?'跨设备结果仅供参考，系统配置与散热也会影响表现。':''}</p>`}
+      </section>`;
+    }
+
+    function numberedPrompt(q) {
+      const image=/^V0[1-6]\.svg$/.test(q.image||'')?
+        `<img src="/bench/vision/${q.image}" alt="${escape(q.name)}" loading="lazy">`:'';
+      const ans=q.type==='json'?JSON.stringify(q.answer,null,2):[q.answer].flat().join(' 或 ');
+      return `${image}${q.context?`<details><summary>阅读原文</summary><pre>${escape(q.context)}</pre></details>`:''}
+        <pre>${escape(q.prompt)}</pre>
+        ${q.criteria?.length?`<ol>${q.criteria.map(c=>`<li>${escape(c)}</li>`).join('')}</ol>`:''}
+        ${q.answer!==undefined?`<details><summary>查看标准答案${q.type==='number'?' · 容差 '+escape(q.tolerance??1e-8):''}</summary>
+          <pre>${escape(ans)}</pre></details>`:''}`;
+    }
+    async function fetchBank() {
+      bank??=await call('bank');
+      return bank;
+    }
+    function libraryView(){
+      if (!bank) return empty('正在读取题库','正在加载题目与评分规则。','bank');
+      const special=['practical','vision'].includes(library);
+      const choices=[['quick',modes.quick],['standard',modes.standard],['deep',modes.deep],
+        ['practical',`实战 · ${bank.practical.length} 题`],['vision',`视觉 · ${bank.vision.length} 题`]];
+      return `<section class="b-card b-padding">
+        <div class="b-flex b-tools">
+          <select aria-label="题库类型" data-b-change="library">${options(choices,library)}</select>
+          ${special?'':`<select aria-label="题目分类" data-b-change="category">${options([['','全部分类'],...d.categories.map(c=>[c.id,c.name])],category)}</select>
+            <select aria-label="题目难度" data-b-change="difficulty">${options([['','全部难度'],...Object.entries(difficulties)],questionType)}</select>`}
+          <input type="search" aria-label="搜索题目" placeholder="按题号、关键词查找" data-b-search value="${escape(search)}">
+        </div>
+        <p class="b-caption">${special?'专项任务提供题面与评分要点，暂不加入自动评测。':
+          '同一套固定题库由浅入深。选择题只认字母，数值题校验误差，文本题精确匹配，JSON 比较结构和值。'}</p>
+        <div class="b-bank">${questionList()}</div></section>`;
+    }
+    function questionList(){
+      const names=Object.fromEntries(d.categories.map(c=>[c.id,c.name]));
+      const qs=(bank[library] || bank.questions.filter(q=>{
+        const n=Number(q.id.split('-')[1]);
+        return (!category||category===q.category)&&(!questionType||questionType===q.difficulty)&&
+          (library==='deep'||(library==='quick'?n===1||n===6:n<=10));
+      })).filter(q=>[q.id,q.name,q.prompt,q.context].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+      const head=`<small>共 ${qs.length} 道</small>`;
+      if (!qs.length) return empty('没有匹配的题目','请尝试更换分类或关键词。','bank');
+      return head+qs.slice(0,limit).map(q=>
+        `<details class="b-question"><summary>
+           <span class="b-id">${escape(q.id)}</span>
+           <span>${escape(q.name||names[q.category])}</span>
+           <small>${escape(difficulties[q.difficulty])}</small>
+           <span class="b-excerpt">${escape(q.prompt.slice(0,100))}</span>
+         </summary>${numberedPrompt(q)}</details>`).join('')+
+        (limit<qs.length?btn('more','再显示 20 道','','','b-flat'):'');
+    }
+    function actions(j){
+      if (j.imported) return '';
+      const active=d.active===j.id;
+      const canResume=canAct(d,j.profile)&&j.profile===profile&&j.version===d.version&&
+        j.source===(d.integrated?'luma':'external')&&j.rows.every(r=>d.models.some(m=>m.id===r.model));
+      return (active&&j.status==='running'?btn('pause','暂停','pause',j.id):'')+
+        (canResume&&j.status==='paused'?btn('resume','继续','play',j.id,'b-secondary'):'')+
+        (canResume&&['incomplete','cancelled'].includes(j.status)?btn('retry','重试未完成项','refresh',j.id,'b-secondary'):'')+
+        (active||j.status==='paused'?btn('cancel','取消任务','stop',j.id,'b-danger'):'');
+    }
+    function fileButtons(j) {
+      return btn('json','导出 JSON','save',j.id,'b-flat')+btn('job','详情','next',j.id,'b-secondary');
+    }
+    function history(){
+      const list=getJobs(),subset=histAll?list:list.slice(0,10);
+      return list.length?`<div class="b-stack">
+        ${subset.map(j=>`<section class="b-card b-padding">
+          <div class="b-flex b-between">
+            <div class="b-stack b-small-gap">
+              <div class="b-flex"><h3>${modes[j.mode]}</h3>${badge(j.status)}${source(j)}</div>
+              <small>${date(j.created)} · ${escape(params(j))}</small>
+            </div>
+            <div class="b-flex">${actions(j)}${fileButtons(j)}</div>
+          </div>
+          <div class="b-flex b-progress">${meter(j.done,j.total)}<small>${escape(j.done)}/${escape(j.total)}　·　${j.rows.length} 个配置</small></div>
+          <div class="b-flex">${j.rows.map(r=>`<small class="b-tag">${escape(r.name)}　${Number.isFinite(r.score)?fmt(r.score)+' 分':status[r.status]}</small>`).join('')}</div>
+          ${j.error?`<p class="b-error">${escape(j.error)}</p>`:''}
+        </section>`).join('')}
+        ${list.length>10?btn('all',histAll?'收起':'查看全部 '+list.length+' 条记录','','','b-flat'):''}
+      </div>`:`<section class="b-card">${empty('暂无任务记录','本机运行和外部导入的任务会按创建时间排列。','history')}</section>`;
+    }
+    function info(items){
+      const parts=items.filter(([,v])=>v!==null&&v!==undefined&&v!=='').map(([name,value])=>
+        `<span>${escape(name)} <b>${escape(value)}</b></span>`).join('');
+      return parts?`<div class="b-flex b-info">${parts}</div>`:'';
+    }
+    function jobView(j){
+      const h=j.hardware||{};
+      return `<div class="b-flex">${badge(j.status)}${source(j)}<b>${escape(j.gpu)}</b><small>${date(j.created)}</small></div>
+        <p>${escape(params(j))} · ${escape(j.done)} / ${escape(j.total)}</p>
+        ${info([['驱动',h.driver],['CPU',h.cpu],['显存 MiB',h.totalMiB],['内存 MiB',h.ramMiB]])}
+        ${j.error?`<p class="b-error">${escape(j.error)}</p>`:''}
+        ${j.rows.map(r=>`<div class="b-section">
+          <div class="b-flex b-between">${modelLink({job:j,row:r})}${badge(r.status)}
+          <span>${escape(r.done)} / ${escape(r.total)}　${Number.isFinite(r.score)?fmt(r.score)+' 分':''}</span>
+          ${btn('answers',j.mode==='performance'?'场景详情':'查看答卷','next',j.id,'b-secondary',`data-model="${escape(r.model)}"`)}</div>
+          ${meter(r.done,r.total)}${r.error?`<p class="b-error">${escape(r.error)}</p>`:''}</div>`).join('')}
+        <div class="b-flex">${actions(j)}${btn('json','导出 JSON','save',j.id)}</div>`;
+    }
+    function scenarios(row) {
+      const series=row.metrics?.scenarios||[];
+      if(!series.length) return '';
+      const cells=q=>`<td title="最小值 ${fmt(q?.min)}，最大值 ${fmt(q?.max)}">${fmt(q?.median)}</td>`;
+      return `<h3>按输入档位对比</h3>${speedChart([{row}])}
+        ${table(['目标','成功次数','实际 tokens','首字 ms','生成 t/s','输入 t/s'],series.map(s=>
+          `<tr><td>${escape(s.target)}</td><td>${escape(s.count)}</td>${cells(s.input)+cells(s.ttft)+cells(s.speed)+cells(s.prefill)}</tr>`).join(''))}
+        <p>表格展示各场景的中位数，悬停查看最小和最大值。目标档位与实测输入长度可能不同。</p>`;
+    }
+    let lastReport,lastModel;
+    async function answers(id,model){
+      show('读取报告',empty('正在读取本地报告','请稍候','history'));
+      const n=modalTicket;
+      const [report]=await Promise.all([call('report/'+encodeURIComponent(id)),fetchBank()]);
+      if (n!==modalTicket||!dialog.open) return;
+      lastReport=report;lastModel=model;
+      const {job:j}=report,row=j.rows.find(x=>x.model===model),r=row.runtime||{};
+      show(row.name,`<div class="b-flex">${badge(row.status)}${source(j)}
+          <b>${escape(j.gpu)}</b><small>${modes[j.mode]} · ${date(j.created)}</small></div>
+        <p>${escape(params(j))} · ${escape(row.done)}/${escape(row.total)} ${Number.isFinite(row.score)?' · 原始能力分 '+fmt(row.score):''}</p>
+        ${info([['引擎',row.engine],['量化',row.quant],['版本',r.build],['模式',r.mode],['上下文',r.ctx],['GPU 层',r.ngl],['线程',r.threads],['KV',r.kvType]])}
+        ${row.error?`<p class="b-error">${escape(row.error)}</p>`:''}
+        ${info(stats.map(([id,name,places])=>[name,fmt(metric(row,id),places)]))}
+        ${scenarios(row)}
+        ${Object.keys(row.categories||{}).length?info(d.categories.map(c=>[c.name,fmt(row.categories?.[c.id])])):''}
+        <div class="b-flex b-between">
+          <h3>逐次结果</h3>
+          <select data-b-change="answer-filter" aria-label="答案筛选">
+            <option value="all">全部</option><option value="zero">仅零分</option><option value="error">异常和超时</option>
+          </select>
+        </div>
+        <div class="b-outcomes">${answerList('all')}</div>
+        <div class="b-flex">${btn('job','任务详情','history',j.id)}${btn('json','导出整份报告','save',j.id)}</div>`);
+    }
+    function answerList(filter){
+      const qs=new Map(bank.questions.map(q=>[q.id,q]));
+      const all=lastReport.answers.filter(a=>a.model===lastModel);
+      const items=all.filter(a=>filter==='zero'?a.score===0:filter==='error'?a.status!=='ok':true);
+      const totals=info([['成功作答',all.filter(a=>a.status==='ok').length],
+        ['零分',all.filter(a=>a.score===0).length],['超时',all.filter(a=>a.status==='timeout').length],
+        ['异常',all.filter(a=>a.status==='error').length]]);
+      return totals+(items.map(a=>{
+        const q=qs.get(a.question);
+        return `<details class="b-question"><summary>
+          <span class="b-id">${escape(a.question)}</span>${badge(a.status)}
+          <b>${Number.isFinite(a.score)?fmt(a.score,0)+' 分':''}</b><small>${fmt(a.elapsedMs,0)} ms</small></summary>
+          ${q&&lastReport.job.version===d.version?numberedPrompt(q):''}
+          ${info([['首字 ms',fmt(a.ttftMs)],['生成 t/s',fmt(a.tps)],['输入 t/s',fmt(a.promptTps)],['输入 tokens',a.inputTokens],['输出 tokens',a.tokens]])}
+          <h4>模型输出</h4><pre>${escape(a.output||'—')}</pre>
+          ${a.error?`<p class="b-error">${escape(a.error)}</p>`:''}
+        </details>`;
+      }).join('')||'<p>此筛选下没有结果。</p>');
+    }
+
+    function startView(){
+      if (!canAct(d,profile)) throw Error('请先选择可用的本机显卡和模型，并结束当前任务。');
+      const unique=d.models.filter((m,i,all)=>all.findIndex(x=>x.id===m.id)===i);
+      show('新建评测',`<form data-b-form="start" class="b-stack">
+        <p>${escape(d.gpu)} · ${d.integrated?'按列表顺序逐个加载模型，测试结束后释放。':'外部服务 · GPU 使用未核验。请先核实服务的上下文配置与显卡使用情况。'}</p>
+        <div class="b-flex b-between"><h3>选择配置</h3>${btn('toggle','全选 / 清空','','','b-flat')}</div>
+        <div class="b-stack b-picker">${unique.map(m=>`<label class="b-check">
+          <input type="checkbox" name="models" value="${escape(m.id)}" ${unique.length===1?'checked':''}>${modelLabel(m)}</label>`).join('')}</div>
+        <div class="b-duo">
+          <label>评测模式<select data-b-change="new-mode" name="mode">${options(Object.entries(modes),mode)}</select></label>
+          <label>上下文窗口<select name="ctx"></select></label>
+          <label>单题时限（秒）<input type="number" name="timeout" min="10" max="1800" value="180" required></label>
+          <label data-b-repeats>每档重复次数<input type="number" name="repeats" min="1" max="5" value="3" required></label>
+          <label class="b-check"><input type="checkbox" name="thinking">请求启用思考模式</label>
+        </div>
+        <p>运行期间可能占用本机 GPU 和内存。将保存原始回答。思考设置以引擎实际支持为准。</p>
+        <div class="b-flex b-end">${btn('close','暂不运行')}<button type="submit" class="b-primary">${icon('play')}开始评测</button></div>
+      </form>`);
+      updateCtx();
+    }
+    function updateCtx(){
+      const form=dialog.querySelector('form'),perf=form.elements.mode.value==='performance',ctx=form.elements.ctx;
+      const lengths=[2048,4096,8192,16384,32768,65536,131072].filter(n=>perf||n>=8192);
+      ctx.innerHTML=options(lengths.map(n=>[String(n),n/1024+'K']),lengths.includes(+ctx.value)?ctx.value:'8192');
+      $('[data-b-repeats]').hidden=!perf;
+      form.elements.repeats.disabled=!perf;
+    }
+    function weightView(){
+      const w=weights();
+      show('调整分类权重',`<form data-b-form="weights" class="b-stack">
+        <p>各项合计须为 100%。调整只影响当前页面显示和 CSV，JSON 始终保留原始成绩。</p>
+        <div class="b-duo">${d.categories.map(c=>
+          `<label>${escape(c.name)}（%）<input type="number" data-b-weight name="${escape(c.id)}" min="0" max="100" value="${w[c.id]}" required></label>`).join('')}</div>
+        <div class="b-flex b-between"><b data-b-total>合计 100%</b>
+        <div class="b-flex">${btn('reset','恢复默认')}<button type="submit" class="b-primary">应用权重</button></div></div>
+      </form>`);
+    }
+    function csv(){
+      const isPerf=mode==='performance';
+      const headers=['显卡','设备分组','时间','模型','引擎','量化','来源','模式','条件','任务编号'];
+      if(!isPerf)headers.push('能力分',...d.categories.map(c=>c.name+' '+weights()[c.id]+'%'));
+      headers.push(...stats.map(([,label])=>label));
+      const data=rows().map(({job:j,row:r})=>[
+        j.gpu,j.profile,j.created,r.name,r.engine,r.quant,j.imported?'导入':'本机',modes[j.mode],params(j),j.id,
+        ...(isPerf?[]:[score(r),...d.categories.map(c=>r.categories?.[c.id])]),
+        ...stats.map(([field])=>metric(r,field))
+      ]);
+      const csvText=[headers,...data].map(line=>line.map(csvCell).join(',')).join('\r\n');
+      download('luma-'+profile+'-'+mode+'.csv','\uFEFF'+csvText,'text/csv;charset=utf-8');
+    }
+    function exportView(){
+      const jobs=getJobs();
+      show('导出评测报告',`<p>JSON 包含设备信息与逐题原始输出，可在另一台设备导入。榜单页支持导出当前条件下的 CSV。</p>
+        <p>桌面版如未弹出下载，请按 Ctrl+B 在浏览器中导出。运行中或暂停的报告无法导入。</p>
+        ${jobs.map(j=>`<div class="b-flex b-between b-line"><span>${date(j.created)} · ${modes[j.mode]} · ${escape(j.done)}/${escape(j.total)}</span>
+          ${btn('json','JSON','save',j.id)}</div>`).join('')||empty('还没有可导出的报告','请先完成评测或导入已有结果。','save')}`);
+    }
+    async function exportJSON(id){
+      const data=await call('report/'+encodeURIComponent(id));
+      if(alive) download('luma-'+data.job.profile+'-'+id+'.json',JSON.stringify(data),'application/json;charset=utf-8');
+    }
+    function importView(){
+      show('导入评测报告',`<form class="b-stack" data-b-form="import">
+        <p>选择另一台设备导出的 JSON 报告（最多 32 MiB）。仅接受已完成、未完成或已取消的任务。服务会验证题库版本和显卡分组，重新计算客观题分数。导入的记录仅供查看。</p>
+        <input name="report" type="file" accept="application/json,.json" required aria-label="评测报告">
+        <div class="b-flex b-end">${btn('close','取消')}<button type="submit" class="b-primary">确认导入</button></div>
+      </form>`);
+    }
+    function setPage(next){
+      page=next;
+      const prev=mode;
+      if (next==='perf') mode='performance';
+      else if (['rank','matrix'].includes(next)&&mode==='performance') mode='standard';
+      if(prev!==mode) clearFilter();
+      draw();
+    }
+    function clearFilter(){
+      key='';selected.clear();cross=false;
+    }
+    async function getLibrary(){
+      const prev=page;
+      await fetchBank();
+      if (page===prev) setPage('bank');
+    }
+    function toggleSelection(value){
+      if (selected.has(value)) selected.delete(value);
+      else if(selected.size<4) selected.add(value);
+      else toast('最多同时对比 4 个配置。');
+      draw();
+    }
+    async function refresh(force=true){
+      const serial=++ticket,prev=d,next=await call('state');
+      if(!alive||serial!==ticket) return;
+      d=next;
+      if(!profile) {
+        profile=d.detected||d.profiles[0].id;
+        const recent=getJobs().find(j=>j.rows.some(r=>r.status==='completed'));
+        if(recent) {mode=recent.mode;key=protocol(recent);if(mode==='performance')page='perf'}
+      }
+      if(force||!prev||prev.active!==d.active||JSON.stringify(prev.jobs)!==JSON.stringify(d.jobs)) {
+        if (page!=='bank'||force) draw();
+        else {
+          // Keep a user's expanded questions intact while background tasks progress.
+          const ribbon=$('.b-ribbon');
+          if(ribbon)ribbon.outerHTML=notice();
+          if(!d.active) {
+            const start=$('[data-b-action="start"]');
+            if(start)start.disabled=!canAct(d,profile);
+          }
+        }
+        if(dialog.open&&dialog.dataset.job){
+          const job=d.jobs.find(j=>j.id===dialog.dataset.job);
+          if(job)dialog.querySelector('.b-modal-body').innerHTML=jobView(job);
+        }
+      }
+    }
+    async function runAction(kind,payload) {
+      if (busy) return;
+      busy=true;
+      try {
+        const {id}=await call(kind,payload);
+        if (!alive) return;
+        close();
+        const target=kind==='import'?payload.job:kind==='start'?payload:null;
+        if(target) { profile=target.profile;mode=target.mode;clearFilter(); }
+        page='history';
+        await refresh();
+        const j=d.jobs.find(x=>x.id===id);
+        if(j&&target) key=protocol(j);
+        toast(kind==='import'?'报告已导入':kind==='start'?'已启动评测':'任务状态已更新');
+      } finally {busy=false}
+    }
+    async function submit(e){
+      e.preventDefault();e.stopPropagation();
+      const form=e.target,submitter=e.submitter,data=new FormData(form);
+      if (submitter) submitter.disabled=true;
+      try {
+        switch(form.dataset.bForm){
+          case 'weights': {
+            const next=Object.fromEntries(d.categories.map(c=>[c.id,+data.get(c.id)]));
+            if (Object.values(next).reduce((x,y)=>x+y,0)!==100) throw Error('权重合计须为 100%。');
+            custom=next;close();draw();break;
+          }
+          case 'start': {
+            const models=data.getAll('models');
+            if(!models.length) throw Error('请选择至少一个模型配置。');
+            await runAction('start',{profile,models,mode:data.get('mode'),ctx:+data.get('ctx'),
+              timeout:+data.get('timeout'),thinking:data.has('thinking'),repeats:+data.get('repeats')||1});
+            break;
+          }
+          case 'import': {
+            const file=data.get('report');
+            if(!file?.size||file.size>32*1024*1024) throw Error('请选择不超过 32 MiB 的报告。');
+            let report;
+            try {report=JSON.parse((await file.text()).replace(/^\uFEFF/,''))}
+            catch {throw Error('文件不是有效的 JSON。')}
+            if(!report?.job||!Array.isArray(report.answers)) throw Error('请选择从本评测页导出的 JSON 报告。');
+            if (alive&&dialog.open&&form.isConnected) await runAction('import',report);
+            break;
+          }
+        }
+      } catch(err){ error(err) }
+      finally {if(submitter)submitter.disabled=false}
+    }
+    async function click(e) {
+      const target=e.target.closest('button[data-b-action]');
+      if(!target||!root.contains(target)) return;
+      e.stopPropagation();
+      if(target.disabled||busy) return;
+      const {bAction:action,v,model}=target.dataset;
+      target.disabled=true;
+      try {
+        switch(action){
+          case 'close': close();break;
+          case 'refresh': await refresh();break;
+          case 'device': profile=v;clearFilter();draw();break;
+          case 'page': if(v==='bank')await getLibrary();else setPage(v);break;
+          case 'all': histAll=!histAll;draw();break;
+          case 'category': category=v;library=mode;search='';limit=20;questionType='';await getLibrary();break;
+          case 'more': {
+            limit+=20;
+            const box=$('.b-bank'),open=[...box.querySelectorAll('details')].map(node=>node.open);
+            box.innerHTML=questionList();
+            box.querySelectorAll('details').forEach((node,i)=>node.open=!!open[i]); break;
+          }
+          case 'select': toggleSelection(v);break;
+          case 'sort': sort=v;draw();break;
+          case 'perf-sort': perfSort=v;draw();break;
+          case 'start': startView();break;
+          case 'toggle': {
+            const checks=[...dialog.querySelectorAll('[name="models"]')],all=checks.every(x=>x.checked);
+            checks.forEach(x=>x.checked=!all);break;
+          }
+          case 'weights': weightView();break;
+          case 'reset': custom=null;close();draw();break;
+          case 'exports': exportView();break;
+          case 'json': await exportJSON(v);break;
+          case 'csv': csv();break;
+          case 'import': importView();break;
+          case 'answers': await answers(v,model);break;
+          case 'job': {
+            const j=d.jobs.find(x=>x.id===v);
+            if(j) { show(modes[j.mode]+' · 任务详情',jobView(j));dialog.dataset.job=j.id; }
+            break;
+          }
+          case 'cancel': show('取消当前任务',`<p>停止后将保留已有记录，未完成的模型不会计入排名。</p>
+            <div class="b-flex b-end">${btn('close','返回')}${btn('confirm-cancel','确认取消','stop',v,'b-danger')}</div>`);break;
+          case 'confirm-cancel': await runAction('cancel',{id:v});break;
+          case 'pause': case 'resume': case 'retry': await runAction(action,{id:v});break;
+        }
+      } catch(err){ error(err) }
+      finally {target.disabled=false}
+    }
+    function change(e){
+      const input=e.target,v=input.value;
+      switch(input.dataset.bChange){
+        case 'new-mode': updateCtx();return;
+        case 'mode': mode=v;clearFilter();break;
+        case 'protocol': clearFilter();key=v;break;
+        case 'category': category=v;limit=20;break;
+        case 'difficulty': questionType=v;limit=20;break;
+        case 'library': library=v;category='';questionType='';search='';limit=20;break;
+        case 'compare': toggleSelection(v);return;
+        case 'cross': cross=input.checked;selected.clear();break;
+        case 'answer-filter': $('.b-outcomes').innerHTML=answerList(v);return;
+        default:return;
+      }
+      draw();
+    }
+    function input(e){
+      if(e.target.matches('[data-b-search]')){
+        search=e.target.value;limit=20;$('.b-bank').innerHTML=questionList();
+      } else if(e.target.matches('[data-b-weight]')) {
+        const sum=[...dialog.querySelectorAll('[data-b-weight]')].reduce((x,y)=>x+Number(y.value),0);
+        $('[data-b-total]').textContent='合计 '+sum+'%';
+      }
+    }
+    root.addEventListener('click',click);
+    root.addEventListener('submit',submit);
+    root.addEventListener('change',change);
+    root.addEventListener('input',input);
+    root.addEventListener('keydown',e=>{ if(dialog.open)e.stopPropagation() });
+    dialog.addEventListener('cancel',()=>{++modalTicket});
+    detach=()=>{alive=false;clearTimeout(timer);++ticket;++modalTicket;dialog.close();root.remove()};
+    async function poll(){
+      if(!alive) return;
+      try{ if (!document.hidden&&!busy&&(!d||d.active)) await refresh(false) }
+      catch(err){
+        if(!alive) return;
+        if(!d) shell.innerHTML=`<section class="b-card b-padding">${empty('读取评测数据失败',err.message)}${btn('refresh','重新连接','refresh')}</section>`;
+        else toast('无法刷新任务状态，请检查本地服务。',true);
+      }
+      if(alive) timer=setTimeout(poll,3000);
+    }
+    poll();
+  }
+  window.LumaBench={mount,unmount};
+})();

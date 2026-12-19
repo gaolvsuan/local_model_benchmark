@@ -1,0 +1,12 @@
+{
+  "name": "local_model_benchmark",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline LLM evaluation and separate leaderboards by GPU",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node src/server.cjs",
+    "test": "node --test tests/offline.cjs",
+    "integrate": "node scripts/integrate.cjs"
+  }
+}

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640">
+<rect x="0" y="0" width="960" height="640" rx="0" fill="#f2f6fa" stroke="none" stroke-width="1"/>
+<rect x="24" y="24" width="912" height="592" rx="20" fill="white" stroke="#d6e0ee" stroke-width="1"/>
+<rect x="52" y="53" width="7" height="33" rx="3" fill="#087c73" stroke="none" stroke-width="1"/>
+<text x="77" y="80" font-size="29" fill="#132947" font-weight="700" text-anchor="start" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">分拣区现场</text>
+<text x="899" y="77" font-size="18" fill="#567088" font-weight="500" text-anchor="end" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">观察记录   /   05</text>
+<line x1="52" y1="106" x2="906" y2="106" stroke="#cfdae6" stroke-width="2" />
+<rect x="62" y="147" width="836" height="364" rx="10" fill="#f4f6fa" stroke="none" stroke-width="1"/>
+<rect x="62" y="508" width="836" height="69" rx="6" fill="#d9e2e9" stroke="none" stroke-width="1"/>
+<line x1="62" y1="508" x2="898" y2="508" stroke="#bacbd7" stroke-width="3" />
+<rect x="115" y="198" width="414" height="19" rx="3" fill="#132947" stroke="none" stroke-width="1"/>
+<rect x="115" y="337" width="414" height="18" rx="2" fill="#132947" stroke="none" stroke-width="1"/>
+<rect x="115" y="473" width="414" height="18" rx="2" fill="#132947" stroke="none" stroke-width="1"/>
+<rect x="115" y="198" width="18" height="328" rx="2" fill="#132947" stroke="none" stroke-width="1"/>
+<rect x="511" y="198" width="18" height="328" rx="2" fill="#132947" stroke="none" stroke-width="1"/>
+<rect x="163" y="267" width="82" height="69" rx="5" fill="#245cc2" stroke="none" stroke-width="1"/>
+<rect x="195" y="267" width="18" height="16" rx="1" fill="#f3d7ad" stroke="none" stroke-width="1"/>
+<circle cx="204" cy="309" r="13" fill="white" stroke="none" stroke-width="1"/>
+<rect x="274" y="267" width="82" height="69" rx="5" fill="#c75224" stroke="none" stroke-width="1"/>
+<rect x="306" y="267" width="18" height="16" rx="1" fill="#f3d7ad" stroke="none" stroke-width="1"/>
+<polygon points="315,292 298,322 332,322" fill="white" stroke="none" stroke-width="1"/>
+<rect x="386" y="267" width="82" height="69" rx="5" fill="#245cc2" stroke="none" stroke-width="1"/>
+<rect x="418" y="267" width="18" height="16" rx="1" fill="#f3d7ad" stroke="none" stroke-width="1"/>
+<circle cx="427" cy="309" r="13" fill="white" stroke="none" stroke-width="1"/>
+<rect x="163" y="403" width="82" height="69" rx="5" fill="#c75224" stroke="none" stroke-width="1"/>
+<rect x="195" y="403" width="18" height="16" rx="1" fill="#f3d7ad" stroke="none" stroke-width="1"/>
+<polygon points="204,428 187,458 221,458" fill="white" stroke="none" stroke-width="1"/>
+<rect x="386" y="403" width="82" height="69" rx="5" fill="#087c73" stroke="none" stroke-width="1"/>
+<rect x="418" y="403" width="18" height="16" rx="1" fill="#f3d7ad" stroke="none" stroke-width="1"/>
+<rect x="415" y="433" width="24" height="24" rx="2" fill="white" stroke="none" stroke-width="1"/>
+<line x1="846" y1="327" x2="821" y2="462" stroke="#132947" stroke-width="9" />
+<line x1="846" y1="327" x2="875" y2="327" stroke="#132947" stroke-width="9" />
+<rect x="592" y="452" width="236" height="22" rx="7" fill="#132947" stroke="none" stroke-width="1"/>
+<circle cx="633" cy="495" r="21" fill="#132947" stroke="none" stroke-width="1"/>
+<circle cx="633" cy="495" r="9" fill="#e9edf0" stroke="none" stroke-width="1"/>
+<circle cx="787" cy="495" r="21" fill="#132947" stroke="none" stroke-width="1"/>
+<circle cx="787" cy="495" r="9" fill="#e9edf0" stroke="none" stroke-width="1"/>
+<rect x="616" y="382" width="82" height="69" rx="5" fill="#087c73" stroke="none" stroke-width="1"/>
+<rect x="648" y="382" width="18" height="16" rx="1" fill="#f3d7ad" stroke="none" stroke-width="1"/>
+<rect x="645" y="412" width="24" height="24" rx="2" fill="white" stroke="none" stroke-width="1"/>
+<rect x="718" y="382" width="82" height="69" rx="5" fill="#c75224" stroke="none" stroke-width="1"/>
+<rect x="750" y="382" width="18" height="16" rx="1" fill="#f3d7ad" stroke="none" stroke-width="1"/>
+<polygon points="759,407 742,437 776,437" fill="white" stroke="none" stroke-width="1"/>
+<line x1="640" y1="235" x2="778" y2="235" stroke="#087c73" stroke-width="12" />
+<polygon points="810,235 768,210 768,260" fill="#087c73" stroke="none" stroke-width="1"/>
+<text x="302" y="179" font-size="21" fill="#567088" font-weight="600" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">货架</text>
+</svg>
