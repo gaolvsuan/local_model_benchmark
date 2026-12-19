@@ -100,7 +100,7 @@
   {
     "id": "en-01",
     "category": "en",
-    "prompt": "The circular reads, “Please keep the service lane clear at all times, including weekends.” Which action complies?\nA. Leave a van there briefly on Sunday\nB. Park there only during lunch\nC. Unload in the designated bay away from the lane\nD. Store empty boxes there overnight\nReturn just the letter A, B, C, or D.",
+    "prompt": "The circular reads, “Please keep the service lane clear at all times, including weekends.” Which action complies?\nA. Leave a van there briefly on Sunday\nB. Park there only during lunch\nC. Unload in the designated bay away from the lane\nD. Store empty boxes there overnight\nReturn just one uppercase letter (A, B, C, or D).",
     "answer": "C",
     "type": "choice",
     "difficulty": "easy"
@@ -128,7 +128,7 @@
   {
     "id": "en-04",
     "category": "en",
-    "prompt": "“A weekly backup is necessary, though by itself insufficient, for certification.” Which claim follows?\nA. Every certified team makes a weekly backup\nB. Every team making a weekly backup is certified\nC. Most certified teams skip backups\nD. Certification never requires backups\nReturn just the letter A, B, C, or D.",
+    "prompt": "“A weekly backup is necessary, though by itself insufficient, for certification.” Which claim follows?\nA. Every certified team makes a weekly backup\nB. Every team making a weekly backup is certified\nC. Most certified teams skip backups\nD. Certification never requires backups\nReturn just one uppercase letter (A, B, C, or D).",
     "answer": "A",
     "type": "choice",
     "difficulty": "medium"
@@ -155,7 +155,7 @@
   {
     "id": "en-07",
     "category": "en",
-    "prompt": "“The old sensor was cheap to buy, if expensive to maintain.” What is the function of “if” here?\nA. To specify when the sensor must be purchased\nB. To question whether it was cheap\nC. To make the purchase conditional on maintenance\nD. To introduce a concession about operating cost\nReturn just the letter A, B, C, or D.",
+    "prompt": "“The old sensor was cheap to buy, if expensive to maintain.” What is the function of “if” here?\nA. To specify when the sensor must be purchased\nB. To question whether it was cheap\nC. To make the purchase conditional on maintenance\nD. To introduce a concession about operating cost\nReturn just one uppercase letter (A, B, C, or D).",
     "answer": "D",
     "type": "choice",
     "difficulty": "medium"
@@ -183,7 +183,7 @@
   {
     "id": "en-10",
     "category": "en",
-    "prompt": "“The team saw fewer faults after replacing the cables, but also halved the number of devices it monitored. The report gives no fault rate per device.” Which conclusion is best supported?\nA. Each device became twice as reliable\nB. A lower fault count alone does not show a lower fault rate per device\nC. No cable was defective\nD. The replacements caused more faults per device\nReturn just the letter A, B, C, or D.",
+    "prompt": "“The team saw fewer faults after replacing the cables, but also halved the number of devices it monitored. The report gives no fault rate per device.” Which conclusion is best supported?\nA. Each device became twice as reliable\nB. A lower fault count alone does not show a lower fault rate per device\nC. No cable was defective\nD. The replacements caused more faults per device\nReturn just one uppercase letter (A, B, C, or D).",
     "answer": "B",
     "type": "choice",
     "difficulty": "hard"
@@ -234,11 +234,12 @@
   {
     "id": "math-06",
     "category": "math",
-    "prompt": "袋中有 5 个红球、3 个蓝球、2 个白球。随机取两个球且不放回。恰好取到一个红球和一个蓝球的概率是多少？请给出小数，四舍五入保留 6 位。只输出数值，不含单位。",
+    "prompt": "袋中有 5 个红球、3 个蓝球、2 个白球。随机取两个球且不放回。恰好取到一个红球和一个蓝球的概率是多少？四舍五入，保留小数点后 6 位，末尾的零也要写出。只输出数值。",
     "answer": "0.333333",
     "type": "number",
     "difficulty": "medium",
-    "tolerance": 5e-7
+    "tolerance": 5e-7,
+    "decimals": 6
   },
   {
     "id": "math-07",
@@ -299,7 +300,7 @@
   {
     "id": "logic-03",
     "category": "logic",
-    "prompt": "三个盒子标签分别为“红红”“蓝蓝”“红蓝”，内容恰好也分别是两红、两蓝、一红一蓝这三种，但所有标签均贴错。从标“红蓝”的盒子摸出一个蓝球。哪个标签所在的盒子实际装着一红一蓝？只输出原标签的两个字，不含引号。",
+    "prompt": "三个盒子的标签分别为“红红”“蓝蓝”“红蓝”。一个盒子装两颗红球，一个装两颗蓝球，还有一个装一红一蓝。三个标签全都贴错了。从标“红蓝”的盒子摸出一个蓝球。哪个标签所在的盒子实际装着一红一蓝？只输出原标签的两个字，不含引号。",
     "answer": "红红",
     "type": "exact",
     "difficulty": "medium"
@@ -346,7 +347,7 @@
   {
     "id": "logic-08",
     "category": "logic",
-    "prompt": "A、B、C、D、E 五项工作各占一个互不重叠的时段，按顺序一次只做一项。要求 A 在 C 前，B 在 C 前，D 在 E 前，且 C 在 E 前。不同的有效工作顺序共有多少种？只输出数值，不含单位。",
+    "prompt": "A、B、C、D、E 五项工作各占一个互不重叠的时段，可自行安排先后顺序，一次只做一项。要求 A 在 C 前，B 在 C 前，D 在 E 前，且 C 在 E 前。不同的有效工作顺序共有多少种？只输出数值，不含单位。",
     "answer": "8",
     "type": "number",
     "difficulty": "hard"
@@ -453,10 +454,11 @@
   {
     "id": "science-10",
     "category": "science",
-    "prompt": "两个相互独立的测量量 X、Y 分别为 (3±0.1)、(4±0.2)，其中 ± 后的数值均为标准不确定度。对乘积 Z=XY 按一阶误差传播公式计算其合成标准不确定度，四舍五入保留 6 位小数。只输出数值，不含单位。",
+    "prompt": "两个相互独立的测量量 X、Y 分别为 (3±0.1)、(4±0.2)，其中 ± 后的数值均为标准不确定度。对乘积 Z=XY 按一阶误差传播公式计算其合成标准不确定度。四舍五入，保留小数点后 6 位，末尾的零也要写出。只输出数值。",
     "answer": "0.721110",
     "type": "number",
     "difficulty": "hard",
-    "tolerance": 5e-7
+    "tolerance": 5e-7,
+    "decimals": 6
   }
 ]

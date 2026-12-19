@@ -40,7 +40,19 @@ for (const c of categories) {
   }
 }
 const settings = { temperature: 0, seed: 42, maxTokens: 1024, perfMax: 128 };
-const version = '1.0-' + sha([questions, categories, settings, 'strict-v1', 'perf-v1']).slice(0, 10);
+// Preserve the exact ordered input to the original version digest. Never interpret
+// an imported version as a path or re-grade an old answer with the current rubric.
+const original = read('archive/1.0');
+const originalById = new Map(original.questions.map(q => [q.id, q]));
+const legacyVersion = '1.0-fe537ac32f';
+ensure('1.0-' + sha([original.questions, original.categories, original.settings, 'strict-v1', 'perf-v1']).slice(0, 10)
+  === legacyVersion, '历史题库内容与版本不符');
+const version = '1.1-' + sha([questions, categories, settings, 'strict-v2', 'perf-v2']).slice(0, 10);
+const versions = [version, legacyVersion];
+function bankFor(v = version) {
+  ensure(versions.includes(v), '未知的题库版本');
+  return v === legacyVersion ? original : bank;
+}
 
 function options(input) {
   const { profile, mode, ctx = 8192, timeout = 180, thinking = false } = input;
@@ -54,6 +66,7 @@ function options(input) {
 }
 
 function select(job) {
+  const source = bankFor(job.version);
   if (job.mode === 'performance') {
     // The nominal context window reserves space for the chat template and generation.
     return [128, 1024, 4096, 8192, 16384, 32768, 65536, 131072]
@@ -62,7 +75,7 @@ function select(job) {
         id: 'perf-' + n + '-' + (i + 1), target: n, trial: i + 1,
       })));
   }
-  return questions.filter(q => {
+  return source.questions.filter(q => {
     const n = Number(q.id.split('-')[1]);
     return job.mode === 'deep' || (job.mode === 'quick' ? n === 1 || n === 6 : n <= 10);
   });
@@ -78,19 +91,72 @@ function prompt(q) {
   return (q.context ? q.context + '\n\n' : '') + q.prompt;
 }
 
-function grade(q, answer) {
+// JSON.parse keeps only the last of repeated keys. Scan validated tokens to
+// reject conflicting answers even when a key is expressed as a Unicode escape.
+function repeatedKey(text) {
+  const stack = [];
+  for (const token of text.matchAll(/"(?:\\.|[^"\\])*"|[{}]/g)) {
+    const t = token[0];
+    if (t === '{') stack.push(new Set());
+    else if (t === '}') stack.pop();
+    else if (stack.length) {
+      let i = token.index + t.length;
+      while (i < text.length && /\s/.test(text[i])) i++;
+      if (text[i] !== ':') continue;
+      const key = JSON.parse(t), keys = stack.at(-1);
+      if (keys.has(key)) return true;
+      keys.add(key);
+    }
+  }
+  return false;
+}
+
+function grade(q, answer, v = version) {
+  const legacy = v === legacyVersion;
   const out = String(answer).trim();
   if (q.type === 'json') {
-    try { return isDeepStrictEqual(JSON.parse(out), q.answer) ? 100 : 0; }
+    try { return isDeepStrictEqual(JSON.parse(out), q.answer) && (legacy || !repeatedKey(out)) ? 100 : 0; }
     catch { return 0; }
   }
   if (q.type === 'number') {
     if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(out)) return 0;
+    if (!legacy && q.decimals !== undefined &&
+        (!/^[+-]?\d+\.\d+$/.test(out) || out.split('.')[1].length !== q.decimals)) return 0;
     const target = Number(q.answer);
     return Number.isFinite(target) && Math.abs(Number(out) - target) <= (q.tolerance ?? 1e-8) ? 100 : 0;
   }
-  if (q.type === 'choice') return out.toUpperCase() === q.answer ? 100 : 0;
+  if (q.type === 'choice') return (legacy ? out.toUpperCase() : out) === q.answer ? 100 : 0;
   return [q.answer].flat().some(a => String(a).trim() === out) ? 100 : 0;
+}
+
+function evaluateAnswer(q, a, v) {
+  a.score = null;
+  if (a.status !== 'ok') return;
+  if (v !== legacyVersion) {
+    const truncated = ['length', 'max_tokens'].includes(a.finishReason);
+    const blank = !a.output.trim() || /^\s*<think>(?![\s\S]*?<\/think>)/i.test(a.output);
+    if (truncated && !q.target) {
+      a.score = 0;
+      a.scoreNote = '输出达到上限，未完整交卷';
+      return;
+    }
+    if (blank || (a.finishReason && !truncated && !['stop', 'end_turn', 'eos', 'eos_token'].includes(a.finishReason))) {
+      a.status = 'error';
+      a.error = blank ? '未收到有效正文' : '模型异常终止';
+      return;
+    }
+  }
+  if (!q.target) {
+    a.score = grade(q, a.output, v);
+    if (a.score === 0 && v !== legacyVersion) {
+      if (q.type === 'choice' && !/^[A-D]$/.test(a.output.trim())) a.scoreNote = '只接受单个大写选项字母';
+      if (q.type === 'number' && q.decimals && Number(a.output) === Number(q.answer)) a.scoreNote = '小数位数不符';
+      if (q.type === 'json') {
+        try { JSON.parse(a.output); if (repeatedKey(a.output)) a.scoreNote = 'JSON 含重复键'; }
+        catch { a.scoreNote = '不是完整的 JSON'; }
+      }
+    }
+  }
 }
 
 const round = n => Math.round(n * 100) / 100;
@@ -104,8 +170,14 @@ function summarize(row, answers, job) {
   const ok = answers.filter(a => a.status === 'ok');
   const metrics = row.metrics;
   row.done = answers.length;
-  metrics.success = answers.length ? round(ok.length / answers.length * 100) : null;
-  for (const key of ['ttftMs', 'tps', 'promptTps', 'elapsedMs']) metrics[key] = median(ok.map(a => a[key]));
+  const legacy = job.version === legacyVersion;
+  const retries = legacy ? 0 : answers.reduce((n, a) => n + (a.failedAttempts?.length || 0), 0);
+  metrics.success = answers.length ? round(ok.length / (answers.length + retries) * 100) : null;
+  metrics.attempts = answers.length + retries;
+  for (const key of ['ttftMs', 'tps', 'promptTps', 'elapsedMs']) {
+    const values = ok.map(a => a[key]).filter(Number.isFinite);
+    metrics[key] = !legacy && job.mode === 'performance' && values.length !== row.total ? null : median(values);
+  }
   row.categories = {};
   row.score = row.performance = null;
   if (job.mode === 'performance') {
@@ -113,17 +185,19 @@ function summarize(row, answers, job) {
       const sample = ok.filter(a => a.question.split('-')[1] === target);
       const summarizeKey = key => {
         const values = sample.map(a => a[key]).filter(Number.isFinite);
-        return { median: median(values), min: values.length ? Math.min(...values) : null, max: values.length ? Math.max(...values) : null };
+        return { n: values.length, median: median(values), min: values.length ? Math.min(...values) : null, max: values.length ? Math.max(...values) : null };
       };
       return { target: Number(target), count: sample.length, input: summarizeKey('inputTokens'),
         ttft: summarizeKey('ttftMs'), speed: summarizeKey('tps'), prefill: summarizeKey('promptTps') };
     });
     return;
   }
-  const per = row.total / categories.length;
+  const dims = legacy ? original.categories : categories;
+  const index = legacy ? originalById : byId;
+  const per = row.total / dims.length;
   let sum = 0;
-  for (const c of categories) {
-    const scores = ok.filter(a => byId.get(a.question)?.category === c.id).map(a => a.score);
+  for (const c of dims) {
+    const scores = ok.filter(a => index.get(a.question)?.category === c.id).map(a => a.score);
     if (scores.length !== per) continue;
     const value = mean(scores);
     row.categories[c.id] = round(value);
@@ -132,5 +206,5 @@ function summarize(row, answers, job) {
   if (ok.length === row.total) row.score = round(sum);
 }
 
-module.exports = { profiles, detect, categories, bank, version, options, settings, select, prompt,
-  grade, summarize, ensure, InputError, sha };
+module.exports = { profiles, detect, categories, bank, bankFor, version, legacyVersion, versions, options, settings, select, prompt,
+  grade, evaluateAnswer, summarize, ensure, InputError, sha };

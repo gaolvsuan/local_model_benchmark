@@ -3,7 +3,7 @@ const os = require('node:os');
 const { promisify } = require('node:util');
 const run = promisify(require('node:child_process').execFile);
 const { setTimeout: delay } = require('node:timers/promises');
-const { detect, ensure, sha, settings, InputError } = require('./suite.cjs');
+const { detect, ensure, sha, settings, legacyVersion, InputError } = require('./suite.cjs');
 
 function snapshot(gpus, cpu, ram) {
   const gpu = gpus.length === 1 ? gpus[0] : null;
@@ -149,11 +149,17 @@ async function completion(endpoint, engine, job, content, signal, limit) {
   if (stream) consume(pending.trim());
   else read(pending);
   ensure(finished || (!stream && last), '推理响应意外中断');
-  ensure(last || finishReason === 'length', '未收到模型输出');
+  ensure(last || finishReason === 'length' || (job.version !== legacyVersion && finishReason === 'max_tokens'), '未收到模型输出');
   const tokens = positive(usage?.completion_tokens ?? timings?.predicted_n);
   const fallback = first && last > first && tokens > 1 ? (tokens - 1) * 1000 / (last - first) : null;
+  const cachedTokens = usage?.prompt_tokens_details?.cached_tokens ?? timings?.cache_n;
+  const reasoningTokens = usage?.completion_tokens_details?.reasoning_tokens;
+  const counted = Number.isSafeInteger(cachedTokens) && cachedTokens >= 0 ? cachedTokens : null;
+  const total = job.version === legacyVersion ? timings?.prompt_n :
+    counted !== null && Number.isSafeInteger(timings?.prompt_n) ? timings.prompt_n + counted : null;
   return { output: output.replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, ''),
-    finishReason, tokens, inputTokens: positive(usage?.prompt_tokens ?? timings?.prompt_n),
+    finishReason, tokens, inputTokens: positive(usage?.prompt_tokens ?? total), cachedTokens: counted,
+    reasoningTokens: Number.isSafeInteger(reasoningTokens) && reasoningTokens >= 0 ? reasoningTokens : null,
     elapsedMs: performance.now() - start, ttftMs: first ? first - start : null,
     tps: positive(timings?.predicted_per_second) || fallback, promptTps: positive(timings?.prompt_per_second) };
 }

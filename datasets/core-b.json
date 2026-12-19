@@ -128,9 +128,9 @@
   {
     "id": "debug-02",
     "category": "debug",
-    "prompt": "Python 要访问非空序列 a 的最后一个元素。错误写法 a[len(a)] 会越界。请给出适用于任意非空序列的固定负整数下标。\n只输出一个数字。",
+    "prompt": "Python 要访问非空序列 a 的最后一个元素。错误写法 a[len(a)] 会越界。请给出适用于任意非空序列的固定负整数下标。\n只输出负号和十进制数字，使用半角字符，不加空格。",
     "answer": "-1",
-    "type": "number",
+    "type": "exact",
     "difficulty": "easy"
   },
   {
@@ -268,7 +268,7 @@
   {
     "id": "instruction-05",
     "category": "instruction",
-    "prompt": "把字符串 xA7bZ24 里的英文字母转换成大写，删除所有偶数字符。保持其他字符顺序。\n只输出所要求的文本，不加引号、空格或解释。",
+    "prompt": "把字符串 xA7bZ24 里的英文字母转换成大写，删除所有表示偶数的数字字符（0、2、4、6、8）。保持其他字符顺序。\n只输出所要求的文本，不加引号、空格或解释。",
     "answer": "XA7BZ",
     "type": "exact",
     "difficulty": "easy"

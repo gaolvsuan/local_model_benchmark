@@ -172,7 +172,7 @@
   {
     "id": "zh-29",
     "category": "zh",
-    "prompt": "『通过验收前，设备由供货方负责保管。通过后次日起改由校方保管，唯外借期间改由借用方负责。』设备于6日验收通过，8日全天外借，9日零时归还。依次给出6日、7日、8日、9日中午的保管方，按原文称呼输出字符串数组。只输出合法 JSON。",
+    "prompt": "『截至验收通过当天结束，设备由供货方负责保管。次日起改由校方保管，外借期间由借用方保管。』设备于6日验收通过，8日全天外借，9日零时归还。依次给出6日、7日、8日、9日中午的保管方，按原文称呼输出字符串数组。只输出合法 JSON。",
     "answer": [
       "供货方",
       "校方",
@@ -205,7 +205,7 @@
   {
     "id": "en-12",
     "category": "en",
-    "prompt": "A label reads “Fragile. Keep upright.” What should a handler do?\nA. Stack heavy crates on it\nB. Turn it upside down\nC. Shake it before moving it\nD. Keep its top facing up and handle it gently\nReturn just the letter A, B, C, or D.",
+    "prompt": "A label reads “Fragile. Keep upright.” What should a handler do?\nA. Stack heavy crates on it\nB. Turn it upside down\nC. Shake it before moving it\nD. Keep its top facing up and handle it gently\nReturn just one uppercase letter (A, B, C, or D).",
     "answer": "D",
     "type": "choice",
     "difficulty": "easy"
@@ -244,7 +244,7 @@
   {
     "id": "en-16",
     "category": "en",
-    "prompt": "“I would sooner walk than wait for another shuttle,” said Pat. What does Pat prefer?\nA. Walking\nB. Waiting for the next shuttle\nC. Delaying the walk\nD. Driving the shuttle\nReturn just the letter A, B, C, or D.",
+    "prompt": "“I would sooner walk than wait for another shuttle,” said Pat. What does Pat prefer?\nA. Walking\nB. Waiting for the next shuttle\nC. Delaying the walk\nD. Driving the shuttle\nReturn just one uppercase letter (A, B, C, or D).",
     "answer": "A",
     "type": "choice",
     "difficulty": "medium"
@@ -252,7 +252,7 @@
   {
     "id": "en-17",
     "category": "en",
-    "prompt": "“The west wing is open daily except Tuesday. The east wing closes only on weekends.” Return a JSON array of the wings open on Tuesday, Saturday and Monday, respectively. Use one of the strings west, east, both or neither for each day. Return only valid JSON.",
+    "prompt": "“The west wing is open daily except Tuesday. The east wing is open Monday through Friday and closed on both weekend days.” Return a JSON array of the wings open on Tuesday, Saturday and Monday, respectively. Use one of the strings west, east, both or neither for each day. Return only valid JSON.",
     "answer": [
       "east",
       "west",
@@ -272,7 +272,7 @@
   {
     "id": "en-19",
     "category": "en",
-    "prompt": "“Even the revised draft leaves room for improvement.” Which interpretation is closest?\nA. The latest draft is flawless\nB. The old draft was never edited\nC. The revision still has weaknesses\nD. The draft contains empty pages\nReturn just the letter A, B, C, or D.",
+    "prompt": "“Even the revised draft leaves room for improvement.” Which interpretation is closest?\nA. The latest draft is flawless\nB. The old draft was never edited\nC. The revision still has weaknesses\nD. The draft contains empty pages\nReturn just one uppercase letter (A, B, C, or D).",
     "answer": "C",
     "type": "choice",
     "difficulty": "medium"
@@ -300,7 +300,7 @@
   {
     "id": "en-22",
     "category": "en",
-    "prompt": "“Having a spare key would have saved me a three-hour wait.” What does the speaker most naturally imply?\nA. The key arrived three hours early\nB. The speaker did not have a spare key available and had to wait\nC. Spare keys always increase delays\nD. The speaker plans to wait three more hours\nReturn just the letter A, B, C, or D.",
+    "prompt": "“Having a spare key would have saved me a three-hour wait.” What does the speaker most naturally imply?\nA. The key arrived three hours early\nB. The speaker did not have a spare key available and had to wait\nC. Spare keys always increase delays\nD. The speaker plans to wait three more hours\nReturn just one uppercase letter (A, B, C, or D).",
     "answer": "B",
     "type": "choice",
     "difficulty": "medium"
@@ -320,7 +320,7 @@
   {
     "id": "en-24",
     "category": "en",
-    "prompt": "“The committee declined to rule out a second review.” What is the most accurate paraphrase?\nA. It cancelled the review\nB. It formally scheduled the review\nC. It proved that a review was required\nD. It left a second review possible\nReturn just the letter A, B, C, or D.",
+    "prompt": "“The committee declined to rule out a second review.” What is the most accurate paraphrase?\nA. It cancelled the review\nB. It formally scheduled the review\nC. It proved that a review was required\nD. It left a second review possible\nReturn just one uppercase letter (A, B, C, or D).",
     "answer": "D",
     "type": "choice",
     "difficulty": "hard"
@@ -353,7 +353,7 @@
   {
     "id": "en-27",
     "category": "en",
-    "prompt": "A newspaper says, “No fewer than half of the 80 respondents favoured keeping the old name.” Which statement is equivalent?\nA. At least 40 favoured keeping it\nB. Fewer than 40 favoured keeping it\nC. Exactly 40 favoured keeping it\nD. At most 40 favoured keeping it\nReturn just the letter A, B, C, or D.",
+    "prompt": "A newspaper says, “No fewer than half of the 80 respondents favoured keeping the old name.” Which statement is equivalent?\nA. At least 40 favoured keeping it\nB. Fewer than 40 favoured keeping it\nC. Exactly 40 favoured keeping it\nD. At most 40 favoured keeping it\nReturn just one uppercase letter (A, B, C, or D).",
     "answer": "A",
     "type": "choice",
     "difficulty": "hard"
@@ -437,11 +437,12 @@
   {
     "id": "math-16",
     "category": "math",
-    "prompt": "一台设备在第一个小时加工 120 件，此后每小时产量均为前一小时的 90%。工作 4 小时后，按连续量计算累计产量，结果精确到小数点后两位。只输出数值，不含单位。",
+    "prompt": "一台设备在第一个小时加工 120 件，此后每小时产量均为前一小时的 90%。工作 4 小时后，按连续量计算累计产量。四舍五入，保留小数点后 2 位，末尾的零也要写出。只输出数值。",
     "answer": "412.68",
     "type": "number",
     "difficulty": "medium",
-    "tolerance": 0.000001
+    "tolerance": 0.000001,
+    "decimals": 2
   },
   {
     "id": "math-17",
@@ -454,11 +455,12 @@
   {
     "id": "math-18",
     "category": "math",
-    "prompt": "同时掷两枚公平的标准六面骰子。已知点数之和为偶数，求点数之和为 8 的条件概率，四舍五入保留 6 位小数。只输出数值，不含单位。",
+    "prompt": "同时掷两枚公平的标准六面骰子。已知点数之和为偶数，求点数之和为 8 的条件概率。四舍五入，保留小数点后 6 位，末尾的零也要写出。只输出数值。",
     "answer": "0.277778",
     "type": "number",
     "difficulty": "medium",
-    "tolerance": 5e-7
+    "tolerance": 5e-7,
+    "decimals": 6
   },
   {
     "id": "math-19",
@@ -562,11 +564,12 @@
   {
     "id": "math-30",
     "category": "math",
-    "prompt": "在单位正方形内独立均匀选取坐标 x,y，求同时满足 x+y≤1 和 x≤2y 的概率，四舍五入保留 6 位小数。只输出数值，不含单位。",
+    "prompt": "在单位正方形 [0,1]×[0,1] 内独立均匀选取坐标 x,y，求同时满足 x+y≤1 和 x≤2y 的概率。四舍五入，保留小数点后 6 位，末尾的零也要写出。只输出数值。",
     "answer": "0.333333",
     "type": "number",
     "difficulty": "hard",
-    "tolerance": 5e-7
+    "tolerance": 5e-7,
+    "decimals": 6
   },
   {
     "id": "logic-11",
@@ -579,7 +582,7 @@
   {
     "id": "logic-12",
     "category": "logic",
-    "prompt": "甲、乙、丙三杯分别装有水、茶、奶，三种饮料各一杯。丙装茶，甲不装水。按甲、乙、丙顺序输出饮料的单字名称数组。只输出合法 JSON。",
+    "prompt": "甲、乙、丙三个杯子中恰有一杯水、一杯茶、一杯奶，排列未知。丙装茶，甲不装水。按甲、乙、丙顺序输出饮料的单字名称数组。只输出合法 JSON。",
     "answer": [
       "奶",
       "水",
@@ -607,7 +610,7 @@
   {
     "id": "logic-15",
     "category": "logic",
-    "prompt": "某程序要依次执行 A、B、C、D、E 各一次。只有 A 和 B 都执行过才能执行 C，只有 C 执行后才能执行 D，E 依赖 B。已执行 B、A，尚未执行其他步骤。输出当前所有可以立即执行的步骤名，按字母升序排列成字符串数组。只输出合法 JSON。",
+    "prompt": "某程序的五个步骤各执行一次，只受以下先后约束。C 必须在 A 和 B 之后，D 必须在 C 之后，E 必须在 B 之后。已执行 B、A，尚未执行其他步骤。输出当前所有可以立即执行的步骤名，按字母升序排列成字符串数组。只输出合法 JSON。",
     "answer": [
       "C",
       "E"
@@ -910,11 +913,12 @@
   {
     "id": "science-27",
     "category": "science",
-    "prompt": "用复合梯形法在 [0,2] 上近似计算 x² 的积分，将区间等分为 4 份。求该数值积分结果，保留两位小数。只输出数值，不含单位。",
+    "prompt": "用复合梯形法在 [0,2] 上近似计算 x² 的积分，将区间等分为 4 份。求该数值积分结果。四舍五入，保留小数点后 2 位，末尾的零也要写出。只输出数值。",
     "answer": "2.75",
     "type": "number",
     "difficulty": "hard",
-    "tolerance": 1e-7
+    "tolerance": 1e-7,
+    "decimals": 2
   },
   {
     "id": "science-28",

@@ -12,6 +12,8 @@
 !/web/*.html
 !/datasets/
 !/datasets/*.json
+!/datasets/archive/
+!/datasets/archive/1.0.json
 !/datasets/vision/
 !/datasets/vision/*.svg
 !/tests/

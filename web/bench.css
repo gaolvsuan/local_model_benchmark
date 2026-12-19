@@ -169,6 +169,7 @@
 .bench .b-question {border-top:1px solid var(--line);font-size:13px;min-width:0;padding:12px 0}
 .bench .b-question summary {cursor:pointer;line-height:1.8;color:var(--accent)}
 .bench .b-question>summary {color:var(--fg);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bench .b-outcomes .b-question>summary {white-space:normal;line-height:2.15}
 .bench .b-question summary:hover {color:var(--accent)}
 .bench .b-question>summary::marker {color:#869ab5}
 .bench .b-question>summary>* {margin-right:10px}

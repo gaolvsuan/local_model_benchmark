@@ -1,6 +1,6 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
-const { options, version, ensure, grade, summarize, select, detect } = require('./suite.cjs');
+const { options, version, versions, legacyVersion, ensure, evaluateAnswer, summarize, select, detect } = require('./suite.cjs');
 
 function newRow(item, total) {
   return { model: item.id, name: item.name, engine: item.engine, quant: item.quant || '',
@@ -9,7 +9,7 @@ function newRow(item, total) {
 }
 function create(config, machine, models) {
   const total = select(config).length;
-  return { ...config, id: randomUUID(), source: 'luma', created: new Date().toISOString(), version,
+  return { ...config, id: randomUUID(), source: 'luma', created: new Date().toISOString(), version: config.version ?? version,
     gpu: machine.gpu, hardware: machine.hardware, imported: false, status: 'running',
     done: 0, total: total * models.length, rows: models.map(m => newRow(m, total)) };
 }
@@ -21,20 +21,20 @@ const pick = (o, keys) => Object.fromEntries(keys.map(key => [key, safeNumber(o?
 // Only ingest answer fields we can display. Re-grade all objective answers locally.
 function importedReport(data) {
   const raw = data?.job;
-  ensure(raw && raw.version === version && ['completed', 'incomplete', 'cancelled'].includes(raw.status),
-    '只可导入版本相同且已结束的评测');
+  ensure(raw && versions.includes(raw.version) && ['completed', 'incomplete', 'cancelled'].includes(raw.status),
+    '只可导入已支持题库版本的已结束评测');
   const config = options(raw);
   ensure(['luma', 'external'].includes(raw.source), '请使用从工作台或独立服务导出的报告');
-  ensure(detect(raw.gpu) === config.profile, '报告中的显卡与分组不符');
+  ensure(typeof raw.gpu === 'string' && detect(raw.gpu) === config.profile, '报告中的显卡与分组不符');
   ensure(Array.isArray(raw.rows) && raw.rows.length && raw.rows.length <= 32 && Array.isArray(data.answers), '报告内容无效');
-  ensure(typeof raw.id === 'string' && /^[a-f\d-]{36}$/i.test(raw.id) && Number.isFinite(Date.parse(raw.created)), '报告编号或日期异常');
+  ensure(typeof raw.id === 'string' && /^[a-f\d-]{36}$/i.test(raw.id) && typeof raw.created === 'string' && Number.isFinite(Date.parse(raw.created)), '报告编号或日期异常');
   const models = raw.rows.map(r => {
-    ensure(/^model-[0-9a-f]{20}$/.test(r?.model) && label(r.name) && label(r.engine), '报告中的模型信息无效');
+    ensure(typeof r?.model === 'string' && /^model-[0-9a-f]{20}$/.test(r.model) && label(r.name) && label(r.engine), '报告中的模型信息无效');
     return { id: r.model, name: label(r.name), engine: label(r.engine), quant: label(r.quant), sizeBytes: safeNumber(r.sizeBytes) };
   });
   ensure(new Set(models.map(m => m.id)).size === models.length, '模型重复');
   const hardware = { driver: label(raw.hardware?.driver), cpu: label(raw.hardware?.cpu), ...pick(raw.hardware, ['totalMiB', 'ramMiB']) };
-  const job = create(config, { gpu: label(raw.gpu), hardware }, models);
+  const job = create({ ...config, version: raw.version }, { gpu: label(raw.gpu), hardware }, models);
   job.source = raw.source;
   job.imported = true;
   ensure(!raw.sourceId || (typeof raw.sourceId === 'string' && /^[a-f\d-]{36}$/i.test(raw.sourceId)), '报告来源编号异常');
@@ -49,15 +49,30 @@ function importedReport(data) {
     seen.add(key);
     ensure(['ok', 'timeout', 'error'].includes(a.status) && typeof a.output === 'string' && a.output.length <= 32768,
       '答卷格式不正确');
-    return { model: a.model, question: q.id, status: a.status, output: a.output,
-      error: label(a.error), finishReason: label(a.finishReason), score: !q.target && a.status === 'ok' ? grade(q, a.output) : null,
-      ...pick(a, ['elapsedMs', 'tps', 'promptTps', 'ttftMs', 'tokens', 'inputTokens']) };
+    const clean = { model: a.model, question: q.id, status: a.status, output: a.output,
+      error: label(a.error), finishReason: label(a.finishReason),
+      ...pick(a, ['elapsedMs', 'tps', 'promptTps', 'ttftMs', 'tokens', 'inputTokens', 'cachedTokens', 'reasoningTokens']) };
+    if (raw.version !== legacyVersion) {
+      ensure(a.finishReason == null || typeof a.finishReason === 'string', '异常终止标记');
+      ensure(clean.ttftMs == null || clean.elapsedMs == null || clean.ttftMs <= clean.elapsedMs, '首字延迟超过整轮时间');
+      if (a.failedAttempts !== undefined) {
+        ensure(Array.isArray(a.failedAttempts), '重试记录无效');
+        clean.failedAttempts = a.failedAttempts.map(attempt => {
+          ensure(['error', 'timeout'].includes(attempt?.status), '失败记录状态无效');
+          return { status: attempt.status, elapsedMs: safeNumber(attempt.elapsedMs), error: label(attempt.error) };
+        });
+      }
+    }
+    evaluateAnswer(q, clean, job.version);
+    return clean;
   });
   for (const [i, row] of job.rows.entries()) {
     const source = raw.rows[i];
     row.metrics = pick(source.metrics, ['loadMs', 'vramMiB', 'ramMiB', 'gpuPct']);
     row.runtime = { ...pick(source.runtime, ['ctx', 'ngl', 'threads', 'requestedCtx']),
       kvType: label(source.runtime?.kvType), build: label(source.runtime?.build), mode: label(source.runtime?.mode) };
+    ensure(row.metrics.gpuPct == null || row.metrics.gpuPct <= 100, 'GPU 利用率异常');
+    ensure(row.runtime.ctx == null || row.runtime.ctx === job.ctx, '实测上下文与任务配置不匹配');
     row.error = label(source.error);
     const list = answers.filter(a => a.model === row.model);
     summarize(row, list, job);

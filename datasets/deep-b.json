@@ -235,7 +235,7 @@
   {
     "id": "debug-13",
     "category": "debug",
-    "prompt": "MATLAB 对一个包含复数的二维矩阵 M 做纯转置，不能出现共轭。把误用的单引号运算符改成哪个后缀运算符？\n只输出所要求的文本，不加引号、空格或解释。",
+    "prompt": "MATLAB 对一个包含复数的二维矩阵 M 做纯转置，不能出现共轭。把误用的单引号运算符改成哪个后缀运算符？\n只输出运算符本身，保留运算符中的单引号，不要另加引号、空格或解释。",
     "answer": ".'",
     "type": "exact",
     "difficulty": "medium"
@@ -333,7 +333,7 @@
   {
     "id": "debug-22",
     "category": "debug",
-    "prompt": "Python 滑动窗口按下标缓存最大值，窗口宽度为 k，下标从 0 开始，当前右端点 i 也在窗口内。填入一个比较运算符，使恰好越过左端的下标及时被丢弃，仍在窗口内的保留。\nwhile dq and dq[0] ____ i-k:\n    dq.popleft()\n只输出所要求的文本，不加引号、空格或解释。",
+    "prompt": "Python 滑动窗口按下标缓存最大值，窗口宽度为 k，下标从 0 开始，当前右端点 i 也在窗口内。队列中的下标严格递增。右端点可能一次前进多格，队首可能仍有小于 i−k 的下标。只填一个比较运算符，要求无论前进几格，都删除所有过期下标，保留窗口内下标。\nwhile dq and dq[0] ____ i-k:\n    dq.popleft()\n只输出所要求的文本，不加引号、空格或解释。",
     "answer": "<=",
     "type": "exact",
     "difficulty": "hard"
@@ -357,7 +357,7 @@
   {
     "id": "debug-25",
     "category": "debug",
-    "prompt": "Python 希望把任意可迭代对象 xs 的元素之和除以其元素数量，保证 xs 非空且可放入内存。原代码两次遍历生成器时分母为 0。\ndef avg(xs):\n    total = sum(xs)\n    return total / sum(1 for _ in xs)\n在 total 行之前添加哪一行可以通用修复？\nA. xs = list(xs)\nB. xs = iter(xs)\nC. xs = (x for x in xs)\nD. xs = filter(bool,xs)\n只输出正确选项的大写字母。",
+    "prompt": "Python 希望计算一个非空有限整数可迭代对象 xs 的算术平均值，保证所有元素可放入内存，均值可用浮点数表示。原代码两次遍历生成器时分母为 0。\ndef avg(xs):\n    total = sum(xs)\n    return total / sum(1 for _ in xs)\n在 total 行之前添加哪一行可以通用修复？\nA. xs = list(xs)\nB. xs = iter(xs)\nC. xs = (x for x in xs)\nD. xs = filter(bool,xs)\n只输出正确选项的大写字母。",
     "answer": "A",
     "type": "choice",
     "difficulty": "hard"
@@ -448,7 +448,7 @@
   {
     "id": "instruction-14",
     "category": "instruction",
-    "prompt": "四段编码按 X、Y、Z 的循环顺序添加单字母前缀。空段略过且不消耗前缀。最后用斜杠连接，不要保留原分隔符。\n07;;23;01;14\n只输出所要求的文本，不加引号、空格或解释。",
+    "prompt": "给下面用分号分隔的四段非空编码按 X、Y、Z 的循环顺序添加单字母前缀。空段略过且不消耗前缀。最后用斜杠连接，不要保留原分隔符。\n07;;23;01;14\n只输出所要求的文本，不加引号、空格或解释。",
     "answer": "X07/Y23/Z01/X14",
     "type": "exact",
     "difficulty": "medium"
@@ -563,7 +563,7 @@
   {
     "id": "instruction-24",
     "category": "instruction",
-    "prompt": "下列字符串包含两组不同格式的括号。只取两个尖括号内的内容，按原顺序用英文句点连接。\n[假] <alpha> (beta) <gamma> [delta]\n只输出所要求的文本，不加引号、空格或解释。",
+    "prompt": "下列字符串含方括号、圆括号和尖括号。只取两对尖括号内的内容，按原顺序用英文句点连接。\n[假] <alpha> (beta) <gamma> [delta]\n只输出所要求的文本，不加引号、空格或解释。",
     "answer": "alpha.gamma",
     "type": "exact",
     "difficulty": "easy"
@@ -944,7 +944,7 @@
   {
     "id": "fact-15",
     "category": "fact",
-    "prompt": "一张表只展示了门店在周二和周四的销售额。以下说法中，哪项可以从表中 120 元和 150 元这两条记录必然推出？\nA. 本周周三的销售额是 135 元\nB. 周四相对周二增长了 25%\nC. 本周每天的销售额均高于上周同一天\nD. 顾客数从周二到周四增加了 30 人\n只输出正确选项的大写字母。",
+    "prompt": "门店仅公布了两条销售额记录，周二为 120 元，周四为 150 元。仅凭这两条记录，以下哪项必然成立？\nA. 本周周三的销售额是 135 元\nB. 周四相对周二增长了 25%\nC. 本周每天的销售额均高于上周同一天\nD. 顾客数从周二到周四增加了 30 人\n只输出正确选项的大写字母。",
     "answer": "B",
     "type": "choice",
     "difficulty": "medium"
@@ -973,10 +973,11 @@
   {
     "id": "fact-18",
     "category": "fact",
-    "prompt": "按标准大气压下冰与纯水共存时常用的 0 摄氏度近似值，换算成开尔文时应写多少？保留两位小数。\n只输出一个数字。",
+    "prompt": "按标准大气压下冰与纯水共存时常用的 0 摄氏度近似值，换算成开尔文时应写多少？四舍五入，保留小数点后 2 位，末尾的零也要写出。只输出数值。",
     "answer": "273.15",
     "type": "number",
-    "difficulty": "medium"
+    "difficulty": "medium",
+    "decimals": 2
   },
   {
     "id": "fact-19",
@@ -1002,9 +1003,9 @@
   {
     "id": "fact-21",
     "category": "fact",
-    "prompt": "把标准的 1 个天文单位 au 按定义换算为米。请写出精确的十进制整数，不加千位分隔符。\n只输出一个数字。",
+    "prompt": "把标准的 1 个天文单位 au 按定义换算为米。请写出精确的十进制整数，不加千位分隔符。\n只输出整数的十进制数字串，不使用指数、正号或小数点。",
     "answer": "149597870700",
-    "type": "number",
+    "type": "exact",
     "difficulty": "hard"
   },
   {

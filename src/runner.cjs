@@ -1,5 +1,5 @@
 'use strict';
-const { InputError, ensure, version, bank, profiles, categories, options, prompt, grade, select, summarize } = require('./suite.cjs');
+const { InputError, ensure, version, versions, legacyVersion, bankFor, profiles, categories, options, prompt, evaluateAnswer, select, summarize } = require('./suite.cjs');
 const { create, importedReport } = require('./reports.cjs');
 const { completion } = require('./drivers.cjs');
 
@@ -23,13 +23,14 @@ class Runner {
   get busy() { return this.pending || !!this.current; }
   async state() {
     const { gpu, detected, hardware } = await this.driver.inspect();
-    return { gpu, detected, hardware, version, profiles, categories, integrated: this.driver.integrated,
+    return { gpu, detected, hardware, version, versions, profiles, categories, integrated: this.driver.integrated,
       models: this.driver.models(), active: this.current?.job.id || null, jobs: this.store.jobs() };
   }
   async request(method, route, body) {
     if (method === 'GET') {
       if (route === 'state') return this.state();
-      if (route === 'bank') return bank;
+      if (route === 'bank') return bankFor();
+      if (route.startsWith('bank/')) return bankFor(route.slice(5));
       if (route.startsWith('report/')) return this.store.report(route.slice(7));
     }
     ensure(method === 'POST', '未知的评测接口', 404);
@@ -84,7 +85,7 @@ class Runner {
         job.source = this.driver.integrated ? 'luma' : 'external';
       } else {
         ({ job, answers } = this.store.report(body.id));
-        ensure(!job.imported && job.version === version && job.source === (this.driver.integrated ? 'luma' : 'external') &&
+        ensure(!job.imported && versions.includes(job.version) && job.source === (this.driver.integrated ? 'luma' : 'external') &&
           (action === 'retry' ? ['incomplete','cancelled'].includes(job.status) : job.status === 'paused'),
         '该任务无法继续。请核对版本、来源和任务状态', 409);
         ensure(job.rows.every(row => all.some(m => m.id === row.model)), '原模型已不在模型库中');
@@ -163,12 +164,17 @@ class Runner {
           const timeout = AbortSignal.timeout(job.timeout * 1000);
           const start = Date.now();
           const a = { model: row.model, question: q.id, output: '', score: null, status: 'ok' };
+          const previous = list.get(q.id);
+          if (previous && job.version !== legacyVersion) {
+            const { status, error, elapsedMs } = previous;
+            a.failedAttempts = [...(previous.failedAttempts || []), { status, error, elapsedMs }];
+          }
           try {
             const result = await this.infer(endpoint, row.engine, job, prompt(q), AbortSignal.any([signal, timeout]));
             if (signal.aborted) break;
             Object.assign(a, result);
-            if (!q.target) a.score = grade(q, a.output);
-            failures = 0;
+            evaluateAnswer(q, a, job.version);
+            failures = a.status === 'ok' ? 0 : failures + 1;
           } catch (e) {
             if (signal.aborted) break;
             a.elapsedMs = Date.now() - start;
