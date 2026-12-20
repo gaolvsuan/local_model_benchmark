@@ -174,6 +174,10 @@ test('portable demo contains synthetic records and local assets, with networking
   assert.ok(dataStart>0);
   const data=JSON.parse(html.slice(dataStart+2,html.indexOf(');</script>',dataStart)));
   const projects=data['/api/bench/demo/bank'].harness.filter(q=>q.group==='project');
+  const controls=data['/api/bench/demo/bank'].control;
+  assert.equal(controls.length,12);
+  assert.ok(controls.every(q=>q.turns.length===3 && Object.keys(q.files).length===3 &&
+    !q.answer && q.turns.every(t=>!t.answer && !t.expected)));
   assert.equal(projects.length,12);
   assert.ok(projects.every(q=>q.turns.length===5&&!q.cases&&!q.hiddenCases));
   assert.equal(data['/api/bench/demo/report/demo-4070-laptop-harness'].answers.length,4*72*3);

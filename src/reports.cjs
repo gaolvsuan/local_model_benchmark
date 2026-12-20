@@ -78,6 +78,10 @@ function importedReport(data) {
       if (a.inputTruncated!=null) clean.inputTruncated=a.inputTruncated;
     }
     if (q.category==='harness' && staged(q)) {
+      if (q.group==='control') {
+        ensure(a.trial===q.trial && a.seed===sampling(q.trial).seed,'控制加赛缺少有效试次或种子');
+        if (a.status==='ok') ensure(['stop','length','max_tokens'].includes(a.finishReason),'控制加赛缺少有效结束原因');
+      }
       ensure((a.trial==null || a.trial===q.trial) && (a.seed==null || a.seed===sampling(q.trial).seed),
         '独立测试序号或种子不匹配');
       ensure(a.limitReason==null || (['calls','output'].includes(a.limitReason) &&
@@ -147,6 +151,7 @@ function importedReport(data) {
         ensure(!issue,issue);
         if (v7(q) && q.turns) ensure(clean.harness.responses.length===q.turns.length,
           '未截断的记录缺少对话轮次');
+        if (q.group==='control') ensure(clean.harness.responses.at(-1)===clean.output,'末轮答复与交卷不一致');
       }
     }
     if (q.ctxTarget) {

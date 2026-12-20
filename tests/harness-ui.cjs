@@ -34,18 +34,37 @@ function mockBank(label){
     prompt:label+' read only',files:{'sample.txt':''},answer:{}};
   return {harness:[project,base],practical:[],vision:[]};
 }
+function controlJob(){
+  const j=job(7);
+  Object.assign(j,{groups:['control'],id:'bonus',suiteVersion:'harness-7-control-1-fixture',total:36,done:36});
+  Object.assign(j.rows[0],{name:'Bonus model',total:36,done:36,score:50,practicalScore:75});
+  Object.assign(j.rows[0].metrics.harness,{passed:18,groups:{control:{done:36,total:36,passed:18,practicalScore:75}},failures:{仿真:1}});
+  return j;
+}
+function mockControlBank(){
+  return Array.from({length:12},(_,i)=>{
+    const id='control-'+String(i+1).padStart(2,'0');
+    const turns=[1,2,3].map(n=>({prompt:id+' prompt '+n,requiredReads:['sample-'+n+'.txt'],answer:'private fixture'}));
+    return {id,category:'harness',type:'control',group:'control',topic:'Topic '+i,prompt:turns[0].prompt,turns,answer:'private fixture',
+      files:Object.fromEntries(turns.map((turn,i)=>[turn.requiredReads[0],'<material '+(i+1)+'>']))};
+  });
+}
 async function mount(t,j,...others){
   const actions={},shell={},outcomes={},dialog={
     dataset:{},showModal(){this.open=true},close(){this.open=false},addEventListener(){}
   };
   const root={querySelector:s=>({'.b-shell':shell,dialog,'.b-outcomes':outcomes})[s],
     addEventListener:(event,fn)=>{actions[event]=fn},contains:()=>true,remove(){}};
-  const window={},state={jobs:[j,...others],profiles:[{id:profile}],version,models:[],categories:[]};
+  const window={},state={jobs:[j,...others],profiles:[{id:profile}],version,models:[],categories:[],demo:!!j.demo,offlineDemo:!!j.demo};
   const answer={question:'harness-61',model:'m',status:'ok',score:100,harness:{turns:15,events:[
     {tool:'run_checks',step:14,round:5,ok:true,passed:true}],
     runtime:{passed:true,cases:4,engines:['V8']},responses:Array(5).fill('{}')}};
   const base={question:'example-base',model:'m',status:'ok',score:100};
   const fixtures={state,bank:mockBank('current'),'bank/harness-v6':mockBank('v6'),'bank/harness-v5':mockBank('v5'),'bank/harness-legacy':{harness:mockBank('archived').harness}};
+  if (j.openControl) {
+    window.location={hash:'#control'};
+    fixtures.bank.control=mockControlBank();
+  }
   for(const record of state.jobs)fixtures['report/'+record.id]={job:record,
     answers:record.groups?.includes('project')?[answer,base]:[base]};
   const downloads=[],requests=[],uploads=[],filenames=[];
@@ -67,8 +86,8 @@ async function mount(t,j,...others){
   t.after(()=>window.LumaBench.unmount());
   window.LumaBench.mount({querySelector:()=>root},async (url,body)=>{
     if(body){assert.equal(url,'/api/bench/start');requests.push(body);return {id:'new'};}
-    return fixtures[url.replace('/api/bench/','')];
-  },(message,error)=>{if(error)assert.fail(message)});
+    return fixtures[url.replace(j.demo?'/api/bench/demo/':'/api/bench/','')];
+  },(message,error)=>{if(error)assert.fail(message)},!!j.demo);
   await new Promise(resolve=>setImmediate(resolve));
   const click=(bAction,v,options={})=>actions.click({target:{closest:()=>({dataset:{bAction,v,...options}})},stopPropagation(){}});
   const csv=async()=>{
@@ -338,6 +357,121 @@ for(const n of [1,3])test('Harness start uses '+n+' independent run(s), ignoring
   await actions.submit({target,preventDefault(){},stopPropagation(){}});
   assert.equal(requests[0].repeats,n);
   assert.equal(requests[0].thinking,false);
+});
+for(const n of [1,3])test('control bonus starts '+n+' isolated run(s) with the selected deployment',async t=>{
+  const {dialog,actions,state,root,requests,click}=await mount(t,job(7));
+  Object.assign(state,{detected:profile,models:[{id:'m',name:'Mock'}],dsh:{available:true}});
+  const fields={mode:'harness',models:['m'],groups,ctx:'16384',timeout:'456',harnessRepeats:String(n),harnessSuite:'general',repeats:'5',thinking:true};
+  const elements=Object.fromEntries(Object.entries(fields).map(([k,value])=>[k,{value}]));
+  const target={dataset:{bForm:'start'},elements};
+  dialog.querySelector=()=>target;
+  dialog.querySelectorAll=()=>groups;
+  const controls={};
+  root.querySelector=s=>controls[s]??={};
+  await click('start');
+  assert.match(dialog.innerHTML,/name="harnessSuite" value="general"[^>]*checked/);
+  assert.equal(dialog.innerHTML.match(/name="groups"/g).length,6);
+  assert.match(dialog.innerHTML,/通用 72 题/);
+  assert.match(dialog.innerHTML,/控制推导与仿真 · 加赛 12 题/);
+  const select=value=>{
+    elements.harnessSuite.value=value;
+    actions.change({target:{dataset:{bChange:'start-group'},value}});
+  };
+  select('control');
+  assert.equal(controls['[data-b-general]'].disabled,true);
+  assert.equal(controls['[data-b-general]'].hidden,true);
+  assert.equal(controls['[data-b-control]'].hidden,false);
+  assert.equal(controls['[data-b-group-count]'].textContent,`控制加赛 · 每个模型 12 题 × ${n} 次，共 ${n*12} 题次`);
+  select('general');
+  assert.equal(controls['[data-b-general]'].disabled,false);
+  assert.match(controls['[data-b-group-count]'].textContent,/已选 6 组/);
+  select('control');
+  await actions.submit({target,preventDefault(){},stopPropagation(){}});
+  assert.deepEqual({...requests[0],groups:[...requests[0].groups]},
+    {profile,mode:'harness',models:['m'],groups:['control'],ctx:16384,timeout:456,harnessEngine:'dsh',thinking:false,repeats:n});
+});
+test('offline bonus library shows each round and material without exposing answers or project rules',async t=>{
+  const {shell,actions,fixtures,click}=await mount(t,{...job(7),demo:true});
+  fixtures.bank.control=mockControlBank();
+  await click('page','harness');
+  assert.match(shell.innerHTML,/data-library="control"/);
+  await click('category','',{library:'control'});
+  assert.match(shell.innerHTML,/value="control" selected/);
+  assert.match(shell.innerHTML,/共 12 道/);
+  assert.match(shell.innerHTML,/control-12 prompt 3/);
+  assert.match(shell.innerHTML,/本轮必读 · sample-2.txt/);
+  assert.match(shell.innerHTML,/&lt;material 2&gt;/);
+  assert.doesNotMatch(shell.innerHTML,/查看标准答案|private fixture|run_checks|harness-61|静态检查|单行紧凑/);
+  const change=(bChange,value)=>actions.change({target:{dataset:{bChange},value}});
+  change('category','Topic 3');
+  assert.match(shell.innerHTML,/共 1 道/);
+  assert.match(shell.innerHTML,/control-04 prompt 1/);
+  change('library','harness');
+  assert.match(shell.innerHTML,/harness-61/);
+  assert.doesNotMatch(shell.innerHTML,/control-04/);
+  change('library','control');
+  assert.match(shell.innerHTML,/共 12 道/);
+});
+test('bonus leaderboard, answer filters and CSV remain separate from general Harness for the same model',async t=>{
+  const j=controlJob(),{shell,dialog,actions,fixtures,click,csv,downloads,outcomes}=await mount(t,j,job(7));
+  fixtures.bank.control=mockControlBank();
+  const a={question:'control-12#2',model:'m',status:'ok',score:0,practicalScore:60,failure:'仿真',scoreNote:'sample <3>',
+    stages:[{label:'Fixture stage',score:0,max:40}],harness:{turns:6,events:[],responses:['first','second','last']},
+    controlTrace:{field:'x<k>',values:[0,null,1.5],matches:[true,false,false]}};
+  fixtures['report/'+j.id].answers=[a];
+  const change=(bChange,value)=>actions.change({target:{dataset:{bChange},value}});
+  assert.match(shell.innerHTML,/data-group="control"/);
+  assert.doesNotMatch(shell.innerHTML,/Fixture 7|data-group="base"|静态检查|运行验收|run_checks|修复题通过/);
+  const [row]=await csv();
+  assert.equal(row['控制推导与仿真 · 加赛 通过题数'],'18');
+  assert.equal(row['控制推导与仿真 · 加赛 实用分'],'75');
+  assert.ok(!('运行验收题数' in row)&&!('基础任务 总题数' in row));
+  await click('answers',j.id,{model:'m',group:'control'});
+  assert.match(dialog.innerHTML,/control-12 prompt 3/);
+  assert.match(dialog.innerHTML,/模型回复<\/h4><pre>last/);
+  assert.match(dialog.innerHTML,/Fixture stage/);
+  assert.match(dialog.innerHTML,/sample &lt;3&gt;/);
+  assert.match(dialog.innerHTML,/末轮仿真轨迹 · x&lt;k&gt;/);
+  assert.match(dialog.innerHTML,/样本 1 · 0 · 正确/);
+  assert.match(dialog.innerHTML,/样本 2 · — · 缺失/);
+  assert.match(dialog.innerHTML,/样本 3 · 1.5 · 错误/);
+  assert.doesNotMatch(dialog.innerHTML,/NaN|Infinity|private fixture|静态检查|运行验收|修复题通过/);
+  change('answer-trial','3');
+  assert.match(outcomes.innerHTML,/此筛选下没有结果/);
+  change('answer-trial','2');
+  change('answer-filter','fail/仿真');
+  assert.match(outcomes.innerHTML,/control-12 prompt 3/);
+  await click('trial-csv');
+  assert.match(await downloads.at(-1).text(),/"control-12","控制推导与仿真 · 加赛","2","43".*Fixture stage 0\/40/);
+  const option=[...shell.innerHTML.matchAll(/<option value="([^"]*)"/g)].find(m=>m[1].includes('harness-7-fixture'));
+  change('protocol',option[1].replaceAll('&quot;','"'));
+  assert.match(shell.innerHTML,/Fixture 7/);
+  assert.doesNotMatch(shell.innerHTML,/Bonus model|data-group="control"/);
+  const [general]=await csv();
+  assert.equal(general['多轮项目 总题数'],'36');
+  assert.ok(!('控制推导与仿真 · 加赛 总题数' in general));
+  await click('page','history');
+  assert.match(shell.innerHTML,/控制推导与仿真 · 加赛 · 12 题/);
+});
+test('portable preview can open directly on all twelve public control cases',async t=>{
+  const {shell}=await mount(t,{...job(7),demo:true,openControl:true});
+  assert.match(shell.innerHTML,/共 12 道/);
+  assert.match(shell.innerHTML,/control-12 prompt 3/);
+  assert.doesNotMatch(shell.innerHTML,/private fixture/);
+});
+
+test('control answer review tolerates an unavailable bank and missing or constant samples',async t=>{
+  const j=controlJob(),{dialog,fixtures,click,downloads}=await mount(t,j);
+  delete fixtures.bank;
+  fixtures['report/'+j.id].answers=[undefined,[null,null],[0,0],[-Number.MAX_VALUE,Number.MAX_VALUE]].map((values,i)=>({
+    question:'control-0'+(i+1),model:'m',status:'ok',score:0,practicalScore:0,
+    controlTrace:values&&{field:'x',values,matches:[false,false]}}));
+  await click('answers',j.id,{model:'m',group:'control'});
+  assert.match(dialog.innerHTML,/按题号恢复分组/);
+  assert.match(dialog.innerHTML,/全部样本缺失/);
+  assert.doesNotMatch(dialog.innerHTML,/NaN|Infinity/);
+  await click('trial-csv');
+  assert.match(await downloads.at(-1).text(),/"control-01","控制推导与仿真 · 加赛"/);
 });
 test('v6 trial filters join the base question and export scores, stages and failures',async t=>{
   const j=job(6),row=j.rows[0],h=row.metrics.harness;

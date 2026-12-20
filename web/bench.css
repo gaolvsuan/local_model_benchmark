@@ -21,7 +21,7 @@
 .bench :is(input,select) {padding:8px 10px;background:#0b101aa8;font-size:13px;width:auto;color:var(--fg)}
 .bench :is(select,option) {cursor:pointer}
 .bench option {background:#171e2d}
-.bench input[type="checkbox"] {margin:0;width:16px;height:16px;flex:none;accent-color:var(--accent)}
+.bench input:is([type="checkbox"],[type="radio"]) {margin:0;width:16px;height:16px;flex:none;accent-color:var(--accent)}
 .bench button {
   cursor:pointer;display:inline-flex;justify-content:center;align-items:center;gap:7px;
   padding:8px 13px;min-height:36px;white-space:nowrap;font-size:13px;font-weight:550;

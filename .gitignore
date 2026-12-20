@@ -23,6 +23,7 @@
 !/scripts/
 !/scripts/*.cjs
 !/scripts/check-python.py
+!/scripts/check_control.m
 !/docs/
 !/docs/*.md
 !/Start.ps1

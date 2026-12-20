@@ -13,10 +13,11 @@ const dsh = require('./dsh.cjs');
 function displayBank(v) {
   const source=bankFor(v);
   if (v && v!==version && v!=='harness-v5' && v!=='harness-v6') return source;
-  return {...source,harness:source.harness.map(q=>{
+  const visible=q=>{
     const prompts=dsh.promptsFor(q);
     return {...q,prompt:prompts[0],...(q.turns&&{turns:q.turns.map((t,i)=>({...t,prompt:prompts[i]}))})};
-  })};
+  };
+  return {...source,harness:source.harness.map(visible),...(source.control&&{control:source.control.map(visible)})};
 }
 
 const message = error => error instanceof InputError || error?.name === 'Notice'
