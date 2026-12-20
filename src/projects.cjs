@@ -1,7 +1,9 @@
 'use strict';
 const {createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
-const {evidenceError,modern,staged,v8,v9}=require('./evidence.cjs');
+const {evidenceError,modern,staged,v8,v9,v10}=require('./evidence.cjs');
+const {canonicalSQL}=require('./equivalent-sql.cjs');
+const {canonicalCode}=require('./equivalent-code.cjs');
 
 const groups=['base','dialogue','code','tools','repair','project'];
 const groupOf=q=>q.group || 'base';
@@ -195,6 +197,20 @@ function variantsFor(q,path) {
   if (v9(q)) for (const text of spellingsV9(id,path,[...approved])) approved.add(text);
   return [...approved];
 }
+// The DSH profile contains digests, not solutions or hidden tests. The
+// runtime repeats the same lookup using the repository's own rules.
+function formKey(id,path,text,hash) {
+  const parse=path.endsWith('.sql')?canonicalSQL:canonicalCode;
+  const form=parse(id,path,text);
+  return form===null?null:hash('sha256').update(JSON.stringify([id,path,form])).digest('hex');
+}
+function resolvedIndex(text,path,rule,hash) {
+  const exact=rule.accepted.indexOf(fingerprint(text,hash,path,rule.legacy,rule.spacing));
+  if (exact!==-1 || !rule.forms) return exact;
+  const key=formKey(rule.id,path,text,hash);
+  return key && Object.hasOwn(rule.forms,key)?rule.forms[key]:-1;
+}
+const resolverSource=[fingerprint,canonicalSQL,canonicalCode,formKey,resolvedIndex].join('\n');
 function rulesFor(q) {
   if (!q.edits) return;
   const rules={};
@@ -204,8 +220,17 @@ function rulesFor(q) {
   const spacing=legacy ? undefined : q.harnessV3 ? 'v3' : exact ? 'exact' : undefined;
   for (const path of new Set(q.edits.map(e=>e.path))) {
     const changes=q.edits.filter(e=>e.path===path);
-    rules[path]={...(legacy && {legacy}),...(spacing && {spacing}),
-      accepted:variantsFor(q,path).map(s=>fingerprint(s,createHash,path,legacy,spacing)),
+    const variants=variantsFor(q,path),id=q.baseId||q.id;
+    const forms={};
+    // For projects, only the intended repair is eligible for additional
+    // spellings. Wrong executable choices remain subject to hidden tests.
+    if (v10(q)) for (const [i,text] of variants.entries()) {
+      if (i && q.group==='project') break;
+      const key=formKey(id,path,text,createHash);
+      if (key && !Object.hasOwn(forms,key)) forms[key]=i;
+    }
+    rules[path]={...(Object.keys(forms).length && {id,forms}),...(legacy && {legacy}),...(spacing && {spacing}),
+      accepted:variants.map(s=>fingerprint(s,createHash,path,legacy,spacing)),
       errors:changes.map(e=>e.test+' · '+e.error)};
   }
   return rules;
@@ -238,7 +263,7 @@ function operations(files,rules,hash) {
       if (!rules) throw Error('No checks');
       const failures=[];
       for (const [path,rule] of Object.entries(rules)) {
-        if (!rule.accepted.includes(fingerprint(files.get(path),hash,path,rule.legacy,rule.spacing))) failures.push(...rule.errors);
+        if (resolvedIndex(files.get(path),path,rule,hash)<0) failures.push(...rule.errors);
       }
       return {passed:failures.length===0,failures};
     },
@@ -398,4 +423,4 @@ function verifyProject(q,h,grade,validate) {
   return validate?.(files) || '';
 }
 
-module.exports={groups,groupOf,budget,toolNames,fingerprint,variantsFor,rulesFor,operations,verifyProject,sequenceError};
+module.exports={groups,groupOf,budget,toolNames,fingerprint,resolverSource,resolvedIndex,variantsFor,rulesFor,operations,verifyProject,sequenceError};

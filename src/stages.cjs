@@ -3,7 +3,7 @@
 const {createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
 const {budget,toolNames,sequenceError,rulesFor,operations,verifyProject,variantsFor}=require('./projects.cjs');
-const {evidenceError,v7,v8,v9}=require('./evidence.cjs');
+const {evidenceError,v7,v8,v9,v10}=require('./evidence.cjs');
 const {exactJSON}=require('./structured.cjs');
 
 // Only one complete fenced JSON document is a recoverable formatting error.
@@ -183,6 +183,7 @@ function assess(q,a,grade,validate) {
     patch.score=Math.round(patch.max*work.fraction);
     if (work.runtime) h.runtime=work.runtime;
     if (work.passed) check.score=check.max;
+    else if (v10(q) && work.runtime?.passed===false) failure ||= '运行验收';
     else failure ||= work.fraction<1?'代码修改':work.runtime?'运行验收':'缺少复检';
   }
   let formatted=false;

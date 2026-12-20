@@ -23,7 +23,7 @@ test('v2 按原指纹复核，60 题或任意原分组仍可导入，不能向�
   const legacy=options(saved,true);
   assert.equal(legacy.suiteVersion,v2);
   assert.equal(select(legacy).length,60);
-  assert.match(options(saved).suiteVersion,/^harness-9-/);
+  assert.match(options(saved).suiteVersion,/^harness-10-/);
   assert.throws(()=>options({...saved,groups:['project']},true));
   for(const chosen of [groups,['code']]){
     const data=report({...legacy,groups:chosen});
@@ -65,7 +65,15 @@ test('项目交卷后以隐藏输入区分语法正确的错误实现和等价�
       assert.equal(a.stages.find(s=>s.label==='文件修改').score,good?20:10,q.id);
       assert.equal(a.practicalScore,good?100:70,q.id);
       if(good)equivalent++;
-      else {wrong++;assert.match(a.scoreNote,/隐藏运行用例/)}
+      else {
+        wrong++;
+        assert.match(a.scoreNote,/隐藏运行用例/);
+        assert.equal(a.failure,'运行验收');
+        const archived=structuredClone(a);
+        evaluateAnswer({...q,harnessV9:true},archived,version);
+        assert.equal(archived.failure,'代码修改');
+        assert.equal(archived.practicalScore,a.practicalScore);
+      }
     }
   }
   assert.equal(wrong,14);

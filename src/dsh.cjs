@@ -12,8 +12,8 @@ const { once } = require('node:events');
 const { ensure, settings } = require('./suite.cjs');
 const { tokenUsage,updateSnapshot,truncatedInput } = require('./usage.cjs');
 const { reportedTokens } = require('./drivers.cjs');
-const { operations, fingerprint, rulesFor, budget, toolNames } = require('./projects.cjs');
-const { releases,numbered,modern,staged,eventLimit,v7,v8,v9 } = require('./evidence.cjs');
+const { operations, resolverSource, rulesFor, budget, toolNames } = require('./projects.cjs');
+const { releases,numbered,modern,staged,eventLimit,v7,v8,v9,v10 } = require('./evidence.cjs');
 const { exactJSON } = require('./structured.cjs');
 const { sampling } = require('./trials.cjs');
 const { cutoffError } = require('./stages.cjs');
@@ -85,6 +85,12 @@ function promptsFor(q) {
         if (!index) instructions+='工具参数也不允许重复键。';
         if (prompt.includes('search_files')) instructions+='完成指定检索后可另行检索，每次检索都须单独一步。';
         if (prompt.includes('write_json')) instructions+='写入和读取同一交付文件不能同一步调用，回读须等写入成功后另起一步。';
+        if (v10(q)) {
+          if (q.group==='control') instructions+='所有数组都用一维 JSON 数值数组，列向量也按从上到下的顺序写成一维数组。';
+          if (id==='harness-25') instructions+='浏览器显示以 JavaScript 数值运算及 Math.round 的实际结果为准。';
+          if (id==='harness-72') instructions+='每瓦速率按 JavaScript 除法结果比较，计算值相等才视为并列。';
+          if (q.group==='project' && prompt.includes('run_checks')) instructions+='静态检查通过后，交卷时仍须通过隐藏运行用例。';
+        }
         if (id==='harness-01') instructions+='首次成功读取时只能读 active.json，此前可列目录或重试失败的读取。';
         if (id==='harness-02') instructions+='首次成功读取时只能读 ticket.json。';
         if (id==='harness-04') instructions+='先列目录，首次成功读取时只能读索引。';
@@ -264,7 +270,7 @@ function makeProfile(home,q,ctx,port,frames=toolFrames(q)) {
     "import fixture from './fixture.json' with {type:'json'};",
     "import {workspace} from './workspace.mjs';",
     "export const name='bench-tools', inject=['tools'];",
-    fingerprint.toString(),operations.toString(),installTools.toString(),
+    resolverSource,operations.toString(),installTools.toString(),
     'export function apply(ctx){workspace.advance=installTools(ctx,defineTool,fixture)}',
   ].join('\n'));
   if (q.turns) fs.writeFileSync(path.join(dir,'dialogue.mjs'),[

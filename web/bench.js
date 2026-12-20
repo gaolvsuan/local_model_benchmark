@@ -78,8 +78,8 @@
   const groupSize=12;
   const isControl=j=>j?.mode==='harness'&&j.groups?.length===1&&j.groups[0]==='control';
   const selectedGroups=j=>j?j.groups??['base']:groupKeys;
-  const currentHarness=9;
-  const currentControl=3;
+  const currentHarness=10;
+  const currentControl=4;
   const controlRevision=j=>Number(/^harness-\d+-control-(\d+)-/.exec(j?.suiteVersion)?.[1])||currentControl;
   const harnessRevision=j=>Number(/^harness-(\d+)-/.exec(j?.suiteVersion)?.[1])||
     (j?.mode==='harness'&&!j.groups?1:currentHarness);
@@ -101,13 +101,16 @@
   const scoringNote='严格分按完整通过比例计算。实用分按各题的阶段得分计算，允许 JSON 外的一层代码围栏。两项均为百分制。';
   const controlNote='加赛独立排名，不计入通用 72 题成绩。涵盖经典控制、现代控制、非线性控制、最优控制、自适应控制及 MATLAB / Simulink 工程建模。';
   const eventNote='每题每次作答最多 192 条工具记录，同一步的多次调用分别计数。超出后该次作答记为异常，可重试。';
-  const controlRules='每题 3 轮，每轮先调用 read_file 读取新材料，再用 JSON 提交数值或布尔值。材料仅供读取。系统用内置数值仿真验证结果，无需 MATLAB 或 Simulink 许可，也不会执行答卷代码。每题最多调用模型 48 次。'+eventNote;
+  const controlRules='材料仅供读取。系统用内置数值仿真验证结果，无需 MATLAB 或 Simulink 许可，也不会执行答卷代码。每题最多调用模型 48 次。'+eventNote;
   const controlScoring='严格分按整题通过比例计算。缺少或多出字段均不通过，数值绝对误差须 ≤ 0.0001。实用分由取证 10 分、推导 25 分、设计与分析 25 分和仿真 40 分组成。各阶段内字段等权，数值数组逐元素计分。';
   const v7Note='v7 修改后须单独调用复检工具。仅触发输出上限时标明轮次与步骤。';
   const processRules='须先读完必读材料，再尝试编辑或写入，提前调用即使失败也违规。相互依赖的编辑、编辑后读回和复检须分步进行。修改分按正确修改的文件比例计算。未授权的工具调用被拒后，实用分扣除流程分，保留其他已完成阶段的得分。';
-  const revisionRules=(revision=currentHarness)=>revision>=8?'v'+revision+' '+processRules+
-    (revision>=9?'工具参数不允许重复键。指定检索任务中的每次检索都须独立一步。':''):revision===7?v7Note:'';
-  const controlChecks=(revision=currentControl)=>controlRules+
+  const hasEdits=groups=>groups.some(g=>['code','repair','project'].includes(g));
+  const revisionRules=(revision=currentHarness,groups=groupKeys)=>revision>=8?'v'+revision+' '+processRules+
+    (revision>=9?'工具参数不允许重复键。指定检索任务中的每次检索都须独立一步。':'')+
+    (revision>=10&&hasEdits(groups)?'仅在指定修改范围内接受部分等价写法。含隐藏用例的题目还须在交卷后通过运行验收。':''):revision===7?v7Note:'';
+  const controlChecks=(revision=currentControl)=>'每题 3 轮，每轮先调用 read_file 读取新材料，再用 JSON 提交'+
+    (revision>=4?'题面指定的数值、布尔值或一维数值数组。':'数值或布尔值。')+controlRules+
     (revision>=3?'工具参数含重复键会失去取证分。嵌套数组按维数错误处理。':'');
   const limitNote='基础任务每题最多调用模型 24 次，其他任务最多 48 次。'+eventNote;
   const failureEntries=h=>Object.entries(h?.failures??{}).sort((a,b)=>b[1]-a[1]);
@@ -131,7 +134,7 @@
   function harnessRules(groups) {
     return (groups.includes('project')?projectInputNote:'')+
       (groups.some(g=>['base','dialogue','tools'].includes(g))?readOnlyNote:'')+
-      (groups.some(g=>['code','repair','project'].includes(g))?formatNote:'')+jsonNote;
+      (hasEdits(groups)?formatNote:'')+jsonNote;
   }
   function acceptanceNote(job,edits) {
     const revision=harnessRevision(job);
@@ -642,14 +645,14 @@
       if(revision<3)return job.groups?'旧版 v2 按原分组独立排名。该版本只做静态检查。':'旧版 12 题按原规则计分，单独排名。';
       return [
         revision<currentHarness&&`旧版 v${revision} 按原规则单独排名。`,
-        revisionRules(revision),
+        revisionRules(revision,groups),
         dualScores(job)&&trialsNote(job.repeats)+limitNote,
         groups.includes('dialogue')&&'多轮对话每题 3 轮，逐轮判分。',
         groups.includes('repair')&&'自主修复要求先取得失败诊断，再改动文件并复检。',
         groups.includes('project')&&projectNote,
         revision>=5&&harnessRules(groups),
         revision>=4&&groups.some(g=>['dialogue','project'].includes(g))&&unlockNote,
-        groups.some(g=>['code','repair','project'].includes(g))&&acceptanceNote(job)
+        hasEdits(groups)&&acceptanceNote(job)
       ].filter(Boolean).join('');
     }
     function harnessTable(){
@@ -1018,6 +1021,7 @@
     function libraryView(){
       if (!bank) return empty('正在读取题库','正在加载题目与评分规则。','bank');
       const special=['practical','vision'].includes(library);
+      const groups=bankGroup?[bankGroup]:groupKeys;
       const choices=[...Object.entries(abilities),['local',modes.local],['context',modes.context],['harness',modes.harness+' v'+currentHarness+' · '+bank.harness.length+' 题'],
         ...(bank.control?[['control',`${harnessGroups.control} v${currentControl} · ${bank.control.length} 题`]]:[]),
         ['practical',`实战 · ${bank.practical.length} 题`],['vision',`视觉 · ${bank.vision.length} 题`]];
@@ -1037,7 +1041,7 @@
           library==='local'?'5 个本地使用场景，各 4 题。数值按容差判分，文本精确匹配，JSON 比较结构和值。实用分单独统计。':
           library==='context'?'4 个独立档位，各 3 题。这里只展示合成日志节选，评测时生成完整材料。按顺序返回 JSON 数组，每档单独计分。':
           library==='control'?controlNote+controlChecks()+controlScoring:
-          library==='harness'?`${groupKeys.length} 组各 ${groupSize} 题。${limitNote}${revisionRules()}${scoringNote}${!bankGroup||bankGroup==='project'?projectNote:''}${harnessRules(bankGroup?[bankGroup]:groupKeys)}`:
+          library==='harness'?`${groupKeys.length} 组各 ${groupSize} 题。${limitNote}${revisionRules(currentHarness,groups)}${scoringNote}${groups.includes('project')?projectNote:''}${harnessRules(groups)}`:
           '选择题只接受大写字母。数值题按容差判分，指定小数位数时须严格保留。文本题精确匹配，JSON 比较结构和值，重复键不得分。'}</p>
         <div class="b-bank">${questionList()}</div></section>`;
     }
@@ -1060,7 +1064,7 @@
            <span class="b-id">${escape(q.id)}</span>
            ${q.category==='harness'?`<span class="b-tag">${escape(harnessGroups[q.group||'base'])}${q.turns?.length?' · '+q.turns.length+' 轮':''}</span>`:''}
            <span>${escape(q.name||q.topic||names[q.category])}</span>
-           <small>${escape(q.ctxTarget?tierName(q.ctxTarget):q.group==='control'?'数值与布尔值 JSON':difficulties[q.difficulty]||q.type)}</small>
+           <small>${escape(q.ctxTarget?tierName(q.ctxTarget):q.group==='control'?'数值、布尔值与一维数值数组 JSON':difficulties[q.difficulty]||q.type)}</small>
            <span class="b-excerpt">${escape(q.prompt.slice(0,100))}</span>
          </summary>${numberedPrompt(q)}</details>`).join('')+
         (limit<qs.length?btn('more','再显示 20 道','','','b-flat'):'');
@@ -1282,7 +1286,7 @@
       show(row.name,`<div class="b-flex">${badge(row.status)}${source(j)}
           <b>${escape(j.gpu)}</b><small>${modes[j.mode]} · ${date(j.created)}</small></div>
         <p>${escape(params(j))} · ${escape(progressText(j,[row]))} ${Number.isFinite(row.score)?' · '+(dual?scoreSummary(row):scoreName+' '+fmt(row.score)):''}</p>
-        ${dual?`<p class="b-caption">${trialsNote(j.repeats)}${control?controlChecks(controlRevision(j))+controlScoring:scoringNote+limitNote+revisionRules(harnessRevision(j))}</p>`:''}
+        ${dual?`<p class="b-caption">${trialsNote(j.repeats)}${control?controlChecks(controlRevision(j))+controlScoring:scoringNote+limitNote+revisionRules(harnessRevision(j),selectedGroups(j))}</p>`:''}
         ${!qs&&j.mode!=='performance'?'<p class="b-error">未能读取该版本的题库，仅展示答卷和成绩。'+(harness?'按题号恢复分组。':'')+'</p>':''}
         ${info([['引擎',row.engine],['量化',row.quant],...(long?[]:runtimeFields(row,j))])}
         ${row.error?`<p class="b-error">${escape(row.error)}</p>`:''}

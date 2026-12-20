@@ -5,7 +5,7 @@ const {Script}=require('node:vm');
 const {DatabaseSync}=require('node:sqlite');
 const {stripTypeScriptTypes}=require('node:module');
 const {createHash}=require('node:crypto');
-const {fingerprint,operations,rulesFor,variantsFor}=require('../src/projects.cjs');
+const {fingerprint,resolvedIndex,operations,rulesFor,variantsFor}=require('../src/projects.cjs');
 const {makeValidator}=require('../src/runtime-checks.cjs');
 const tasks=['code','repair','project'].flatMap(group=>require('../datasets/harness-'+group+'.json'));
 const validate=makeValidator(tasks);
@@ -115,14 +115,14 @@ test('v4 still accepts declared alternatives and non-prescriptive spacing in TS'
   assert.equal(validate(q.id,files).passed,true);
 });
 
-for (const revision of [4,5,8,9]) test('v'+revision+' single-space mutations on JS, TS, JSON and SQL fixtures',t=>{
+for (const revision of [4,5,8,9,10]) test('v'+revision+' single-space mutations on JS, TS, JSON and SQL fixtures',t=>{
   const db=new DatabaseSync(':memory:');
   t.after(()=>db.close());
   db.exec('CREATE TABLE events(id,t); CREATE TABLE readings(model,watts); '+
     'CREATE TABLE runs(id,score,latency,device_id,status); CREATE TABLE devices(id); '+
     'CREATE TABLE samples(label,ms TEXT); PRAGMA query_only=ON');
   let files=0,probes=0,accepted=0;
-  const bank=revision===9?tasks:tasks.map(q=>({...q,['harnessV'+revision]:true}));
+  const bank=revision===10?tasks:tasks.map(q=>({...q,['harnessV'+revision]:true}));
   for (const q of bank) for (const [path,rule] of Object.entries(rulesFor(q))) {
     if (!/\.(js|ts|sql|json)$/.test(path)) continue;
     for (const source of variantsFor(q,path)) {
@@ -130,8 +130,8 @@ for (const revision of [4,5,8,9]) test('v'+revision+' single-space mutations on 
       for (let i=0;i<source.length;i++) {
         probes++;
         const changed=source.slice(0,i)+(source[i]===' '?source.slice(i+1):' '+source.slice(i));
-        if (!rule.accepted.includes(fingerprint(changed,createHash,path,rule.legacy,rule.spacing))) continue;
-        if (revision!==4) assert.ok(variantsFor(q,path).includes(changed));
+        if (resolvedIndex(changed,path,rule,createHash)<0) continue;
+        if (revision!==4 && revision<10) assert.ok(variantsFor(q,path).includes(changed));
         if (revision===9) {
           // The sole permitted single-space toggle is CAST( vs CAST (.
           assert.equal(path,'trace/export.sql');
@@ -150,6 +150,6 @@ for (const revision of [4,5,8,9]) test('v'+revision+' single-space mutations on 
   }
   assert.ok(files>=61 && probes>=9294 && accepted<probes);
   if (revision===4) assert.ok(accepted>0);
-  else assert.equal(accepted,revision===9?80:0);
+  else assert.equal(accepted,revision===10?928:revision===9?80:0);
   t.diagnostic(files+' variants, '+probes+' whitespace changes, '+accepted+' permitted and parsed');
 });

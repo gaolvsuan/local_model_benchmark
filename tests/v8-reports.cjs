@@ -56,7 +56,7 @@ test('v7 and control v1 retain old prompts, trial schedules, grading and report 
       assert.equal(back.job.rows[0].metrics.harness.stats.runs.length,repeats);
       assert.equal(back.answers[0].score,0);
       if (group==='dialogue') assert.equal(back.answers[0].failure,'交卷不一致');
-      assert.match(options(r.job).suiteVersion,/^harness-9-/);
+      assert.match(options(r.job).suiteVersion,/^harness-10-/);
     }
   }
   for (const key of ['harness','control']) {

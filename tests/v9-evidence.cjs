@@ -179,7 +179,7 @@ test('archived general v8 and control v2 preserve their own prompts, trials and 
       assert.equal(second.job.total,repeats*12);
       assert.equal(second.job.rows[0].metrics.harness.stats.runs.length,repeats);
       assert.deepEqual(second.answers,first.answers);
-      assert.match(options(job).suiteVersion,/^harness-9-/);
+      assert.match(options(job).suiteVersion,/^harness-10-/);
     }
   }
   for (const key of ['harness','control']) {

@@ -6,7 +6,7 @@ const {stripTypeScriptTypes}=require('node:module');
 const {DatabaseSync}=require('node:sqlite');
 const {isDeepStrictEqual}=require('node:util');
 const {createHash}=require('node:crypto');
-const {variantsFor,fingerprint,rulesFor}=require('./projects.cjs');
+const {variantsFor,resolvedIndex,rulesFor}=require('./projects.cjs');
 const projects=require('./project-cases.cjs');
 
 // Each driver is fixed host code and uses only local data. JS stubs replace
@@ -98,8 +98,7 @@ function makeValidator(tasks) {
       for (const {path,variants,current,archived} of files) {
         const rule=harnessV3?archived:current;
         const submitted=work.get(path);
-        const digest=fingerprint(submitted,createHash,path,rule.legacy,rule.spacing);
-        const text=variants[rule.accepted.indexOf(digest)];
+        const text=variants[resolvedIndex(submitted,path,rule,createHash)];
         if (!text) throw Error('unapproved source');
         if (path.endsWith('.sql')) {
           result.engines.push('SQLite');

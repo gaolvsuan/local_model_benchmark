@@ -50,7 +50,7 @@ function importedReport(data) {
   ensure(raw && versions.includes(raw.version) && ['completed', 'incomplete', 'cancelled'].includes(raw.status),
     '只可导入已支持题库版本的已结束评测');
   const config = options(raw,true);
-  if (config.mode==='harness' && /^harness-[6-9]-/.test(config.suiteVersion))
+  if (config.mode==='harness' && /^harness-(?:[6-9]|10)-/.test(config.suiteVersion))
     ensure(raw.repeats===config.repeats,'缺少独立测试次数');
   ensure(raw.suiteVersion === config.suiteVersion && (!config.suiteVersion || raw.version === version),
     '专项题库版本不匹配');
