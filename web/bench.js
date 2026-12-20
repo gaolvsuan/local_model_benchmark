@@ -78,17 +78,21 @@
   const groupSize=12;
   const isControl=j=>j?.mode==='harness'&&j.groups?.length===1&&j.groups[0]==='control';
   const selectedGroups=j=>j?j.groups??['base']:groupKeys;
-  const currentHarness=10;
+  const currentHarness=11;
   const currentControl=4;
   const controlRevision=j=>Number(/^harness-\d+-control-(\d+)-/.exec(j?.suiteVersion)?.[1])||currentControl;
   const harnessRevision=j=>Number(/^harness-(\d+)-/.exec(j?.suiteVersion)?.[1])||
     (j?.mode==='harness'&&!j.groups?1:currentHarness);
+  // The control suite retains its original harness-N prefix across general revisions.
+  const isArchivedHarness=j=>j?.mode==='harness'&&
+    (isControl(j)?controlRevision(j)<currentControl:harnessRevision(j)<currentHarness);
   function groupLabel(j) {
     if(!j.groups)return '旧版 v1 · 基础任务 · 12 题';
     const revision=harnessRevision(j);
     const names=j.groups.length===(revision===2?5:groupKeys.length)?'全部分组':j.groups.map(g=>harnessGroups[g]).join(' / ');
-    const label=isControl(j)?(controlRevision(j)<currentControl?'旧版':'')+'加赛 v'+controlRevision(j):
-      (revision<currentHarness?'旧版 ':'')+'v'+revision;
+    const archived=isArchivedHarness(j);
+    const label=isControl(j)?(archived?'旧版':'')+'加赛 v'+controlRevision(j):
+      (archived?'旧版 ':'')+'v'+revision;
     return label+' · '+names+' · '+j.groups.length*groupSize+' 题'+
       (revision>=6?' × '+j.repeats+' 次':'');
   }
@@ -106,9 +110,15 @@
   const v7Note='v7 修改后须单独调用复检工具。仅触发输出上限时标明轮次与步骤。';
   const processRules='须先读完必读材料，再尝试编辑或写入，提前调用即使失败也违规。相互依赖的编辑、编辑后读回和复检须分步进行。修改分按正确修改的文件比例计算。未授权的工具调用被拒后，实用分扣除流程分，保留其他已完成阶段的得分。';
   const hasEdits=groups=>groups.some(g=>['code','repair','project'].includes(g));
+  function editRules(revision,groups) {
+    if(revision<10||!hasEdits(groups))return '';
+    return '仅在指定修改范围内接受部分等价写法。'+
+      (revision>=11?'可识别的数值写法、字符串转义和 SQL 条件表达式因题而异。':'')+
+      '含隐藏用例的题目还须在交卷后通过运行验收。';
+  }
   const revisionRules=(revision=currentHarness,groups=groupKeys)=>revision>=8?'v'+revision+' '+processRules+
     (revision>=9?'工具参数不允许重复键。指定检索任务中的每次检索都须独立一步。':'')+
-    (revision>=10&&hasEdits(groups)?'仅在指定修改范围内接受部分等价写法。含隐藏用例的题目还须在交卷后通过运行验收。':''):revision===7?v7Note:'';
+    editRules(revision,groups):revision===7?v7Note:'';
   const controlChecks=(revision=currentControl)=>'每题 3 轮，每轮先调用 read_file 读取新材料，再用 JSON 提交'+
     (revision>=4?'题面指定的数值、布尔值或一维数值数组。':'数值或布尔值。')+controlRules+
     (revision>=3?'工具参数含重复键会失去取证分。嵌套数组按维数错误处理。':'');
@@ -639,12 +649,13 @@
       return `<span class="b-badge" data-state="${ok?'ok':'unsupported'}">${ok?'本机 DSH 已就绪':'未检测到兼容的 DSH'} ${escape(d.dsh?.version)}</span>`;
     }
     function harnessNote(job,groups){
-      if(isControl(job))return (controlRevision(job)<currentControl?'旧版加赛按原规则单独排名。':'')+
+      const archived=isArchivedHarness(job);
+      if(isControl(job))return (archived?'旧版加赛按原规则单独排名。':'')+
         controlNote+controlChecks(controlRevision(job))+trialsNote(job.repeats);
       const revision=harnessRevision(job);
       if(revision<3)return job.groups?'旧版 v2 按原分组独立排名。该版本只做静态检查。':'旧版 12 题按原规则计分，单独排名。';
       return [
-        revision<currentHarness&&`旧版 v${revision} 按原规则单独排名。`,
+        archived&&`旧版 v${revision} 按原规则单独排名。`,
         revisionRules(revision,groups),
         dualScores(job)&&trialsNote(job.repeats)+limitNote,
         groups.includes('dialogue')&&'多轮对话每题 3 轮，逐轮判分。',
@@ -1006,7 +1017,7 @@
       // Older Harness reports share the main suite version, but retain their own prompts.
       const preview=!!d.demo;
       const revision=harnessRevision(job);
-      const archivedHarness=job?.mode==='harness'&&revision<currentHarness;
+      const archivedHarness=isArchivedHarness(job);
       const version=archivedHarness?(revision>=5?'harness-v'+revision:'harness-legacy'):job?.version??d.version;
       const current=version===d.version;
       if(!archivedHarness&&!supported(version))return null;

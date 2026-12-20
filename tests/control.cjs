@@ -31,7 +31,7 @@ function report(repeats=3,device=profile) {
 }
 test('control is opt-in and cannot change or join any original leaderboard',()=>{
   const original=options({mode:'harness',profile});
-  assert.match(original.suiteVersion,/^harness-10-[a-f0-9]{10}$/);
+  assert.match(original.suiteVersion,/^harness-11-[a-f0-9]{10}$/);
   assert.equal(select(original).length,216);
   assert.equal(bank.harness.length,72);
   const extra=options(config);

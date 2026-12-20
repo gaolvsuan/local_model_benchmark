@@ -115,14 +115,14 @@ test('v4 still accepts declared alternatives and non-prescriptive spacing in TS'
   assert.equal(validate(q.id,files).passed,true);
 });
 
-for (const revision of [4,5,8,9,10]) test('v'+revision+' single-space mutations on JS, TS, JSON and SQL fixtures',t=>{
+for (const revision of [4,5,8,9,10,11]) test('v'+revision+' single-space mutations on JS, TS, JSON and SQL fixtures',t=>{
   const db=new DatabaseSync(':memory:');
   t.after(()=>db.close());
   db.exec('CREATE TABLE events(id,t); CREATE TABLE readings(model,watts); '+
     'CREATE TABLE runs(id,score,latency,device_id,status); CREATE TABLE devices(id); '+
     'CREATE TABLE samples(label,ms TEXT); PRAGMA query_only=ON');
   let files=0,probes=0,accepted=0;
-  const bank=revision===10?tasks:tasks.map(q=>({...q,['harnessV'+revision]:true}));
+  const bank=revision===11?tasks:tasks.map(q=>({...q,['harnessV'+revision]:true}));
   for (const q of bank) for (const [path,rule] of Object.entries(rulesFor(q))) {
     if (!/\.(js|ts|sql|json)$/.test(path)) continue;
     for (const source of variantsFor(q,path)) {
@@ -150,6 +150,6 @@ for (const revision of [4,5,8,9,10]) test('v'+revision+' single-space mutations 
   }
   assert.ok(files>=61 && probes>=9294 && accepted<probes);
   if (revision===4) assert.ok(accepted>0);
-  else assert.equal(accepted,revision===10?928:revision===9?80:0);
+  else assert.equal(accepted,revision>=10?928:revision===9?80:0);
   t.diagnostic(files+' variants, '+probes+' whitespace changes, '+accepted+' permitted and parsed');
 });

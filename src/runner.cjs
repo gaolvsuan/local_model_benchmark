@@ -13,7 +13,7 @@ const dsh = require('./dsh.cjs');
 // Do not modify the tasks used for scoring or append v5 rules to old reports.
 function displayBank(v) {
   const source=bankFor(v);
-  if (v && v!==version && !/^harness-v[5-9]$/.test(v)) return source;
+  if (v && v!==version && !/^harness-v(?:[5-9]|10)$/.test(v)) return source;
   const visible=q=>{
     const prompts=dsh.promptsFor(q);
     return {...q,prompt:prompts[0],...(q.turns&&{turns:q.turns.map((t,i)=>({...t,prompt:prompts[i]}))})};

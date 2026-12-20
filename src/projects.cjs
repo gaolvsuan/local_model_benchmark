@@ -1,7 +1,7 @@
 'use strict';
 const {createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
-const {evidenceError,modern,staged,v8,v9,v10}=require('./evidence.cjs');
+const {evidenceError,modern,staged,v8,v9,v10,v11}=require('./evidence.cjs');
 const {canonicalSQL}=require('./equivalent-sql.cjs');
 const {canonicalCode}=require('./equivalent-code.cjs');
 
@@ -199,15 +199,15 @@ function variantsFor(q,path) {
 }
 // The DSH profile contains digests, not solutions or hidden tests. The
 // runtime repeats the same lookup using the repository's own rules.
-function formKey(id,path,text,hash) {
+function formKey(id,path,text,hash,extended=false) {
   const parse=path.endsWith('.sql')?canonicalSQL:canonicalCode;
-  const form=parse(id,path,text);
+  const form=parse(id,path,text,extended);
   return form===null?null:hash('sha256').update(JSON.stringify([id,path,form])).digest('hex');
 }
 function resolvedIndex(text,path,rule,hash) {
   const exact=rule.accepted.indexOf(fingerprint(text,hash,path,rule.legacy,rule.spacing));
   if (exact!==-1 || !rule.forms) return exact;
-  const key=formKey(rule.id,path,text,hash);
+  const key=formKey(rule.id,path,text,hash,rule.extended);
   return key && Object.hasOwn(rule.forms,key)?rule.forms[key]:-1;
 }
 const resolverSource=[fingerprint,canonicalSQL,canonicalCode,formKey,resolvedIndex].join('\n');
@@ -225,11 +225,12 @@ function rulesFor(q) {
     // For projects, only the intended repair is eligible for additional
     // spellings. Wrong executable choices remain subject to hidden tests.
     if (v10(q)) for (const [i,text] of variants.entries()) {
-      if (i && q.group==='project') break;
-      const key=formKey(id,path,text,createHash);
+      if (i && q.group==='project' &&
+          !(v11(q) && id==='harness-61' && text.includes('Math.trunc('))) continue;
+      const key=formKey(id,path,text,createHash,v11(q));
       if (key && !Object.hasOwn(forms,key)) forms[key]=i;
     }
-    rules[path]={...(Object.keys(forms).length && {id,forms}),...(legacy && {legacy}),...(spacing && {spacing}),
+    rules[path]={...(Object.keys(forms).length && {id,forms,...(v11(q)&&{extended:true})}),...(legacy && {legacy}),...(spacing && {spacing}),
       accepted:variants.map(s=>fingerprint(s,createHash,path,legacy,spacing)),
       errors:changes.map(e=>e.test+' · '+e.error)};
   }

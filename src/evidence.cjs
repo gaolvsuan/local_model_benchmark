@@ -9,6 +9,7 @@ const v7=q=>staged(q) && !q.harnessV6;
 const v8=q=>v7(q) && !q.harnessV7;
 const v9=q=>v8(q) && !q.harnessV8;
 const v10=q=>v9(q) && !q.harnessV9;
+const v11=q=>v10(q) && !q.harnessV10;
 const eventLimit=q=>staged(q)?192:64;
 const numbered=q=>!!q.group || (q.category==='harness' && current(q));
 function releases(q) {
@@ -85,4 +86,4 @@ function evidenceError(q,h,allowed,limit,importing=false) {
   return '';
 }
 
-module.exports={current,modern,staged,v7,v8,v9,v10,eventLimit,numbered,releases,evidenceError};
+module.exports={current,modern,staged,v7,v8,v9,v10,v11,eventLimit,numbered,releases,evidenceError};

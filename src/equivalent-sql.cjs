@@ -3,7 +3,7 @@
 // Shared verbatim with DSH. Parse only the editable SQL fragments. The
 // result is a comparison key, never executable text. A key still needs to
 // match a local template for the same question and path.
-function canonicalSQL(id,path,text) {
+function canonicalSQL(id,path,text,extended=false) {
   if (typeof text!=='string' || text.length>16384) return null;
   function fragment(start,end) {
     if (!text.startsWith(start) || !text.endsWith(end)) return null;
@@ -59,6 +59,34 @@ function canonicalSQL(id,path,text) {
     }
     return s||null;
   }
+  // COUNT ignores NULL but counts both zero and nonzero values. Accept a
+  // CASE only when its NULL branch stays NULL and its non-NULL branch is a
+  // constant integer or the tested column. No arbitrary SQL evaluation.
+  function counted(s) {
+    if (!s) return null;
+    // ALL belongs directly to COUNT. It is not an expression, so it
+    // cannot occur inside a parenthesized argument.
+    s=ungroup(s.trim().replace(/^ALL[ \t]+/i,''));
+    const plain=column(s,'readings');
+    if (plain || !s) return plain;
+    const match=/^CASE WHEN (.+?) THEN (.+?)(?: ELSE (.+?))? END$/i.exec(s);
+    if (!match) return null;
+    let condition=ungroup(match[1]),negated=false;
+    while (condition && /^NOT(?: |\()/i.test(condition)) {
+      condition=ungroup(condition.slice(3),true);
+      negated=!negated;
+    }
+    const test=/^(.+?) IS (NOT )?NULL$/i.exec(condition||'');
+    if (!test) return null;
+    const key=column(ungroup(test[1]),'readings');
+    if (!key) return null;
+    const yes=ungroup(match[2]),no=match[3]===undefined?'NULL':ungroup(match[3]);
+    if (!yes || !no) return null;
+    const matchesNonNull=Boolean(test[2])!==negated;
+    const [present,missing]=matchesNonNull?[yes,no]:[no,yes];
+    if (!/^NULL$/i.test(missing) && column(missing,'readings')!==key) return null;
+    return /^[0-9]+$/.test(present) || column(present,'readings')===key?key:null;
+  }
   // 26 allows an operator substitution only. Its existing exact lookup is
   // exhaustive. No other question may fall back to generic SQL rewriting.
   if (id==='harness-26' && path==='archive/export.sql') return text;
@@ -67,11 +95,19 @@ function canonicalSQL(id,path,text) {
     const slot=fragment('SELECT model, COUNT(','\nFROM readings GROUP BY model ORDER BY model;\n');
     const parts=slot?.split(') AS ');
     if (parts?.length!==2) return null;
-    const field=column(ungroup(parts[0],true),'readings'),alias=name(parts[1]);
+    const alias=name(parts[1]);
+    const field=extended?counted(parts[0]):column(ungroup(parts[0],true),'readings');
     return field && alias ? JSON.stringify([field,alias]) : null;
   }
 
   if (id==='harness-36' && path==='rank/top.sql') {
+    if (extended) {
+      const slot=fragment('SELECT id, score, latency FROM runs\nORDER BY score DESC, ',';\n');
+      const match=slot && /^([^ ]+) (ASC|DESC), ([^ ]+) (ASC|DESC)$/.exec(slot);
+      if (!match) return null;
+      const first=column(match[1],'runs'),second=column(match[3],'runs');
+      return first && second?JSON.stringify([first,match[2],second,match[4]]):null;
+    }
     const slot=fragment('SELECT id, score, latency FROM runs\nORDER BY score DESC, latency ',';\n');
     const match=slot && /^(ASC|DESC), ([^ ]+) (ASC|DESC)$/.exec(slot);
     const field=match && column(match[2],'runs');

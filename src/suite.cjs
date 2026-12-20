@@ -7,7 +7,7 @@ const { energyMetrics } = require('./energy.cjs');
 const { tokenUsage } = require('./usage.cjs');
 const context = require('./context.cjs');
 const {groups,groupOf,verifyProject,toolNames,budget,sequenceError}=require('./projects.cjs');
-const {current,staged,v8,v9,v10,evidenceError}=require('./evidence.cjs');
+const {current,staged,v8,v9,v10,v11,evidenceError}=require('./evidence.cjs');
 const {expand,summarizeTrials,requestFailure,sampling}=require('./trials.cjs');
 const {assess}=require('./stages.cjs');
 const {makeValidator}=require('./runtime-checks.cjs');
@@ -57,12 +57,14 @@ ensure(harness.length===72 && harness.every((q,i)=>q.id==='harness-'+String(i+1)
 const forV7=items=>items.map(q=>({...q,harnessV7:true}));
 const forV8=items=>items.map(q=>({...q,harnessV8:true}));
 const forV9=items=>items.map(q=>({...q,harnessV9:true}));
+const forV10=items=>items.map(q=>({...q,harnessV10:true}));
 const validateCode=makeValidator(currentTasks);
+const validateV10=makeValidator(forV10(currentTasks));
 const validateV9=makeValidator(forV9(currentTasks));
 const validateV8=makeValidator(forV8(harness));
 const validateArchived=makeValidator(forV7(harness));
 const validatePrevious=makeValidator(previousHarness.map(q=>({...q,harnessV4:true})));
-const validator=q=>q.harnessV3||q.harnessV4?validatePrevious:v10(q)?validateCode:v9(q)?validateV9:v8(q)?validateV8:validateArchived;
+const validator=q=>q.harnessV3||q.harnessV4?validatePrevious:v11(q)?validateCode:v10(q)?validateV10:v9(q)?validateV9:v8(q)?validateV8:validateArchived;
 const bank = { ...core, local:read('local'), harness:currentTasks,control,
   context:probes.map(q => ({ ...q, context:context.sample(q) })) };
 const byId = new Map(questions.map(q => [q.id, q]));
@@ -107,22 +109,28 @@ const v8Control='harness-8-control-2-9a67ee4165';
 const v9Harness='harness-9-d1cc635b35';
 const v9Control='harness-9-control-3-4782af0236';
 ensure(sha(currentTasks)==='909e78a398bbc6071b48735b515eb501f34486a3e71987ad9dab1ece9f110b25','第 9 版 Harness 题库不匹配');
-const archives=new Map([[v6Harness,'harness-v6'],[v7Harness,'harness-v7'],[v8Harness,'harness-v8'],[v9Harness,'harness-v9']]);
+const v10Harness='harness-10-224f363e53';
+const archives=new Map([[v6Harness,'harness-v6'],[v7Harness,'harness-v7'],[v8Harness,'harness-v8'],[v9Harness,'harness-v9'],[v10Harness,'harness-v10']]);
 const rubric=['structured.cjs','projects.cjs','equivalent-code.cjs','equivalent-sql.cjs','runtime-checks.cjs','project-cases.cjs','evidence.cjs','dsh.cjs','stages.cjs','trials.cjs'].map(file=>
   fs.readFileSync(path.join(__dirname,file),'utf8').replaceAll('\r\n','\n'));
-// Keep the original 72-task protocol stable. Hash source, not floating-point
-// trajectories, so a platform's last-bit rounding cannot split the boards.
-const controlSources=['control.cjs','control-classic.cjs','control-advanced.cjs'].map(file=>
+// A patch-matching revision does not change any read-only control task.
+// Keep the released v4 identity and guard the control and shared sources
+// independently of the code-specific parsers. Hash source, not trajectories.
+const controlSources=['control.cjs','control-classic.cjs','control-advanced.cjs',
+  'structured.cjs','dsh.cjs','stages.cjs','trials.cjs'].map(file=>
   fs.readFileSync(path.join(__dirname,file),'utf8').replaceAll('\r\n','\n'));
-const controlVersion='harness-10-control-4-'+sha([settings,rubric,controlSources]).slice(0,10);
+const controlVersion='harness-10-control-4-a1a531c39f';
+ensure(sha([settings,controlSources])==='b5320a7cf375ce90852e17b151a624670bad997371a7c45ab28608658987d7c2',
+  '控制加赛第 4 版来源已变化，请核对兼容性及版本');
 const controlVersions=[v7Control,v8Control,v9Control,controlVersion];
 const suites = {
-  harness:'harness-10-' + sha([bank.harness,settings,'dsh-stage-48-v10',rubric]).slice(0,10),
+  harness:'harness-11-' + sha([bank.harness,settings,'dsh-stage-48-v11',rubric]).slice(0,10),
   local:'local-1-' + sha([bank.local,settings,'strict-v2']).slice(0,10),
   context:'context-1-' + sha([probes,settings,'usage-98-v1',
     fs.readFileSync(path.join(__dirname,'context.cjs'),'utf8').replaceAll('\r\n','\n')]).slice(0,10),
 };
 function bankFor(v = version) {
+  if (v==='harness-v10') return {harness:forV10(currentTasks),control};
   if (v==='harness-v9') return {harness:forV9(currentTasks),control:forV9(control)};
   if (v==='harness-v8') return {harness:forV8(harness),control:forV8(control)};
   if (v==='harness-v7') return {harness:forV7(harness),control:forV7(control)};
