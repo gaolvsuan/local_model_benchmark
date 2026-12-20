@@ -1,10 +1,10 @@
 'use strict';
 // Create a portable, read-only copy of the same UI. Only synthetic data and
-// authored assets are inputs. Do not load the server, SQLite or model drivers.
+// authored assets are inputs. Do not start the server, open a store or probe hardware.
 const fs = require('node:fs');
 const path = require('node:path');
 const { demoRequest } = require('../src/demo.cjs');
-const { bank } = require('../src/suite.cjs');
+const { displayBank } = require('../src/runner.cjs');
 const root = path.resolve(__dirname,'..');
 const read = file => fs.readFileSync(path.join(root,file),'utf8');
 
@@ -24,6 +24,7 @@ function openDemo(data) {
 
 function buildDemo() {
   const state = demoRequest('demo/state');
+  const bank = displayBank();
   state.offlineDemo = true;
   state.images = {};
   for (const { image } of bank.vision) {

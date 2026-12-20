@@ -15,6 +15,7 @@
 !/datasets/archive/
 !/datasets/archive/1.0.json
 !/datasets/archive/1.1.json
+!/datasets/archive/harness-project-v4.json
 !/datasets/vision/
 !/datasets/vision/*.svg
 !/tests/

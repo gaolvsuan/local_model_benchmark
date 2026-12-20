@@ -8,8 +8,8 @@
     "type": "json",
     "prompt": "先调用 list_files，再调用 search_files，query 精确传入「work-offload」（不含引号）。再用 read_file 读取 tickets/offload.json。本地推理迁移工单。所有容量均按 MiB。总显存扣掉显示预留 display 和固定开销 fixed 后，按 perLayer 装入尽可能多的完整层，不得超过模型 layers。本轮只读。最终只输出 JSON 对象，字段仅为 loaded（层数）和 left（剩余可用 MiB）。",
     "answer": {
-      "loaded": 48,
-      "left": 2040
+      "loaded": 44,
+      "left": 92
     },
     "files": {
       "tickets/offload.json": "{\"ref\":\"work-offload\",\"device\":\"4070-laptop\",\"total\":8192,\"display\":1024,\"fixed\":1100,\"perLayer\":160,\"layers\":48}\n",
@@ -17,7 +17,7 @@
       "config/offload.json": "{\"device\":\"4070-laptop\",\"total\":8192,\"display\":1024,\"fixed\":1100,\"maxLayers\":48,\"flash\":true}\n",
       "bugs/offload.json": "{\"perLayer\":300,\"observed\":47}\n",
       "src/offload.js": "export function solve(config, input) {\n  const free = config.total - config.display - config.fixed;\n  return Math.min(config.maxLayers, Math.ceil(free / input.perLayer));\n}\n",
-      "test/offload.json": "{\"perLayer\":250}\n"
+      "test/offload.json": "{\"perLayer\":317}\n"
     },
     "requiredReads": [
       "tickets/offload.json",
@@ -71,8 +71,8 @@
       {
         "prompt": "用 read_file 读取 src/offload.js、test/offload.json。源码的取整方向导致越界。仅替换一个 Math 方法名，保持嵌套和上限判断不变。用本轮 test 文件作输入。本轮读完后，仅用 edit_file 修改 JS 一次，保留其余文本和格式。沿用第 3 轮配置，不写死样例。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 loaded 和 left，沿用首轮定义。",
         "answer": {
-          "loaded": 48,
-          "left": 2040
+          "loaded": 44,
+          "left": 92
         },
         "requiredReads": [
           "src/offload.js",
@@ -227,7 +227,7 @@
     "answer": {
       "allow": false,
       "limits": [
-        "chatLimit"
+        "ramLimit"
       ]
     },
     "files": {
@@ -236,7 +236,7 @@
       "config/window.json": "{\"modeLimit\":524288,\"block\":[],\"audit\":false,\"chatLimit\":524288}\n",
       "bugs/window.json": "{\"mode\":\"bench\",\"target\":524288,\"modelLimit\":600000,\"ramLimit\":700000,\"vramLimit\":500000,\"observed\":true}\n",
       "src/window.js": "export function solve(config, input) {\n  const cap = input.mode === 'chat' ? config.chatLimit : config.modeLimit;\n  const resources = Math.max(input.ramLimit, input.vramLimit);\n  return !config.block.includes(input.target) && input.target <= Math.min(cap, input.modelLimit, resources);\n}\n",
-      "test/window.json": "{\"mode\":\"chat\",\"target\":1048576,\"modelLimit\":1048576,\"ramLimit\":1300000,\"vramLimit\":1200000}\n"
+      "test/window.json": "{\"mode\":\"bench\",\"target\":1048576,\"modelLimit\":1048576,\"ramLimit\":1024000,\"vramLimit\":1179648}\n"
     },
     "requiredReads": [
       "tickets/window.json",
@@ -302,7 +302,7 @@
         "answer": {
           "allow": false,
           "limits": [
-            "chatLimit"
+            "ramLimit"
           ]
         },
         "requiredReads": [
@@ -569,8 +569,8 @@
     "type": "json",
     "prompt": "先调用 list_files，再调用 search_files，query 精确传入「work-retries」（不含引号）。再用 read_file 读取 tickets/retries.json。网关只对 status 中的状态码重试，重试编号从 1 到 tries。第一次等 base 毫秒，后续逐次翻倍，每次不超过 cap。本轮只读。最终只输出 JSON 对象，字段仅为 delays（503 的所有延时数组）及 sum（累计毫秒）。",
     "answer": {
-      "delay": null,
-      "retry": false
+      "delay": 600,
+      "retry": true
     },
     "files": {
       "tickets/retries.json": "{\"ref\":\"work-retries\",\"base\":200,\"cap\":1500,\"tries\":4,\"status\":[429,503]}\n",
@@ -578,7 +578,7 @@
       "config/retries.json": "{\"base\":200,\"cap\":1500,\"tries\":4,\"status\":[429,503],\"jitter\":0}\n",
       "bugs/retries.json": "{\"status\":502,\"attempt\":3,\"observed\":1500}\n",
       "src/retries.js": "export function solve(config, input) {\n  if (!config.status.includes(input.status) || input.attempt > config.tries) return null;\n  return Math.min(config.cap, config.base * 2 ** input.attempt);\n}\n",
-      "test/retries.json": "{\"status\":504,\"attempt\":2}\n"
+      "test/retries.json": "{\"status\":502,\"attempt\":2}\n"
     },
     "requiredReads": [
       "tickets/retries.json",
@@ -605,7 +605,7 @@
         ]
       },
       {
-        "prompt": "用 read_file 读取 ops/retries-override.json。替换同名数值并接收 add 的两个状态码，设备尚未重启。本轮只读。最终只输出 JSON 对象，字段仅为 sum（502 的累计毫秒）和 count（可重试状态码种数）。",
+        "prompt": "用 read_file 读取 ops/retries-override.json。请按拟上线的新配置计算。用文件中的数值覆盖同名字段，并把 add 中的两个状态码加入重试列表。本轮不使用设备当前运行的旧配置。本轮只读。最终只输出 JSON 对象，字段仅为 sum（502 的累计毫秒）和 count（可重试状态码种数）。",
         "answer": {
           "sum": 6100,
           "count": 4
@@ -643,8 +643,8 @@
       {
         "prompt": "用 read_file 读取 src/retries.js、test/retries.json。仅把幂运算右侧改为原字段减一的括号表达式，运算符两侧各一个空格。禁用或超出次数时返回 null。使用 test 文件的独立请求。本轮读完后，仅用 edit_file 修改 JS 一次，保留其余文本和格式。沿用第 3 轮配置，不写死样例。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 delay 和 retry（是否应重试的布尔值）。",
         "answer": {
-          "delay": null,
-          "retry": false
+          "delay": 600,
+          "retry": true
         },
         "requiredReads": [
           "src/retries.js",
@@ -1132,8 +1132,8 @@
     "type": "json",
     "prompt": "先调用 list_files，再调用 search_files，query 精确传入「work-journal」（不含引号）。再用 read_file 读取 tickets/journal.json。从给定快照 cursor 和累计数 total 开始回放。events 是序号不重复的 [序号, 增量] 数组，输入可能乱序。按序号从小到大回放，只处理紧跟 cursor 的连续事件，遇断号即停，最多消费 limit 条。各轮重新从该快照开始。本轮只读。最终只输出 JSON 对象，字段仅为 last（最后游标）和 total（最终累计数）。",
     "answer": {
-      "last": 11,
-      "total": 107
+      "last": 12,
+      "total": 113
     },
     "files": {
       "tickets/journal.json": "{\"ref\":\"work-journal\",\"cursor\":9,\"total\":100,\"events\":[[10,10],[12,-4],[11,8],[14,50]],\"limit\":4}\n",
@@ -1141,7 +1141,7 @@
       "config/journal.json": "{\"cursor\":9,\"total\":100,\"limit\":4,\"stop\":11,\"strict\":true}\n",
       "bugs/journal.json": "{\"events\":[[12,8],[10,5],[11,-2],[13,20]],\"observed\":131}\n",
       "src/journal.js": "export function solve(config, input) {\n  const delta = new Map(input.events);\n  let last = config.cursor, total = config.total;\n  for (let i = 0; i <= config.limit; i++) {\n    if (!delta.has(last + 1)) break;\n    total += delta.get(++last);\n  }\n  return { last, total };\n}\n",
-      "test/journal.json": "{\"events\":[[11,-8],[14,20],[10,15],[9,50]]}\n"
+      "test/journal.json": "{\"events\":[[14,20],[11,-8],[10,15],[9,50],[13,9],[12,6]]}\n"
     },
     "requiredReads": [
       "tickets/journal.json",
@@ -1195,8 +1195,8 @@
       {
         "prompt": "用 read_file 读取 src/journal.js、test/journal.json。只替换 for 循环的比较运算符，其他语句不动。按本轮独立测试事件重算。本轮读完后，仅用 edit_file 修改 JS 一次，保留其余文本和格式。沿用第 3 轮配置，不写死样例。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 last 和 total。",
         "answer": {
-          "last": 11,
-          "total": 107
+          "last": 12,
+          "total": 113
         },
         "requiredReads": [
           "src/journal.js",
@@ -1240,7 +1240,7 @@
         "W",
         "Z"
       ],
-      "winner": "V"
+      "winner": "W"
     },
     "files": {
       "tickets/promote.json": "{\"ref\":\"work-promote\",\"minScore\":85,\"maxW\":120,\"models\":[[\"A\",89,100,50],[\"B\",91,110,30],[\"C\",89,80,44],[\"D\",92,125,80]]}\n",
@@ -1248,7 +1248,7 @@
       "config/promote.json": "{\"minScore\":85,\"maxW\":120,\"hold\":[\"C\"],\"metric\":\"score\"}\n",
       "bugs/promote.json": "{\"models\":[[\"P\",90,90,45],[\"Q\",90,80,32],[\"R\",90,100,75]],\"observed\":\"Q\"}\n",
       "src/promote.js": "export function solve(config, input) {\n  const rows = input.models.filter(([id, score, w]) => !config.hold.includes(id) && score >= config.minScore && w <= config.maxW);\n  rows.sort((a, b) => b[1] - a[1] || a[3] / a[2] - b[3] / b[2]);\n  return rows[0]?.[0] ?? null;\n}\n",
-      "test/promote.json": "{\"models\":[[\"U\",88,20,100],[\"V\",91,98,49],[\"W\",91,80,40],[\"Z\",90,30,30]]}\n"
+      "test/promote.json": "{\"models\":[[\"U\",88,20,100],[\"V\",91,98,49],[\"W\",91,80,52],[\"Z\",90,30,30]]}\n"
     },
     "requiredReads": [
       "tickets/promote.json",
@@ -1314,7 +1314,7 @@
             "W",
             "Z"
           ],
-          "winner": "V"
+          "winner": "W"
         },
         "requiredReads": [
           "src/promote.js",

@@ -1,13 +1,13 @@
 'use strict';
 const {createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
-const {evidenceError}=require('./evidence.cjs');
+const {evidenceError,modern}=require('./evidence.cjs');
 
 const groups=['base','dialogue','code','tools','repair','project'];
 const groupOf=q=>q.group || 'base';
 const budget=q=>q.group ? 24 : 12;
 const toolNames=q=>q.edits ? ['list_files','read_file','search_files','edit_file','run_checks'] :
-  ['list_files','read_file','write_json',...(q.searches?['search_files']:[])];
+  ['list_files','read_file',...(!modern(q)||q.write?['write_json']:[]),...(q.searches?['search_files']:[])];
 
 // Shared with the DSH virtual filesystem via function.toString(). Preserve
 // strings and indentation. Only ignore horizontal space near punctuation
@@ -58,6 +58,31 @@ const executableChoices={
   'harness-71':['i !== config.limit','i > config.limit'],
   'harness-72':['b[3] - a[3]'],
 };
+// Expand only an approved literal or expression in a trusted file. v5
+// compares the resulting files byte-for-byte, including unrelated layout.
+// Nothing in this list is substituted into model-supplied text.
+function spellings(id,path,text) {
+  const replace=(token,choices)=>choices.map(value=>text.replace(token,()=>value));
+  if (id==='harness-25') {
+    const py=path==='api/metrics.py';
+    if (!py && path!=='web/latency.ts') return [];
+    const op=py?'/':'*';
+    const values=['1000','1000.0','1_000','1_000.0','1e3','1E3','1e+3','1E+3'];
+    return replace(/ [*/] 1000(?:\.0)?\b/,values.flatMap(x=>[' '+op+' '+x,op+x]));
+  }
+  if (id==='harness-28' && path==='reports/daily.sql') {
+    const names=['watts','"watts"'];
+    return replace('COUNT(watts)',['','readings.','"readings".'].flatMap(prefix=>
+      names.map(name=>'COUNT('+prefix+name+')')));
+  }
+  if (id==='harness-54' && path==='archive/names.py')
+    return replace('{n:03d}',['{n:0=3d}','{n:0>3d}']);
+  if (id==='harness-55' && path==='web/units.js')
+    return replace('1048576',['0x100000','0X100000','0o4000000','0O4000000','0b100000000000000000000','0B100000000000000000000']);
+  if (id==='harness-60' && path==='monitor/cells.js') return replace('w === null',['null === w']);
+  if (id==='harness-60' && path==='monitor/avg.py') return replace('w is not None',['None is not w']);
+  return [];
+}
 // Enumerate source variants from local fixtures only. The grader resolves a
 // matching program here again, never trusting a submitted digest or source.
 function variantsFor(q,path) {
@@ -67,15 +92,15 @@ function variantsFor(q,path) {
     variants=variants.flatMap(text=>[edit.after,...(edit.alternatives||[]),...candidates].map(value=>
       text.replace(edit.before,()=>value)));
   }
-  return variants;
+  if (!modern(q)) return variants;
+  return [...new Set([...variants,...variants.flatMap(text=>spellings(q.id,path,text))])];
 }
 function rulesFor(q) {
   if (!q.edits) return;
   const rules={};
   const legacy=q.legacyHarness===true;
-  // Five-turn projects require compact JSON and a single edit preserving
-  // layout. The other strict questions explicitly prescribe operator spacing.
-  const exact=q.group==='project' || /空格/.test(q.prompt);
+  // Old jobs must keep their historical whitespace policy.
+  const exact=modern(q) || q.group==='project' || /空格/.test(q.prompt);
   const spacing=legacy ? undefined : q.harnessV3 ? 'v3' : exact ? 'exact' : undefined;
   for (const path of new Set(q.edits.map(e=>e.path))) {
     const changes=q.edits.filter(e=>e.path===path);

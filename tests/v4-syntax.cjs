@@ -115,14 +115,15 @@ test('v4 still accepts declared alternatives and non-prescriptive spacing in TS'
   assert.equal(validate(q.id,files).passed,true);
 });
 
-test('permitted single-space changes still parse across JS, TS, JSON and SQL fixtures',t=>{
+for (const v4 of [true,false]) test((v4?'v4':'v5')+' single-space mutations on JS, TS, JSON and SQL fixtures',t=>{
   const db=new DatabaseSync(':memory:');
   t.after(()=>db.close());
   db.exec('CREATE TABLE events(id,t); CREATE TABLE readings(model,watts); '+
     'CREATE TABLE runs(id,score,latency,device_id,status); CREATE TABLE devices(id); '+
     'CREATE TABLE samples(label,ms TEXT); PRAGMA query_only=ON');
   let files=0,probes=0,accepted=0;
-  for (const q of tasks) for (const [path,rule] of Object.entries(rulesFor(q))) {
+  const bank=v4?tasks.map(q=>({...q,harnessV4:true})):tasks;
+  for (const q of bank) for (const [path,rule] of Object.entries(rulesFor(q))) {
     if (!/\.(js|ts|sql|json)$/.test(path)) continue;
     for (const source of variantsFor(q,path)) {
       files++;
@@ -130,6 +131,7 @@ test('permitted single-space changes still parse across JS, TS, JSON and SQL fix
         probes++;
         const changed=source.slice(0,i)+(source[i]===' '?source.slice(i+1):' '+source.slice(i));
         if (!rule.accepted.includes(fingerprint(changed,createHash,path,rule.legacy,rule.spacing))) continue;
+        if (!v4) assert.ok(variantsFor(q,path).includes(changed));
         accepted++;
         if (path.endsWith('.json')) JSON.parse(changed);
         else if (path.endsWith('.sql')) db.prepare(changed);
@@ -140,6 +142,8 @@ test('permitted single-space changes still parse across JS, TS, JSON and SQL fix
       }
     }
   }
-  assert.ok(files>=61 && accepted>0 && accepted<probes);
+  assert.ok(files>=61 && probes>=9294 && accepted<probes);
+  if (v4) assert.ok(accepted>0);
+  else assert.equal(accepted,0);
   t.diagnostic(files+' variants, '+probes+' whitespace changes, '+accepted+' permitted and parsed');
 });

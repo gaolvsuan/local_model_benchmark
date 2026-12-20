@@ -3,6 +3,7 @@
 // A release is additive. Earlier files keep their edits between user turns.
 // This schedule is shared by the live tool host and the report verifier.
 const current=q=>!q.legacyHarness && !q.harnessV3;
+const modern=q=>current(q) && !q.harnessV4;
 const numbered=q=>!!q.group || (q.category==='harness' && current(q));
 function releases(q) {
   if (!q.turns || !current(q)) return;
@@ -75,4 +76,4 @@ function evidenceError(q,h,allowed,limit) {
   return '';
 }
 
-module.exports={current,numbered,releases,evidenceError};
+module.exports={current,modern,numbered,releases,evidenceError};

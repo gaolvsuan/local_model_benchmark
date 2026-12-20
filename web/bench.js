@@ -61,8 +61,9 @@
   const groupKeys=Object.keys(harnessGroups);
   const groupSize=12;
   const selectedGroups=j=>j?j.groups??['base']:groupKeys;
-  const currentHarness=4;
-  const harnessRevision=j=>Number(/^harness-(\d+)-/.exec(j?.suiteVersion)?.[1])||currentHarness;
+  const currentHarness=5;
+  const harnessRevision=j=>Number(/^harness-(\d+)-/.exec(j?.suiteVersion)?.[1])||
+    (j?.mode==='harness'&&!j.groups?1:currentHarness);
   function groupLabel(j) {
     if(!j.groups)return '旧版 v1 · 基础任务 · 12 题';
     const revision=harnessRevision(j);
@@ -79,7 +80,16 @@
   const acceptanceFields=[['checked','运行验收题数'],['passed','运行通过题数'],['cases','隐藏用例执行数']];
   const unlockNote='多轮任务按轮解锁文件，已解锁的材料可重读。需要写入结果或复检的任务在末轮开放对应工具。';
   const projectNote='多轮项目每题 5 轮。首轮搜索材料，第 3 轮修改配置，第 5 轮修改 JavaScript 并复检。';
-  const formatNote='配置须保留字段顺序、单行紧凑格式和末尾换行。';
+  const v4FormatNote='配置须保留字段顺序、单行紧凑格式和末尾换行。';
+  const projectInputNote='其中 5 题在末轮换用新输入，以区分正确结果和常见错误。';
+  const readOnlyNote='只读任务不提供写入或编辑工具。';
+  const formatNote='除指定修改位置外，须保留原文格式，包括空格和换行。';
+  const jsonNote='回复 JSON 时只输出对象原文，不加 Markdown 代码围栏或说明文字。';
+  function harnessRules(groups) {
+    return (groups.includes('project')?projectInputNote:'')+
+      (groups.some(g=>['base','dialogue','tools'].includes(g))?readOnlyNote:'')+
+      (groups.some(g=>['code','repair','project'].includes(g))?formatNote:'')+jsonNote;
+  }
   function acceptanceNote(job,edits) {
     const revision=harnessRevision(job);
     if(revision<3)return '本版仅做静态检查。';
@@ -541,10 +551,11 @@
       const revision=harnessRevision(job);
       if(revision<3)return job.groups?'旧版 v2 按原分组独立排名。该版本只做静态检查。':'旧版 12 题按原规则计分，单独排名。';
       return [
-        revision===3&&'旧版 v3 按原规则单独排名。',
+        revision<currentHarness&&`旧版 v${revision} 按原规则单独排名。`,
         groups.includes('dialogue')&&'多轮对话每题 3 轮，逐轮判分。',
         groups.includes('repair')&&'自主修复要求先取得失败诊断，再改动文件并复检。',
         groups.includes('project')&&projectNote,
+        revision>=5&&harnessRules(groups),
         revision>=4&&groups.some(g=>['dialogue','project'].includes(g))&&unlockNote,
         groups.some(g=>['code','repair','project'].includes(g))&&acceptanceNote(job)
       ].filter(Boolean).join('');
@@ -581,7 +592,7 @@
       return `<section class="b-card b-local-results b-dsh-results">
         <div class="b-flex b-between b-padding">
           <div class="b-flex"><h3>端到端任务 · ${groups.length*groupSize} 题</h3>${dshStatus()}</div>
-          ${btn('category','查看任务','bank','','b-flat')}
+          ${btn('category',`查看 v${currentHarness} 任务`,'bank','','b-flat')}
           <p>每组 ${groupSize} 题，按通过题数等权计分。点击分组成绩查看答卷。仅比较分组、版本和参数相同的最近一次完整成绩。${hasRuntime?'运行验收显示通过题数 / 实际验收题数。':''}</p>
         </div>
         ${lines?table(heads,lines)+`<details class="b-dsh-detail"><summary>工具与 Token 明细</summary>
@@ -813,7 +824,10 @@
         q.type==='choice'?(legacy(version)?'旧版不区分大小写':'仅接受大写字母'):
         q.type==='json'&&!legacy(version)?'不接受重复键':'';
       const files=q.files?Object.entries(q.files):[];
-      const staged=q.turns?.length&&harnessRevision(job)>=4;
+      const revision=harnessRevision(job);
+      const staged=q.turns?.length&&revision>=4;
+      const currentTask=(job?job.mode==='harness':library==='harness')&&revision>=5;
+      const editFormat=currentTask?formatNote:q.group==='project'&&staged?v4FormatNote:'';
       return `${image}${q.context?`<details><summary>${q.ctxTarget?'查看合成日志节选':'阅读原文'}</summary><pre>${escape(q.context)}</pre></details>`:''}
         ${q.turns?.length?q.turns.map((turn,i)=>`<div class="b-dialogue">
           <h4>用户 · 第 ${i+1} 轮</h4><pre>${escape(turn.prompt)}</pre>
@@ -826,6 +840,7 @@
             return `<h4>${round?'第 '+round+' 轮解锁 · ':''}${escape(path)}</h4><pre>${escape(text)}</pre>`;
           }).join('')}</details>`:''}
         ${q.criteria?.length?`<ol>${q.criteria.map(c=>`<li>${escape(c)}</li>`).join('')}</ol>`:''}
+        ${currentTask?`<p>${jsonNote}</p>`:''}
         ${q.answer!==undefined?`<details><summary>查看标准答案${rule?' · '+escape(rule):''}</summary>
           ${q.turns?.length?q.turns.map((turn,i)=>`<h4>第 ${i+1} 轮</h4>
             ${turn.requiredReads?.length?`<p>本轮必读　${escape(turn.requiredReads.join('、'))}</p>`:''}
@@ -835,18 +850,21 @@
           ${q.id==='harness-01'?'<p>先读取 active.json，再读取其中指定的配置。</p>':''}
           ${q.id==='harness-04'?'<p>先调用 list_files 查找索引。</p>':''}
           ${q.edits?.length?`<h4>预期修改</h4>
-            <p>${q.group==='repair'?'先运行 run_checks 获取失败诊断，修复后重新检查。':q.group==='project'?projectNote+(staged?formatNote:''):'完成所有文件修改后运行 run_checks。'}${acceptanceNote(job,q.edits)}</p>
+            <p>${q.group==='repair'?'先运行 run_checks 获取失败诊断，修复后重新检查。':q.group==='project'?projectNote:'完成所有文件修改后运行 run_checks。'}${editFormat}${acceptanceNote(job,q.edits)}</p>
             ${q.edits.map(edit=>`<h4>${edit.round?'第 '+escape(edit.round)+' 轮 · ':''}${escape(edit.path)}</h4>
               <p>${escape(edit.test)} · ${escape(edit.error)}</p>
               ${editPreview(edit.before,edit.after)}
               ${edit.alternatives?.length?`<p>也接受以下替换</p><pre>${escape(edit.alternatives.join('\n'))}</pre>`:''}`).join('')}`:''}
           ${q.write?`<h4>须写入 ${escape(q.write.path)}，仅限一次</h4><pre>${escape(JSON.stringify(q.write.value,null,2))}</pre>`:
-            files.length&&!q.edits?.length?'<p>只读任务，禁止写入。</p>':''}
+            files.length&&!q.edits?.length?`<p>${currentTask?readOnlyNote:'只读任务，禁止写入。'}</p>`:''}
           ${q.turns?.length?'':`${files.length?'<h4>最终答案</h4>':''}<pre>${escape(ans)}</pre>`}</details>`:''}`;
     }
-    async function fetchBank(version=d.version) {
+    async function fetchBank(job) {
+      // Older Harness jobs can share the main suite version with v5.
+      const archivedHarness=job?.mode==='harness'&&harnessRevision(job)<5;
+      const version=archivedHarness?'harness-legacy':job?.version??d.version;
       if(version!==d.version) {
-        if(!supported(version))return null;
+        if(!archivedHarness&&!supported(version))return null;
         if(!archives.has(version))archives.set(version,await call('bank/'+encodeURIComponent(version)));
         return archives.get(version);
       }
@@ -856,7 +874,7 @@
     function libraryView(){
       if (!bank) return empty('正在读取题库','正在加载题目与评分规则。','bank');
       const special=['practical','vision'].includes(library);
-      const choices=[...Object.entries(abilities),['local',modes.local],['context',modes.context],['harness',modes.harness+' · '+bank.harness.length+' 题'],
+      const choices=[...Object.entries(abilities),['local',modes.local],['context',modes.context],['harness',modes.harness+' v'+currentHarness+' · '+bank.harness.length+' 题'],
         ['practical',`实战 · ${bank.practical.length} 题`],['vision',`视觉 · ${bank.vision.length} 题`]];
       const topics=['local','harness'].includes(library)?[['','全部主题'],...[...new Set(bank[library]
         .filter(q=>library!=='harness'||!bankGroup||(q.group||'base')===bankGroup).map(q=>q.topic))].map(t=>[t,t])]:
@@ -873,7 +891,7 @@
         <p class="b-caption">${special?'专项任务提供题面与评分要点，暂不加入自动评测。':
           library==='local'?'5 个本地使用场景，各 4 题。数值按容差判分，文本精确匹配，JSON 比较结构和值。实用分单独统计。':
           library==='context'?'4 个独立档位，各 3 题。这里只展示合成日志节选，评测时生成完整材料。按顺序返回 JSON 数组，每档单独计分。':
-          library==='harness'?`${groupKeys.length} 组各 ${groupSize} 题，基础任务最多调用模型 12 次，其余每题最多 24 次。${bankGroup==='project'?projectNote:'展开任务可查看用户消息、虚拟文件、交付要求与标准答案。'}`:
+          library==='harness'?`${groupKeys.length} 组各 ${groupSize} 题，基础任务最多调用模型 12 次，其余每题最多 24 次。${!bankGroup||bankGroup==='project'?projectNote:''}${harnessRules(bankGroup?[bankGroup]:groupKeys)}`:
           '选择题只接受大写字母。数值题按容差判分，指定小数位数时须严格保留。文本题精确匹配，JSON 比较结构和值，重复键不得分。'}</p>
         <div class="b-bank">${questionList()}</div></section>`;
     }
@@ -1010,7 +1028,7 @@
       const report=await call('report/'+encodeURIComponent(id));
       if (n!==modalTicket||!dialog.open) return;
       const {job:j}=report,row=j.rows.find(x=>x.model===model);
-      const sourceBank=j.mode==='performance'?null:await fetchBank(j.version).catch(()=>null);
+      const sourceBank=j.mode==='performance'?null:await fetchBank(j).catch(()=>null);
       if (n!==modalTicket||!dialog.open) return;
       lastReport=report;lastModel=model;
       const qs=abilities[j.mode]?sourceBank?.questions:sourceBank?.[j.mode];
@@ -1122,7 +1140,7 @@
             <input type="checkbox" name="groups" value="${g}" data-b-change="start-group" checked>
             <span>${label}<small>${groupSize} 题${g==='project'?' · 每题 5 轮':g==='dialogue'?' · 每题 3 轮':''}</small></span></label>`).join('')}</div>
           <p>默认全选，按版本和分组分别排名。基础任务每题最多调用模型 12 次，其他任务最多 24 次。单题时限覆盖全部轮次。</p>
-          <p>${projectNote}${formatNote}${unlockNote}</p>
+          <p>${projectNote}${harnessRules(groupKeys)}${unlockNote}</p>
           <p>关闭思考。模型仅读写虚拟项目文件，不更改日常 DSH 配置。${acceptanceNote()}</p>
           ${d.dsh?.available?'':'<p class="b-error">请先安装兼容的 DeepSeek Harness 并刷新。当前仍可选择其他模式直测模型。</p>'}
         </fieldset>
@@ -1219,7 +1237,7 @@
       show('导入评测报告',`<form class="b-stack" data-b-form="import">
         <p>选择另一台设备导出的 JSON 报告（最多 32 MiB）。仅接受已完成、未完成或已取消的任务。导入前会验证显卡分组，导入后仅供查看。</p>
         <p>支持题库 ${escape((d.versions||[d.version]).join('、'))}。旧版答卷按原题和原规则重新评分，与新版分榜展示。</p>
-        <p>Harness v4 会核对工具调用的成功记录、文件可见范围和轮次顺序。记录一致无法证明报告来源，请只导入可信文件。</p>
+        <p>Harness v4 和 v${currentHarness} 会核对工具调用的成功记录、文件可见范围和轮次顺序。记录一致无法证明报告来源，请只导入可信文件。</p>
         <input name="report" type="file" accept="application/json,.json" required aria-label="评测报告">
         <div class="b-flex b-end">${btn('close','取消')}<button type="submit" class="b-primary">确认导入</button></div>
       </form>`);

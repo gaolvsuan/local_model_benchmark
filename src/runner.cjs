@@ -8,6 +8,17 @@ const { Monitor } = require('./monitor.cjs');
 const { buildPrompt } = require('./context.cjs');
 const dsh = require('./dsh.cjs');
 
+// Keep the library and offline demo in sync with what the local agent sees.
+// Do not modify the tasks used for scoring or append v5 rules to old reports.
+function displayBank(v) {
+  const source=bankFor(v);
+  if (v && v!==version) return source;
+  return {...source,harness:source.harness.map(q=>{
+    const prompts=dsh.promptsFor(q);
+    return {...q,prompt:prompts[0],...(q.turns&&{turns:q.turns.map((t,i)=>({...t,prompt:prompts[i]}))})};
+  })};
+}
+
 const message = error => error instanceof InputError || error?.name === 'Notice'
   ? error.message : '本机服务或存储异常，请检查模型日志及磁盘空间';
 
@@ -31,8 +42,8 @@ class Runner {
   async request(method, route, body) {
     if (method === 'GET') {
       if (route === 'state') return this.state();
-      if (route === 'bank') return bankFor();
-      if (route.startsWith('bank/')) return bankFor(route.slice(5));
+      if (route === 'bank') return displayBank();
+      if (route.startsWith('bank/')) return displayBank(route.slice(5));
       if (route.startsWith('report/')) return this.store.report(route.slice(7));
     }
     ensure(method === 'POST', '未知的评测接口', 404);
@@ -246,4 +257,4 @@ class Runner {
     }
   }
 }
-module.exports = { Runner };
+module.exports = { Runner,displayBank };

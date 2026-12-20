@@ -23,7 +23,7 @@ test('v2 按原指纹复核，60 题或任意原分组仍可导入，不能向�
   const legacy=options(saved,true);
   assert.equal(legacy.suiteVersion,v2);
   assert.equal(select(legacy).length,60);
-  assert.match(options(saved).suiteVersion,/^harness-4-/);
+  assert.match(options(saved).suiteVersion,/^harness-5-/);
   assert.throws(()=>options({...saved,groups:['project']},true));
   for(const chosen of [groups,['code']]){
     const data=report({...legacy,groups:chosen});

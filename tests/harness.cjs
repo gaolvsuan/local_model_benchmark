@@ -6,7 +6,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const os=require('node:os');
 const {bank,evaluateAnswer,version,select,options}=require('../src/suite.cjs');
-const {installTools,makeProfile,readEvents,rollup,supported}=require('../src/dsh.cjs');
+const {installTools,makeProfile,readEvents,rollup,supported,toolFrames}=require('../src/dsh.cjs');
 const {Runner}=require('../src/runner.cjs');
 const {describe}=require('../src/drivers.cjs');
 const {Store}=require('../src/store.cjs');
@@ -54,13 +54,13 @@ test('workflow scoring requires evidence, valid writes and final JSON together',
 test('the agent can only see virtual files and at most one allowed output',async ()=>{
   for(const q of [bank.harness[0],bank.harness[7]]) {
     const api={};
-    installTools({tools:{register:t=>{api[t.name]=t.execute}}},x=>x,{files:q.files,output:q.write?.path});
-    assert.deepEqual(Object.keys(api).sort(),['list_files','read_file','write_json']);
+    installTools({tools:{register:t=>{api[t.name]=t.execute}}},x=>x,toolFrames(q)[0]);
+    assert.deepEqual(Object.keys(api).sort(),q.write?['list_files','read_file','write_json']:['list_files','read_file']);
     assert.deepEqual(JSON.parse(await api.list_files({})),Object.keys(q.files));
     await assert.rejects(api.read_file({path:'../other'}));
     await assert.rejects(api.read_file({path:'__proto__'}));
-    await assert.rejects(api.write_json({path:'bad.json',value:{}}));
     if(q.write) {
+      await assert.rejects(api.write_json({path:'bad.json',value:{}}));
       assert.equal(await api.write_json(q.write),JSON.stringify(q.write.value));
       assert.equal(await api.read_file({path:q.write.path}),JSON.stringify(q.write.value));
       await assert.rejects(api.write_json(q.write));
@@ -75,7 +75,7 @@ test('temporary profile omits solutions, external providers and system tools',t=
   const read=name=>JSON.parse(fs.readFileSync(path.join(home,'profiles/bench',name)));
   const rows=read('cordis.patch.yml')[0].insert;
   assert.deepEqual(read('package.json').dsh.profile.bundles,[]);
-  assert.deepEqual(read('fixture.json'),{files:q.files,output:q.write.path});
+  assert.deepEqual(read('fixture.json'),{files:q.files,output:q.write.path,modern:true,tools:['list_files','read_file','write_json']});
   const providers=rows.find(r=>r.id==='llm-pi-ai').config.providers;
   assert.deepEqual(Object.keys(providers),['bench-local']);
   assert.equal(providers['bench-local'].baseURL,'http://127.0.0.1:20000/v1');

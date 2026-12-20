@@ -5,6 +5,7 @@ const assert=require('node:assert/strict');
 const {runHarness,supported}=require('../src/dsh.cjs');
 const {reference}=require('../src/harness-fixtures.cjs');
 const {toolNames}=require('../src/projects.cjs');
+const {modern,releases}=require('../src/evidence.cjs');
 const {evaluateAnswer,version,bank}=require('../src/suite.cjs');
 const tasks=bank.harness;
 async function check(q,retry=false,isolation=false) {
@@ -32,7 +33,10 @@ async function check(q,retry=false,isolation=false) {
   async function fixture(endpoint,body) {
     assert.equal(endpoint.port,undefined);
     assert.equal(body.model,'offline-fixture');
-    assert.deepEqual(body.tools.map(t=>t.function.name).sort(),toolNames(q).sort());
+    const stage=modern(q) && releases(q)?.[plan[n].round-1];
+    const allowed=toolNames(q).filter(name=>!stage || (
+      name==='edit_file'?stage.edits.length>0:['run_checks','write_json'].includes(name)?stage.final:true));
+    assert.deepEqual(body.tools.map(t=>t.function.name).sort(),allowed.sort());
     assert.equal(body.messages.filter(m=>m.role==='tool').length,plan.slice(0,n).filter(s=>s.tool).length);
     const step=plan[n++], id='c'+n;
     if(isolation && n>1) {
