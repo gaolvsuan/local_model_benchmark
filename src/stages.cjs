@@ -3,7 +3,8 @@
 const {createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
 const {budget,toolNames,sequenceError,rulesFor,operations,verifyProject,variantsFor}=require('./projects.cjs');
-const {evidenceError,v7,v8}=require('./evidence.cjs');
+const {evidenceError,v7,v8,v9}=require('./evidence.cjs');
+const {exactJSON}=require('./structured.cjs');
 
 // Only one complete fenced JSON document is a recoverable formatting error.
 // Do not extract snippets from prose or parse/re-serialize before grade(),
@@ -93,7 +94,8 @@ function processError(q,h,readSteps) {
   let writes=0;
   const attempts=new Map();
   for (const e of h.events) {
-    if (e.tool==='write_json' && (++writes>1 || (e.ok && e.step<=lastRead))) return '写入顺序错误';
+    if (e.tool==='write_json' && (++writes>1 || (e.ok && (!v9(q) || Number.isFinite(lastRead)) &&
+        e.step<=lastRead))) return '写入顺序错误';
     if (e.tool!=='edit_file') continue;
     if (q.group==='project') {
       const count=(attempts.get(e.round)||0)+1;
@@ -167,7 +169,7 @@ function assess(q,a,grade,validate) {
   const work=q.edits && changes(q,events,readSteps,validate);
   if (q.edits && !work) return result('轨迹异常');
   const order=processError(q,h,readSteps);
-  if (order) failure ||= /权限|未授权|未开放|不允许/.test(order)?'工具权限':'工具顺序';
+  if (order) failure ||= /权限|未授权|未开放|不允许/.test(order)?'工具权限':order.includes('工具参数')?'工具参数':'工具顺序';
   else if (!readSteps.every(Number.isFinite)) failure ||= '缺少材料';
   else process.score=process.max;
   if (delivery) {
@@ -195,7 +197,10 @@ function assess(q,a,grade,validate) {
       stage.score=stage.max;
       formatted ||= body!==text;
     } else {
-      try { JSON.parse(body); failure ||= '回复内容'; }
+      try {
+        const value=v9(q)?exactJSON(body):JSON.parse(body);
+        failure ||= v9(q) && (!value || typeof value!=='object' || Array.isArray(value))?'输出格式':'回复内容';
+      }
       catch { failure ||= '输出格式'; }
     }
   }

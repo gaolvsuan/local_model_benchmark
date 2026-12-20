@@ -3,7 +3,7 @@ const { randomUUID } = require('node:crypto');
 const { readTelemetry, validateWindows } = require('./energy.cjs');
 const { tokenFields } = require('./usage.cjs');
 const { budget,toolNames } = require('./projects.cjs');
-const { current,numbered,staged,v7,v8,evidenceError,eventLimit } = require('./evidence.cjs');
+const { current,numbered,staged,v7,v8,v9,evidenceError,eventLimit } = require('./evidence.cjs');
 const {cutoffError,operationsError}=require('./stages.cjs');
 const { sampling } = require('./trials.cjs');
 const { options, version, versions, legacyVersion, ensure, evaluateAnswer, summarize, select, detect, settings } = require('./suite.cjs');
@@ -50,7 +50,7 @@ function importedReport(data) {
   ensure(raw && versions.includes(raw.version) && ['completed', 'incomplete', 'cancelled'].includes(raw.status),
     '只可导入已支持题库版本的已结束评测');
   const config = options(raw,true);
-  if (config.mode==='harness' && /^harness-[678]-/.test(config.suiteVersion))
+  if (config.mode==='harness' && /^harness-[6-9]-/.test(config.suiteVersion))
     ensure(raw.repeats===config.repeats,'缺少独立测试次数');
   ensure(raw.suiteVersion === config.suiteVersion && (!config.suiteVersion || raw.version === version),
     '专项题库版本不匹配');
@@ -126,7 +126,7 @@ function importedReport(data) {
           e.path.length<=250 && typeof e.ok==='boolean','Harness 工具记录无效');
         const event={tool:e.tool,path:e.path,ok:e.ok};
         if (v8(q) && e.ambiguous!=null) {
-          ensure(e.tool==='write_json' && typeof e.ambiguous==='boolean','写入参数标记无效');
+          ensure((e.tool==='write_json' || v9(q)) && typeof e.ambiguous==='boolean','工具参数标记无效');
           if (e.ambiguous) event.ambiguous=true;
         }
         if (numbered(q)) {

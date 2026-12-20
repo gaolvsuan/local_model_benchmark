@@ -98,7 +98,7 @@ test('archived v6 reports retain original scoring, trial count and seed schedule
     assert.equal(result.job.total,12*repeats);
     assert.equal(result.job.rows[0].metrics.harness.stats.runs.length,repeats);
     assert.equal(result.answers.at(-1).seed,41+repeats);
-    assert.match(options(data.job).suiteVersion,/^harness-8-/);
+    assert.match(options(data.job).suiteVersion,/^harness-9-/);
     delete data.job.repeats;
     assert.throws(()=>importedReport(data),/次数/);
   }

@@ -298,7 +298,7 @@
         ]
       },
       {
-        "prompt": "用 read_file 读取 src/window.js、test/window.json。仅替换 resources 赋值处的一个 Math 方法名。检查本轮测试请求，列出所有严格低于目标的上限字段名。本轮读完后，仅用 edit_file 修改 JS 一次，保留其余文本和格式。沿用第 3 轮配置，不写死样例。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 allow（布尔值）、limits（按字段名字典序的字符串数组）。",
+        "prompt": "用 read_file 读取 src/window.js、test/window.json。仅替换 resources 赋值处的一个 Math 方法名。只检查本轮请求实际适用的模式、模型、内存和显存上限，列出其中所有严格低于目标的上限字段名，不计其他模式的上限。本轮读完后，仅用 edit_file 修改 JS 一次，保留其余文本和格式。沿用第 3 轮配置，不写死样例。最后运行 run_checks 验收。最终只输出 JSON 对象，字段仅为 allow（布尔值）、limits（按字段名字典序的字符串数组）。",
         "answer": {
           "allow": false,
           "limits": [

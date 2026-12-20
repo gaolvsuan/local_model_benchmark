@@ -18,7 +18,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 # Covers every original and all allowed Python repairs. Review source changes
 # before updating this pin. The source manifest does not include model output.
-APPROVED = "c0f28e4405b07878ea6a334048666db91032b11b792321471b42d4b0b44cd9b7"
+APPROVED = "747a9cdbfd5e7517d38a489c4701de404f197ba24cf659c2e14eaae50715374a"
 
 
 def catalog():

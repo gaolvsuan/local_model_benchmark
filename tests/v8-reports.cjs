@@ -56,7 +56,7 @@ test('v7 and control v1 retain old prompts, trial schedules, grading and report 
       assert.equal(back.job.rows[0].metrics.harness.stats.runs.length,repeats);
       assert.equal(back.answers[0].score,0);
       if (group==='dialogue') assert.equal(back.answers[0].failure,'交卷不一致');
-      assert.match(options(r.job).suiteVersion,/^harness-8-/);
+      assert.match(options(r.job).suiteVersion,/^harness-9-/);
     }
   }
   for (const key of ['harness','control']) {
@@ -65,14 +65,14 @@ test('v7 and control v1 retain old prompts, trial schedules, grading and report 
   }
 });
 
-test('write ambiguity survives repeated export/import and cannot mark unrelated tools',()=>{
-  const r=report({groups:['base']});
+test('archived v8 ambiguity survives repeated export/import and cannot mark unrelated tools',()=>{
+  const r=report({groups:['base']},'harness-8-0ba226ba35');
   const a=r.answers[0];
   a.question='harness-07';
   a.harness={turns:2,events:[{round:1,step:1,tool:'write_json',ok:false,path:'bad',ambiguous:true}]};
   assert.equal(importedReport(importedReport(r)).answers[0].harness.events[0].ambiguous,true);
   a.harness.events[0].tool='read_file';
-  assert.throws(()=>importedReport(r),/写入参数/);
+  assert.throws(()=>importedReport(r),/工具参数/);
 });
 
 test('clipped direct answers cannot enter a leaderboard, even after export and import',()=>{

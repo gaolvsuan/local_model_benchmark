@@ -13,7 +13,7 @@ const { ensure, settings } = require('./suite.cjs');
 const { tokenUsage,updateSnapshot,truncatedInput } = require('./usage.cjs');
 const { reportedTokens } = require('./drivers.cjs');
 const { operations, fingerprint, rulesFor, budget, toolNames } = require('./projects.cjs');
-const { releases,numbered,modern,staged,eventLimit,v7,v8 } = require('./evidence.cjs');
+const { releases,numbered,modern,staged,eventLimit,v7,v8,v9 } = require('./evidence.cjs');
 const { exactJSON } = require('./structured.cjs');
 const { sampling } = require('./trials.cjs');
 const { cutoffError } = require('./stages.cjs');
@@ -80,6 +80,17 @@ function promptsFor(q) {
     } else instructions+='本轮只读，禁止写入或修改文件。';
     if (v8(q)) {
       if (!index) instructions+='整题最多 '+budget(q)+' 次模型调用、'+eventLimit(q)+' 条工具记录。JSON 键不能重复。';
+      if (v9(q)) {
+        const id=q.baseId||q.id;
+        if (!index) instructions+='工具参数也不允许重复键。';
+        if (prompt.includes('search_files')) instructions+='完成指定检索后可另行检索，每次检索都须单独一步。';
+        if (prompt.includes('write_json')) instructions+='写入和读取同一交付文件不能同一步调用，回读须等写入成功后另起一步。';
+        if (id==='harness-01') instructions+='首次成功读取时只能读 active.json，此前可列目录或重试失败的读取。';
+        if (id==='harness-02') instructions+='首次成功读取时只能读 ticket.json。';
+        if (id==='harness-04') instructions+='先列目录，首次成功读取时只能读索引。';
+        if (id==='harness-05') instructions+='critical 用字符串数组表示，每项为一个任务 id。';
+        if (id==='harness-49') instructions+='“只允许改一次”指最终补丁仅替换一处运算符，允许复检失败后继续修复。';
+      }
       if ((q.baseId||q.id)==='harness-02') instructions+='先读取 ticket.json，收到结果后再按 log 路径另一步读取日志。';
       if (prompt.includes('write_json')) instructions+='只可尝试写入一次，失败也计次。';
       if (prompt.includes('edit_file')) {
@@ -327,11 +338,13 @@ async function exchangeStep(steps,onUsage,send) {
     // DSH normalizes tool arguments before logging them. Inspect the raw
     // fragments in memory and retain only an ambiguity flag, never the text.
     const choice=packet.choices?.[0];
+    if (choice?.finish_reason==='tool_calls') step.claimedTools=true;
     const calls=choice?.delta?.tool_calls??choice?.message?.tool_calls;
     if (Array.isArray(calls)) for (const [i,call] of calls.entries()) {
       const key=call?.index??i,fn=call?.function;
       if (!fn) continue;
       const pendingCall=rawCalls.get(key)||{args:''};
+      if (call.id) pendingCall.id=call.id;
       if (fn.name) pendingCall.name=fn.name;
       if (typeof fn.arguments==='string') pendingCall.args+=fn.arguments;
       rawCalls.set(key,pendingCall);
@@ -353,8 +366,12 @@ async function exchangeStep(steps,onUsage,send) {
   } : undefined);
   observe(stream ? (pending+decoder.decode()).trim() : bytes.toString('utf8'));
   ensure(response.ok,'Harness 本地接口返回 HTTP '+response.status);
-  for (const {name,args} of rawCalls.values()) if (name==='write_json' && args) {
-    try { exactJSON(args); } catch { step.ambiguousWrite=true; }
+  if (step.claimedTools && !rawCalls.size) step.missingCalls=true;
+  for (const {id,name,args} of rawCalls.values()) if (args) {
+    try { exactJSON(args); } catch {
+      if (name==='write_json') step.ambiguousWrite=true;
+      (step.ambiguousCalls??=[]).push({id,name});
+    }
   }
   return {bytes,type};
 }
@@ -381,6 +398,9 @@ async function localRequest(endpoint,body,signal) {
 }
 function readEvents(stdout,turns,overLimit=false,q={},steps=[]) {
   const events=[],calls=new Map(),responses=[];
+  // Invalid JSON argument types still generate a rejected tool event. Never
+  // coerce an object with a user-provided toString property into a path.
+  const field=(value,limit)=>(v9(q) && typeof value!=='string'?'':String(value??'')).slice(0,limit);
   let final,round=1,step=0;
   for (const line of stdout.split(/\r?\n/)) {
     if (!line.startsWith('{')) continue;
@@ -395,13 +415,15 @@ function readEvents(stdout,turns,overLimit=false,q={},steps=[]) {
     if (packet.type==='tool_call') {
       ensure(!calls.has(packet.callId),'Harness 工具调用记录异常');
       ensure(events.length<eventLimit(q),'Harness 工具记录超过 '+eventLimit(q)+' 条');
-      const event={tool:String(packet.tool).slice(0,64),path:String(packet.input?.path??'').slice(0,250),ok:false};
+      const event={tool:field(packet.tool,64),path:field(packet.input?.path,250),ok:false};
       if (numbered(q)) Object.assign(event,{round,step});
       if (v8(q) && event.tool==='write_json' && steps[step-1]?.ambiguousWrite) event.ambiguous=true;
-      if (event.tool==='search_files') event.query=String(packet.input?.query??'').slice(0,256);
+      if (v9(q) && steps[step-1]?.ambiguousCalls?.some(c=>c.id?c.id===packet.callId:c.name===event.tool))
+        event.ambiguous=true;
+      if (event.tool==='search_files') event.query=field(packet.input?.query,256);
       if (event.tool==='edit_file') {
-        event.before=String(packet.input?.before??'').slice(0,4096);
-        event.after=String(packet.input?.after??'').slice(0,4096);
+        event.before=field(packet.input?.before,4096);
+        event.after=field(packet.input?.after,4096);
       }
       calls.set(packet.callId,event);
       events.push(event);
@@ -470,6 +492,7 @@ async function runHarness(endpoint,engine,job,q,signal,onUsage,exchange=localReq
       const {type,bytes}=await exchangeStep(steps,onUsage,()=>exchange(endpoint,body,stop));
       if (v7(q)) {
         ensure(!steps.at(-1).providerError,'Harness 推理服务返回异常');
+        if (v9(q)) ensure(!steps.at(-1).missingCalls,'Harness 工具调用格式异常，服务端未提供声明的调用');
         if (steps.at(-1).outputLimit) {
           // The response has already been metered. Never let DSH execute
           // partially generated tool arguments or advance to another turn.

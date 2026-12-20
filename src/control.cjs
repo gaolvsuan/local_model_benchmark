@@ -1,5 +1,5 @@
 'use strict';
-const {evidenceError}=require('./evidence.cjs');
+const {evidenceError,v9}=require('./evidence.cjs');
 const {toolNames,budget}=require('./projects.cjs');
 const {cutoffError}=require('./stages.cjs');
 
@@ -39,7 +39,7 @@ function equalNumber(value,target) {
   return Number.isFinite(value) && Math.abs(value-target)<=tolerance+
     Math.min(1e-10,Number.EPSILON*Math.max(1,Math.abs(target))*2);
 }
-function markReply(text,expected,repeatedKey,plot) {
+function markReply(text,expected,repeatedKey,plot,requireFlat) {
   const miss=note=>({fraction:0,strict:false,note,invalid:true});
   if (typeof text!=='string') return miss('缺少回复');
   const fence=/^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*```$/i.exec(text.trim());
@@ -62,7 +62,10 @@ function markReply(text,expected,repeatedKey,plot) {
       else errors.push(key);
       continue;
     }
-    if (!Array.isArray(value) || value.length!==ref.length) {errors.push(key+' 维数');continue;}
+    if (!Array.isArray(value) || value.length!==ref.length || (requireFlat && value.some(Array.isArray))) {
+      errors.push(key+' 维数');
+      continue;
+    }
     const matches=ref.map((v,i)=>equalNumber(value[i],v));
     const bad=matches.flatMap((ok,i)=>ok?[]:[i+1]);
     total+=matches.filter(Boolean).length/ref.length;
@@ -92,6 +95,8 @@ function assessControl(q,a,repeatedKey) {
   if (cut) details.push(failure);
   const forbidden=h.events.some(e=>!allowed.includes(e.tool));
   if (forbidden) {failure||='工具权限';details.push('调用未开放的工具');}
+  const ambiguous=v9(q) && h.events.some(e=>e.ambiguous);
+  if (ambiguous) {failure||='工具参数';details.push('工具参数含重复键或数值精度丢失');}
   let readCount=0;
   for (const [i,t] of q.turns.entries()) {
     if (cut && i>h.responses.length) break;
@@ -105,7 +110,7 @@ function assessControl(q,a,repeatedKey) {
     }
     readCount++;
     if (i>=h.responses.length) break;
-    const mark=markReply(h.responses[i],expected[i],repeatedKey,i===2);
+    const mark=markReply(h.responses[i],expected[i],repeatedKey,i===2,v9(q));
     stages[i+1].score=round(stages[i+1].max*mark.fraction);
     if (mark.trace) a.controlTrace=mark.trace;
     if (!mark.strict) {
@@ -113,7 +118,7 @@ function assessControl(q,a,repeatedKey) {
       details.push('第 '+(i+1)+' 轮核对 '+mark.note);
     }
   }
-  stages[0].score=forbidden?0:round(10*readCount/3);
+  stages[0].score=forbidden||ambiguous?0:round(10*readCount/3);
   return result(failure,details.join('。'));
 }
 module.exports={questions,assessControl};

@@ -1,7 +1,7 @@
 'use strict';
 const {createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
-const {evidenceError,modern,staged,v8}=require('./evidence.cjs');
+const {evidenceError,modern,staged,v8,v9}=require('./evidence.cjs');
 
 const groups=['base','dialogue','code','tools','repair','project'];
 const groupOf=q=>q.group || 'base';
@@ -138,6 +138,47 @@ function spellingsV8(id,path,text) {
     return replace('i < config.limit',['i != config.limit']);
   return [];
 }
+// Expand only the changed expression in the trusted v8 files. Grouping a
+// conversion, for example, must not relax whitespace in the surrounding code.
+function spellingsV9(id,path,approved) {
+  const replace=(text,token,choices)=>choices.map(value=>text.replace(token,()=>value));
+  const base=approved[0];
+  if (id==='harness-25' && (path==='api/metrics.py' || path==='web/latency.ts')) {
+    const py=path.endsWith('.py');
+    const token=py?/elapsed_ms *\/ *[^\s}]+/:/row(?:\.ttft_s|\[['"]ttft_s['"]\]) *\* *[^\s)]+/;
+    const result=approved.map(text=>text.replace(token,'($&)'));
+    // Use an exact power of ten. Dividing by 0.001 instead of multiplying
+    // by 1000 can change rounding near a half millisecond.
+    const left=py?'elapsed_ms / ':'row.ttft_s * ';
+    return result.concat(replace(base,token,['(1000)','(1_000)','10 ** 3','10**3','(10 ** 3)','(10**3)']
+      .map(value=>left+value)));
+  }
+  if (id==='harness-28' && path==='reports/daily.sql') {
+    // SQLite folds ASCII field names, but the alias is a case-sensitive
+    // key in the consumer. Keep the original alias and surrounding query.
+    const names=[...'watts'].reduce((xs,c)=>xs.flatMap(x=>[x+c,x+c.toUpperCase()]),['']);
+    const fields=['','readings.','READINGS.'].flatMap(prefix=>names.map(name=>prefix+name));
+    return replace(base,'COUNT(watts)',[...fields,'(watts)',' watts ',' readings.watts '].map(s=>'COUNT('+s+')'));
+  }
+  if (id==='harness-30' && (path==='worker/retry.py' || path==='ui/retry.ts'))
+    return replace(base,'250 * 2 ** (n - 1)',['250 * (2 ** (n - 1))','(250 * 2 ** (n - 1))','(250 * (2 ** (n - 1)))']);
+  if (id==='harness-54' && path==='archive/names.py')
+    return replace(base,'{n:03d}',['{n:003d}','{(n):03d}','{n :03d}','{ n:03d}','{ n :03d}']);
+  if (id==='harness-57' && path==='trace/export.sql')
+    return approved.flatMap(text=>{
+      const cast=/CAST\(([^()]+) AS INTEGER\)/,field=cast.exec(text)?.[1];
+      if (!field) return [];
+      return replace(text,cast,['CAST ('+field+' AS INTEGER)','CAST( '+field+' AS INTEGER )',
+        'CAST ( '+field+' AS INTEGER )','CAST(('+field+') AS INTEGER)']);
+    });
+  if (id==='harness-57' && path==='trace/series.js')
+    return approved.map(text=>text.replace(/Number\([^)]+\) - Number\([^)]+\)/,'($&)'));
+  if (id==='harness-60' && path==='monitor/avg.py')
+    return replace(base,'w is not None',['w != None','None != w','(w != None)','(None != w)']);
+  if (id==='harness-60' && path==='monitor/cells.js')
+    return approved.map(text=>text.replace(/(?:w [!=]== null|null [!=]== w)/,'($&)'));
+  return [];
+}
 // Enumerate source variants from local fixtures only. The grader resolves a
 // matching program here again, never trusting a submitted digest or source.
 function variantsFor(q,path) {
@@ -149,8 +190,10 @@ function variantsFor(q,path) {
   }
   if (!modern(q)) return variants;
   const id=q.baseId||q.id;
-  return [...new Set([...variants,...variants.flatMap(text=>spellings(id,path,text)),
-    ...(v8(q)?variants.flatMap(text=>spellingsV8(id,path,text)):[])])];
+  const approved=new Set([...variants,...variants.flatMap(text=>spellings(id,path,text)),
+    ...(v8(q)?variants.flatMap(text=>spellingsV8(id,path,text)):[])]);
+  if (v9(q)) for (const text of spellingsV9(id,path,[...approved])) approved.add(text);
+  return [...approved];
 }
 function rulesFor(q) {
   if (!q.edits) return;
@@ -210,6 +253,7 @@ function sequenceError(q,h) {
   const events=h.events,allowed=toolNames(q),final=q.turns?.length||1;
   const id=q.baseId||q.id;
   const strict=v8(q),seen=new Map(),modified=new Map();
+  const writeSteps=v9(q) && q.write && new Set(events.filter(e=>e.tool==='write_json').map(e=>e.step));
   const counts=new Map();
   for (const e of events) counts.set(e.step,(counts.get(e.step)||0)+1);
   let written=0,search=0;
@@ -219,6 +263,9 @@ function sequenceError(q,h) {
         (e.tool==='edit_file' && q.turns && !q.edits?.some(t=>t.round===e.round)))
       return '调用本轮未开放的工具';
     if (strict) {
+      if (v9(q) && e.ambiguous && e.tool!=='write_json') return '工具参数含重复键或数值精度丢失';
+      if (writeSteps && e.tool==='read_file' && e.path===q.write.path && writeSteps.has(e.step))
+        return '读写交付文件须分步调用';
       if (modified.get(e.path)===e.step && ['read_file','edit_file'].includes(e.tool))
         return '同一文件编辑后须分步读取或再次编辑';
       if (e.tool==='read_file' && e.ok && seen.get(e.path)?.round!==e.round) seen.set(e.path,e);
@@ -234,6 +281,8 @@ function sequenceError(q,h) {
       return '需要分步写入再读取交付物';
     if (e.tool==='run_checks' && counts.get(e.step)!==1) return '需单独调用 run_checks';
     if (q.searches) {
+      if (v9(q) && e.tool==='search_files' && counts.get(e.step)!==1)
+        return '每次检索都须单独调用 search_files';
       if (!i && (e.tool!=='list_files' || !e.ok || e.round!==1 || counts.get(e.step)!==1))
         return '需先单独列出目录';
       if (search<q.searches.length && i) {
@@ -251,6 +300,9 @@ function sequenceError(q,h) {
   }
   if (!q.group) {
     const first=reads.find(e=>e.path===q.requiredReads[0]);
+    if (v9(q) && ['harness-01','harness-02','harness-04'].includes(id) && reads.length &&
+        (reads[0]!==first || reads.some(e=>e.step===first.step && e.path!==first.path)))
+      return '首次成功读取的文件不符合要求';
     if (['harness-01','harness-02','harness-04','harness-06','harness-08','harness-12'].includes(id) &&
         reads.some(e=>q.requiredReads.slice(1).includes(e.path) && (!first || e.step<=first.step)))
       return '需先读取指向其他材料的文件';
