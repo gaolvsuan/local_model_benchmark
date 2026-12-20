@@ -149,7 +149,7 @@ test('a real same-batch write then read is importable as a strict zero, never a 
     Object.assign(job,{status:'incomplete',dshVersion:supported});
     const event={round:1,step:1,ok:true,path:q.write.path};
     const events=[{...event,tool:'write_json',value:{}},{...event,tool:'read_file'}];
-    const a={model:model.id,question:q.id,status:'ok',output:'{}',harness:{events,turns:2}};
+    const a={model:model.id,question:q.id,status:'ok',output:'{}',trial:1,seed:42,finishReason:'stop',harness:{events,turns:2}};
     const out=importedReport({job,answers:[a]});
     assert.equal(out.answers[0].score,0);
     if (!prior) assert.equal(out.answers[0].failure,'工具顺序');

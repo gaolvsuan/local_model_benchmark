@@ -2,8 +2,8 @@
 
 const {createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
-const {budget,toolNames,sequenceError,rulesFor,operations,verifyProject}=require('./projects.cjs');
-const {evidenceError,v7}=require('./evidence.cjs');
+const {budget,toolNames,sequenceError,rulesFor,operations,verifyProject,variantsFor}=require('./projects.cjs');
+const {evidenceError,v7,v8}=require('./evidence.cjs');
 
 // Only one complete fenced JSON document is a recoverable formatting error.
 // Do not extract snippets from prose or parse/re-serialize before grade(),
@@ -132,6 +132,16 @@ function changes(q,events,readSteps,validate) {
     operations(files,{[p]:rules[p]},createHash).run_checks().passed);
   const complete=correct.length===paths.length && checked>last;
   const runtime=complete ? validate?.(files) : undefined;
+  if (v8(q) && q.group==='project' && validate) {
+    // Static rules include plausible but incorrect implementations. Attribute
+    // the code point independently, even without a config or a final check.
+    const js=correct.findIndex(p=>p.endsWith('.js'));
+    if (js>=0) {
+      const isolated=new Map(files);
+      for (const p of paths) if (p.endsWith('.json')) isolated.set(p,variantsFor(q,p)[0]);
+      if (!(runtime||validate(isolated))?.passed) correct.splice(js,1);
+    }
+  }
   return {fraction:correct.length/paths.length,passed:complete && (!runtime || runtime.passed),runtime};
 }
 
@@ -151,7 +161,7 @@ function assess(q,a,grade,validate) {
   if (q.turns && h.responses.length===replies.length && h.responses.at(-1)!==a.output)
     return result('交卷不一致');
   const events=h.events;
-  if (events.some(e=>!allowed.includes(e.tool))) return result(failure || '工具权限');
+  if (!v8(q) && events.some(e=>!allowed.includes(e.tool))) return result(failure || '工具权限');
   const readSteps=(q.turns || [q]).map((turn,i)=>Math.max(0,...turn.requiredReads.map(p=>
     events.find(e=>e.ok && e.tool==='read_file' && e.path===p && e.round===i+1)?.step ?? Infinity)));
   const work=q.edits && changes(q,events,readSteps,validate);
@@ -163,7 +173,7 @@ function assess(q,a,grade,validate) {
   if (delivery) {
     const writes=events.filter(e=>e.tool==='write_json');
     const e=writes[0];
-    if (writes.length===1 && e.ok && e.step>Math.max(...readSteps) && isDeepStrictEqual(e.value,q.write.value))
+    if (writes.length===1 && e.ok && !(v8(q) && e.ambiguous) && e.step>Math.max(...readSteps) && isDeepStrictEqual(e.value,q.write.value))
       delivery.score=delivery.max;
     else failure ||= '文件交付';
   }

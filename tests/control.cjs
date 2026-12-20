@@ -31,11 +31,11 @@ function report(repeats=3,device=profile) {
 }
 test('control is opt-in and cannot change or join any original leaderboard',()=>{
   const original=options({mode:'harness',profile});
-  assert.equal(original.suiteVersion,'harness-7-9158a98df0');
+  assert.match(original.suiteVersion,/^harness-8-[a-f0-9]{10}$/);
   assert.equal(select(original).length,216);
   assert.equal(bank.harness.length,72);
   const extra=options(config);
-  assert.match(extra.suiteVersion,/^harness-7-control-1-[a-f0-9]{10}$/);
+  assert.match(extra.suiteVersion,/^harness-8-control-2-[a-f0-9]{10}$/);
   assert.equal(select(extra).length,36);
   assert.equal(new Set(select(extra).map(q=>q.id)).size,36);
   assert.throws(()=>options({...config,groups:['base','control']}));

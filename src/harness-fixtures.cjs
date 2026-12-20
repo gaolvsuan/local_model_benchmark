@@ -48,6 +48,7 @@ function simulated(q,wrong=false,seed=0) {
   if (!q.group && seed%4===1) events.splice(1,0,{tool:'read_file',path:'notes.txt',ok:false});
   if (!q.group && numbered(q)) events.forEach((e,i)=>Object.assign(e,{round:1,step:i+1}));
   const turns=events.length+responses.length;
-  return {output:responses.at(-1),harness:{events,turns,...(q.turns && {responses})}};
+  return {output:responses.at(-1),trial:q.trial||1,seed:41+(q.trial||1),finishReason:'stop',
+    harness:{events,turns,...(q.turns && {responses})}};
 }
 module.exports={reference,simulated};

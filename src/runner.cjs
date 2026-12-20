@@ -1,4 +1,5 @@
 'use strict';
+const { isDeepStrictEqual } = require('node:util');
 const { InputError, UnsupportedContext, ensure, version, versions, bankFor, profiles, categories, options, prompt,
   evaluateAnswer, select, summarize, sha } = require('./suite.cjs');
 const { tokenFields } = require('./usage.cjs');
@@ -12,7 +13,7 @@ const dsh = require('./dsh.cjs');
 // Do not modify the tasks used for scoring or append v5 rules to old reports.
 function displayBank(v) {
   const source=bankFor(v);
-  if (v && v!==version && v!=='harness-v5' && v!=='harness-v6') return source;
+  if (v && v!==version && v!=='harness-v5' && v!=='harness-v6' && v!=='harness-v7') return source;
   const visible=q=>{
     const prompts=dsh.promptsFor(q);
     return {...q,prompt:prompts[0],...(q.turns&&{turns:q.turns.map((t,i)=>({...t,prompt:prompts[i]}))})};
@@ -28,6 +29,65 @@ function interrupted(job) {
   job.error='任务因存储异常已停止，进度以已保存的答卷为准。请检查磁盘空间和写入权限后重试。';
   for (const row of job.rows) if (row.status==='running') row.status='incomplete';
   return job;
+}
+
+// An import has already been sanitized and regraded. Compare the evidence,
+// without depending on cached marks, diagnostics, or locally rerun checks.
+function recordedAttempt(answer) {
+  const { score, scoreNote, failure, practicalScore, stages, contextVerified, controlTrace,
+    harness, failedAttempts = [], inputTruncated = false, ...record } = answer;
+  if (harness) {
+    const { runtime, ...log } = harness;
+    record.harness = log;
+  }
+  return { ...record, failedAttempts, inputTruncated };
+}
+
+function verifyCompletion(store, previous, job, answers) {
+  const identity = ({model,name,engine,quant,sizeBytes}) => ({model,name,engine,quant,sizeBytes});
+  ensure(previous.imported && previous.status !== 'completed' && job.status === 'completed' &&
+    previous.created === job.created && previous.gpu === job.gpu && isDeepStrictEqual(previous.hardware,job.hardware) &&
+    previous.source === job.source && previous.version === job.version && previous.dshVersion === job.dshVersion &&
+    isDeepStrictEqual(options(previous,true),options(job,true)) &&
+    isDeepStrictEqual(previous.rows.map(identity),job.rows.map(identity)),
+    '报告已存在，仅可用同一任务的完整报告补齐之前的导入', 409);
+
+  // Read one model at a time. Large imports already hold the incoming batch in memory.
+  for (const [i,row] of previous.rows.entries()) {
+    const saved = store.report(previous.id,previous.rows.length>1 ? row.model : undefined).answers;
+    const incoming = new Map(answers.filter(a => a.model === row.model).map(a => [a.question,a]));
+    const nextRow = job.rows[i];
+    // The monitor keeps maxima across retries, and completed rows are never reopened.
+    if (saved.length) {
+      ensure(['vramMiB','ramMiB','gpuPct'].every(key => {
+        const before = row.metrics[key], after = nextRow.metrics[key];
+        return row.status === 'completed' ? before === after : before == null || (after != null && after >= before);
+      }), '补齐报告不能更改已完成模型的峰值或降低已记录的峰值', 409);
+    }
+    if (saved.some(a => a.status === 'ok')) {
+      ensure(isDeepStrictEqual(row.runtime,nextRow.runtime) && row.metrics.loadMs === nextRow.metrics.loadMs,
+        '补齐报告不能更改已作答模型的运行配置或加载记录', 409);
+    }
+    for (const old of saved) {
+      const next = incoming.get(old.question);
+      ensure(next, '补齐报告缺少原任务中的题目', 409);
+      if (old.status === 'ok' || old.status === 'unsupported') {
+        ensure(isDeepStrictEqual(recordedAttempt(old),recordedAttempt(next)),
+          '补齐报告不能更改已完成的答卷或跳过记录', 409);
+      } else {
+        // Match session(): only requests actually sent become retry history.
+        const history = [...(old.failedAttempts || [])];
+        if (!old.notSent) history.push(failedAttempt(old));
+        ensure(next.status === 'ok' && isDeepStrictEqual(history,(next.failedAttempts || []).slice(0,history.length)),
+          '补齐报告缺少原有的失败尝试或更改了重试记录', 409);
+      }
+    }
+  }
+}
+
+function failedAttempt(answer) {
+  const { status, error, elapsedMs } = answer;
+  return { status, error, elapsedMs, ...tokenFields(answer) };
 }
 
 class Runner {
@@ -94,12 +154,7 @@ class Runner {
       const { job, answers } = importedReport(body);
       const previous = this.store.jobs().find(j => (j.sourceId || j.id) === job.sourceId);
       if (previous) {
-        ensure(previous.imported && previous.status !== 'completed' &&
-          job.status === 'completed' && previous.profile === job.profile &&
-          previous.source === job.source && previous.version === job.version && previous.dshVersion === job.dshVersion &&
-          JSON.stringify(options(previous,true)) === JSON.stringify(options(job,true)) &&
-          previous.rows.map(r => r.model).join() === job.rows.map(r => r.model).join(),
-          '报告已存在，仅可用同一任务的完整报告补齐之前的导入', 409);
+        verifyCompletion(this.store,previous,job,answers);
         job.id = previous.id;
       }
       this.store.save(job, answers);
@@ -284,9 +339,8 @@ class Runner {
       const a = { model:row.model, question:q.id, output:'', score:null, status:'ok' };
       const previous = list.get(q.id);
       if (previous) {
-        const { status, error, elapsedMs } = previous;
         a.failedAttempts = [...(previous.failedAttempts || [])];
-        if (!previous.notSent) a.failedAttempts.push({ status, error, elapsedMs, ...tokenFields(previous) });
+        if (!previous.notSent) a.failedAttempts.push(failedAttempt(previous));
       }
       try {
         let content;

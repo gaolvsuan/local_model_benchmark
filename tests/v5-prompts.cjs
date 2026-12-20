@@ -86,7 +86,7 @@ test('v5 public prompts, per-turn stdin, plugin and provider agree',async ({mock
         if (i) advance(entries[i].release);
         const label=q.id+' turn '+(i+1);
         assert.ok(sent[i].startsWith(prompt+'\n'),label);
-        assert.equal(sent[i],promptsFor({prompt})[0],label);
+        assert.equal(sent[i],promptsFor({id:q.id,group:q.group,turns:raw.map(prompt=>({prompt}))})[i],label);
         assert.match(sent[i],/只回复一个 JSON 对象，不加 Markdown、代码围栏或解释。$/,label);
         assert.doesNotMatch(sent[i],/进行唯一原文替换|读完材料后方可写入/,label);
         if (prompt.includes('search_files')) assert.match(sent[i],/单独调用 list_files.*逐次单独调用 search_files/,label);

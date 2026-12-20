@@ -15,7 +15,7 @@ function report(config={}) {
   Object.assign(job,{status:'incomplete',source:'external',dshVersion:supported});
   const q=select(job)[0];
   return {job,answers:[{model:model.id,question:q.id,output:'{}',status:'ok',finishReason:'stop',
-    harness:{events:[event(1)],turns:2}}]};
+    trial:1,seed:42,harness:{events:[event(1)],turns:2}}]};
 }
 test('the declared and measured windows must agree for external and per-tier reports',()=>{
   const data=report(),row=data.job.rows[0];
@@ -90,7 +90,7 @@ test('archived v6 reports retain original scoring, trial count and seed schedule
     data.job.suiteVersion=old;
     const tasks=select(data.job);
     assert(tasks.every(q=>q.harnessV6));
-    data.answers=tasks.map(q=>({...data.answers[0],question:q.id}));
+    data.answers=tasks.map(q=>({...data.answers[0],question:q.id,trial:undefined,seed:undefined}));
     Object.assign(data.answers[0],{output:'',finishReason:'length',limitReason:'calls'});
     const result=importedReport(importedReport(data));
     assert.equal(result.job.status,'completed');
@@ -98,7 +98,7 @@ test('archived v6 reports retain original scoring, trial count and seed schedule
     assert.equal(result.job.total,12*repeats);
     assert.equal(result.job.rows[0].metrics.harness.stats.runs.length,repeats);
     assert.equal(result.answers.at(-1).seed,41+repeats);
-    assert.match(options(data.job).suiteVersion,/^harness-7-/);
+    assert.match(options(data.job).suiteVersion,/^harness-8-/);
     delete data.job.repeats;
     assert.throws(()=>importedReport(data),/次数/);
   }

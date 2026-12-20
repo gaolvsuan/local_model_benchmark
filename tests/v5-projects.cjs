@@ -108,7 +108,7 @@ test('the v5 preview shows actual DSH prompts while v3/v4 show archived inputs',
   assert(!toolFrames(archived[0])[0].tools);
   assert(!toolFrames(bank.harness[0])[0].tools.includes('write_json'));
   assert.equal(options(previous).suiteVersion,cfg.suiteVersion);
-  assert.match(cfg.suiteVersion,/^harness-7-/);
+  assert.match(cfg.suiteVersion,/^harness-8-/);
   assert.equal(archived.filter(q=>q.harnessV4).length,72);
 });
 

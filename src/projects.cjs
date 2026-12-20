@@ -1,7 +1,7 @@
 'use strict';
 const {createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
-const {evidenceError,modern,staged}=require('./evidence.cjs');
+const {evidenceError,modern,staged,v8}=require('./evidence.cjs');
 
 const groups=['base','dialogue','code','tools','repair','project'];
 const groupOf=q=>q.group || 'base';
@@ -83,6 +83,61 @@ function spellings(id,path,text) {
   if (id==='harness-60' && path==='monitor/avg.py') return replace('w is not None',['None is not w']);
   return [];
 }
+// Expand only the expression being repaired. Keep every byte outside these
+// literals exact. In particular, do not normalize arbitrary submitted text.
+function spellingsV8(id,path,text) {
+  const replace=(token,choices)=>choices.map(value=>text.replace(token,()=>value));
+  const access=(obj,key)=>[obj+'.'+key,obj+"['"+key+"']",obj+'["'+key+'"]'];
+  const identifiers=name=>[name,'"'+name+'"','['+name+']','`'+name+'`'];
+  const column=(table,name)=>['',...identifiers(table).map(t=>t+'.')].flatMap(prefix=>
+    identifiers(name).map(field=>prefix+field));
+  const thousand=['1000','1_000','10_00','100_0','1_0_00','1_00_0','10_0_0','1_0_0_0',
+    '0x3e8','0x3E8','0X3E8','0X3e8','0o1750','0O1750','0b1111101000','0B1111101000'];
+  if (id==='harness-25' && (path==='api/metrics.py' || path==='web/latency.ts')) {
+    const py=path.endsWith('.py'),op=py?'/':'*';
+    const values=[...thousand,...['1000','1_000'].flatMap(n=>['.','.0','.00','.000'].map(s=>n+s)),
+      ...['1','1.0'].flatMap(n=>['e3','E3','e+3','E+3'].map(s=>n+s))];
+    const lhs=py?['elapsed_ms']:access('row','ttft_s');
+    const token=py?/elapsed_ms \/ 1000(?:\.0)?\b/:/row\.ttft_s \* 1000(?:\.0)?\b/;
+    return replace(token,lhs.flatMap(left=>values.flatMap(n=>[left+' '+op+' '+n,left+op+n])));
+  }
+  if (id==='harness-28' && path==='reports/daily.sql')
+    return replace('COUNT(watts) AS sample_count',column('readings','watts').flatMap(field=>
+      identifiers('sample_count').map(alias=>'COUNT('+field+') AS '+alias)));
+  if (id==='harness-28' && path==='reports/map.py')
+    return replace('row["sample_count"]',["row['sample_count']"]);
+  if (id==='harness-36' && path==='rank/cache.js')
+    return replace('a.latency - b.latency',access('a','latency').flatMap(a=>
+      access('b','latency').map(b=>a+' - '+b)));
+  if (id==='harness-50' && path==='db/report.sql')
+    return replace("d.id = r.device_id AND r.status = 'ok'",["r.status = 'ok' AND d.id = r.device_id"]);
+  if (id==='harness-54' && path==='archive/names.py')
+    return replace('{n:03d}',['{n:=03d}','{n:>03d}','{n:0=03d}','{n:0>03d}']);
+  if (id==='harness-55' && path==='memory/estimate.cpp')
+    return replace('static_cast<std::uint64_t>',['static_cast< std::uint64_t >',
+      'static_cast< std::uint64_t>','static_cast<std::uint64_t >']);
+  if (id==='harness-57' && path==='trace/export.sql')
+    return replace('CAST(ms AS INTEGER)',column('samples','ms').map(field=>'CAST('+field+' AS INTEGER)'));
+  if (id==='harness-57' && path==='trace/series.js')
+    return replace('Number(a.ms) - Number(b.ms)',access('a','ms').flatMap(a=>
+      access('b','ms').map(b=>'Number('+a+') - Number('+b+')')));
+  if (id==='harness-58' && path==='preferences/save.js')
+    return replace('seconds * 1000',thousand.map(n=>'seconds * '+n));
+  if (id==='harness-58' && path==='preferences/load.js')
+    return replace('record.timeoutMs / 1000',access('record','timeoutMs').flatMap(left=>
+      thousand.map(n=>left+' / '+n)));
+  if (id==='harness-60' && path==='monitor/avg.py')
+    return replace('w is not None',['not (w is None)','not (None is w)','not w is None','not None is w',
+      '(w is not None)','(None is not w)']);
+  if (id==='harness-60' && path==='monitor/cells.js')
+    return replace("w === null ? '—' : String(w)",["w !== null ? String(w) : '—'","null !== w ? String(w) : '—'"]);
+  if (id==='harness-65' && path==='src/energy.js')
+    return replace('a !== null && b !== null',['null !== a && null !== b',
+      'null !== a && b !== null','a !== null && null !== b']);
+  if (id==='harness-71' && path==='src/journal.js')
+    return replace('i < config.limit',['i != config.limit']);
+  return [];
+}
 // Enumerate source variants from local fixtures only. The grader resolves a
 // matching program here again, never trusting a submitted digest or source.
 function variantsFor(q,path) {
@@ -93,7 +148,9 @@ function variantsFor(q,path) {
       text.replace(edit.before,()=>value)));
   }
   if (!modern(q)) return variants;
-  return [...new Set([...variants,...variants.flatMap(text=>spellings(q.baseId||q.id,path,text))])];
+  const id=q.baseId||q.id;
+  return [...new Set([...variants,...variants.flatMap(text=>spellings(id,path,text)),
+    ...(v8(q)?variants.flatMap(text=>spellingsV8(id,path,text)):[])])];
 }
 function rulesFor(q) {
   if (!q.edits) return;
@@ -152,6 +209,7 @@ function sequenceError(q,h) {
   if (!staged(q)) return '';
   const events=h.events,allowed=toolNames(q),final=q.turns?.length||1;
   const id=q.baseId||q.id;
+  const strict=v8(q),seen=new Map(),modified=new Map();
   const counts=new Map();
   for (const e of events) counts.set(e.step,(counts.get(e.step)||0)+1);
   let written=0,search=0;
@@ -160,6 +218,17 @@ function sequenceError(q,h) {
         (['write_json','run_checks'].includes(e.tool) && e.round!==final) ||
         (e.tool==='edit_file' && q.turns && !q.edits?.some(t=>t.round===e.round)))
       return '调用本轮未开放的工具';
+    if (strict) {
+      if (modified.get(e.path)===e.step && ['read_file','edit_file'].includes(e.tool))
+        return '同一文件编辑后须分步读取或再次编辑';
+      if (e.tool==='read_file' && e.ok && seen.get(e.path)?.round!==e.round) seen.set(e.path,e);
+      if (e.tool==='edit_file' || e.tool==='write_json') {
+        const required=(q.turns?.[e.round-1]||q).requiredReads;
+        if (required.some(path=>seen.get(path)?.round!==e.round || seen.get(path).step>=e.step))
+          return e.tool==='edit_file'?'编辑前未读完本轮材料':'写入前未读完本轮材料';
+        if (e.tool==='edit_file' && e.ok) modified.set(e.path,e.step);
+      }
+    }
     if (e.tool==='write_json' && e.ok) written=e.step;
     if (e.tool==='read_file' && e.path===q.write?.path && e.step===written)
       return '需要分步写入再读取交付物';
@@ -239,6 +308,7 @@ function verifyProject(q,h,grade,validate) {
   const writes=events.filter(e=>e.tool==='write_json');
   if (q.write) {
     const e=writes[0];
+    if (v8(q) && e?.ambiguous) return '写入参数含重复键或数值精度丢失';
     if (writes.length!==1 || !e.ok || e.round!==rounds || e.step<=lastRead ||
         e.path!==q.write.path || !isDeepStrictEqual(e.value,q.write.value)) return '写入时机、路径或交付内容不符';
   } else if (writes.length) return '只读任务尝试写入';

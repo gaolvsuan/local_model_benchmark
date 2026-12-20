@@ -3,10 +3,10 @@ const { randomUUID } = require('node:crypto');
 const { readTelemetry, validateWindows } = require('./energy.cjs');
 const { tokenFields } = require('./usage.cjs');
 const { budget,toolNames } = require('./projects.cjs');
-const { current,numbered,staged,v7,evidenceError,eventLimit } = require('./evidence.cjs');
+const { current,numbered,staged,v7,v8,evidenceError,eventLimit } = require('./evidence.cjs');
 const {cutoffError,operationsError}=require('./stages.cjs');
 const { sampling } = require('./trials.cjs');
-const { options, version, versions, legacyVersion, ensure, evaluateAnswer, summarize, select, detect } = require('./suite.cjs');
+const { options, version, versions, legacyVersion, ensure, evaluateAnswer, summarize, select, detect, settings } = require('./suite.cjs');
 
 function newRow(item, total) {
   return { model: item.id, name: item.name, engine: item.engine, quant: item.quant || '',
@@ -25,6 +25,22 @@ const pick = (o, keys) => Object.fromEntries(keys.map(key => [key, safeNumber(o?
 const runtime = value => ({ ...pick(value, ['ctx', 'ngl', 'threads', 'requestedCtx']),
   kvType: label(value?.kvType), build: label(value?.build), mode: label(value?.mode) });
 
+// A rejected request may report the size of the *submitted* prompt, even
+// when the server never evaluated it. Preserve that evidence across retries.
+// Completion counts, including those reported before a failure, are bounded.
+function checkedUsage(job,q,a,turns) {
+  const fields=tokenFields(a);
+  if (job.version!==version || (q.category==='harness' && !v8(q))) return fields;
+  const cap=['performance','context'].includes(job.mode)?settings.perfMax:settings.maxTokens;
+  const calls=q.category==='harness'?(Number.isInteger(turns)?turns:budget(q)):1;
+  const rejected=a.inputTruncated===true || (a.status!=='ok' &&
+    /HTTP (?:400|413|422)|上下文|截断|context (?:length|window)/i.test(label(a.error)));
+  ensure(a.tokens==null || (fields.tokens!=null && fields.tokens<=cap*calls),'生成 Token 数超过调用预算');
+  ensure(a.inputTokens==null || (fields.inputTokens!=null &&
+    (rejected || fields.inputTokens<=(q.ctxTarget||job.ctx)*calls)),'输入 Token 数超过上下文预算');
+  return fields;
+}
+
 // Never reuse an imported task ID for the local primary key or execute imported settings.
 // Only ingest answer fields we can display. Re-grade all objective answers locally.
 function importedReport(data) {
@@ -34,7 +50,7 @@ function importedReport(data) {
   ensure(raw && versions.includes(raw.version) && ['completed', 'incomplete', 'cancelled'].includes(raw.status),
     '只可导入已支持题库版本的已结束评测');
   const config = options(raw,true);
-  if (config.mode==='harness' && /^harness-[67]-/.test(config.suiteVersion))
+  if (config.mode==='harness' && /^harness-[678]-/.test(config.suiteVersion))
     ensure(raw.repeats===config.repeats,'缺少独立测试次数');
   ensure(raw.suiteVersion === config.suiteVersion && (!config.suiteVersion || raw.version === version),
     '专项题库版本不匹配');
@@ -72,15 +88,17 @@ function importedReport(data) {
       '答卷格式不正确');
     const clean = { model: a.model, question: q.id, status: a.status, output: a.output,
       error: label(a.error), finishReason: label(a.finishReason),
-      ...pick(a, ['elapsedMs', 'tps', 'promptTps', 'ttftMs']), ...tokenFields(a) };
-    if (q.target || (q.category==='harness' && staged(q))) {
+      ...pick(a, ['elapsedMs', 'tps', 'promptTps', 'ttftMs']), ...checkedUsage(job,q,a,a.harness?.turns) };
+    ensure(a.notSent==null || typeof a.notSent==='boolean','未发送标记无效');
+    ensure(!a.notSent || (q.ctxTarget && ['error','timeout'].includes(a.status)),'未发送请求不能包含推理结果');
+    if (q.category!=='harness' || staged(q)) {
       ensure(a.inputTruncated==null || typeof a.inputTruncated==='boolean','输入截断标识无效');
       if (a.inputTruncated!=null) clean.inputTruncated=a.inputTruncated;
     }
     if (q.category==='harness' && staged(q)) {
-      if (q.group==='control') {
-        ensure(a.trial===q.trial && a.seed===sampling(q.trial).seed,'控制加赛缺少有效试次或种子');
-        if (a.status==='ok') ensure(['stop','length','max_tokens'].includes(a.finishReason),'控制加赛缺少有效结束原因');
+      if (q.group==='control' || v8(q)) {
+        ensure(a.trial===q.trial && a.seed===sampling(q.trial).seed,'缺少或不匹配的试次序号或种子');
+        if (a.status==='ok') ensure(['stop','length','max_tokens'].includes(a.finishReason),'缺少有效结束原因');
       }
       ensure((a.trial==null || a.trial===q.trial) && (a.seed==null || a.seed===sampling(q.trial).seed),
         '独立测试序号或种子不匹配');
@@ -107,6 +125,10 @@ function importedReport(data) {
         ensure(typeof e?.tool==='string' && e.tool.length<=64 && typeof e.path==='string' &&
           e.path.length<=250 && typeof e.ok==='boolean','Harness 工具记录无效');
         const event={tool:e.tool,path:e.path,ok:e.ok};
+        if (v8(q) && e.ambiguous!=null) {
+          ensure(e.tool==='write_json' && typeof e.ambiguous==='boolean','写入参数标记无效');
+          if (e.ambiguous) event.ambiguous=true;
+        }
         if (numbered(q)) {
           ensure(Number.isInteger(e.round) && e.round>=1 && e.round<=(q.turns?.length||1) &&
             Number.isInteger(e.step) && e.step>=1 && e.step<=h.turns,'工具调用轮次无效');
@@ -151,7 +173,8 @@ function importedReport(data) {
         ensure(!issue,issue);
         if (v7(q) && q.turns) ensure(clean.harness.responses.length===q.turns.length,
           '未截断的记录缺少对话轮次');
-        if (q.group==='control') ensure(clean.harness.responses.at(-1)===clean.output,'末轮答复与交卷不一致');
+        if (q.turns && (q.group==='control' || v8(q)))
+          ensure(clean.harness.responses.at(-1)===clean.output,'末轮答复与交卷不一致');
       }
     }
     if (q.ctxTarget) {
@@ -193,7 +216,7 @@ function importedReport(data) {
       clean.failedAttempts = a.failedAttempts.map(attempt => {
         ensure(['error', 'timeout'].includes(attempt?.status), '失败记录状态无效');
         return { status: attempt.status, elapsedMs: safeNumber(attempt.elapsedMs), error: label(attempt.error),
-          ...tokenFields(attempt) };
+          ...checkedUsage(job,q,attempt) };
       });
     }
     evaluateAnswer(q, clean, job.version);

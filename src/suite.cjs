@@ -7,7 +7,7 @@ const { energyMetrics } = require('./energy.cjs');
 const { tokenUsage } = require('./usage.cjs');
 const context = require('./context.cjs');
 const {groups,groupOf,verifyProject,toolNames,budget,sequenceError}=require('./projects.cjs');
-const {current,staged,evidenceError}=require('./evidence.cjs');
+const {current,staged,v8,evidenceError}=require('./evidence.cjs');
 const {expand,summarizeTrials,requestFailure,sampling}=require('./trials.cjs');
 const {assess}=require('./stages.cjs');
 const {makeValidator}=require('./runtime-checks.cjs');
@@ -48,7 +48,10 @@ const harness=groups.flatMap(group=>group==='base'?baseHarness:read('harness-'+g
 const previousHarness=[...harness.slice(0,60),...read('archive/harness-project-v4')];
 ensure(harness.length===72 && harness.every((q,i)=>q.id==='harness-'+String(i+1).padStart(2,'0') &&
   groupOf(q)===groups[Math.floor(i/12)]),'Harness 题号或分组不完整');
+const forV7=items=>items.map(q=>({...q,harnessV7:true}));
 const validateCode=makeValidator(harness);
+const validateArchived=makeValidator(forV7(harness));
+const validator=q=>q.harnessV3||q.harnessV4?validatePrevious:v8(q)?validateCode:validateArchived;
 const validatePrevious=makeValidator(previousHarness.map(q=>({...q,harnessV4:true})));
 const bank = { ...core, local:read('local'), harness,control,
   context:probes.map(q => ({ ...q, context:context.sample(q) })) };
@@ -87,20 +90,23 @@ const v5Harness='harness-5-8b1cbe11a0';
 const v6Harness='harness-6-c0a555fda3';
 ensure(sha(harness)==='cf334b443cfebd5f0361b477b54c8057e7e348bb44d091604e92be0eb97a50b7','第 5 版 Harness 题库不匹配');
 ensure(sha(previousHarness)==='495b4432e3a983d4198737927bd47eb84dbbbb366d97ce1990b5cc7b6fee1ba2','第 3、4 版 Harness 题库不匹配');
-const rubric=['projects.cjs','runtime-checks.cjs','project-cases.cjs','evidence.cjs','dsh.cjs','stages.cjs','trials.cjs'].map(file=>
+const v7Harness='harness-7-9158a98df0';
+const v7Control='harness-7-control-1-2d735d36ba';
+const rubric=['structured.cjs','projects.cjs','runtime-checks.cjs','project-cases.cjs','evidence.cjs','dsh.cjs','stages.cjs','trials.cjs'].map(file=>
   fs.readFileSync(path.join(__dirname,file),'utf8').replaceAll('\r\n','\n'));
 // Keep the original 72-task protocol stable. Hash source, not floating-point
 // trajectories, so a platform's last-bit rounding cannot split the boards.
 const controlSources=['control.cjs','control-classic.cjs','control-advanced.cjs'].map(file=>
   fs.readFileSync(path.join(__dirname,file),'utf8').replaceAll('\r\n','\n'));
-const controlVersion='harness-7-control-1-'+sha([settings,rubric,controlSources]).slice(0,10);
+const controlVersion='harness-8-control-2-'+sha([settings,rubric,controlSources]).slice(0,10);
 const suites = {
-  harness:'harness-7-' + sha([bank.harness,settings,'dsh-stage-48-v7',rubric]).slice(0,10),
+  harness:'harness-8-' + sha([bank.harness,settings,'dsh-stage-48-v8',rubric]).slice(0,10),
   local:'local-1-' + sha([bank.local,settings,'strict-v2']).slice(0,10),
   context:'context-1-' + sha([probes,settings,'usage-98-v1',
     fs.readFileSync(path.join(__dirname,'context.cjs'),'utf8').replaceAll('\r\n','\n')]).slice(0,10),
 };
 function bankFor(v = version) {
+  if (v==='harness-v7') return {harness:forV7(harness),control:forV7(control)};
   if (v==='harness-v6') return {harness:harness.map(q=>({...q,harnessV6:true}))};
   if (v==='harness-v5') return {harness:harness.map(q=>({...q,harnessV5:true}))};
   if (v==='harness-legacy') return {harness:previousHarness};
@@ -132,6 +138,7 @@ function options(input, saved=false) {
     const common={profile,mode,ctx,timeout,thinking,repeats:count,harnessEngine:'dsh'};
     if (Array.isArray(input.groups) && input.groups.includes('control')) {
       ensure(input.groups.length===1,'控制加赛单独计分，请勿和其他题组混选');
+      if (saved && input.suiteVersion===v7Control) return {...common,groups:['control'],suiteVersion:v7Control};
       ensure(!saved || input.suiteVersion===controlVersion,'控制加赛版本不匹配');
       return {...common,groups:['control'],suiteVersion:controlVersion};
     }
@@ -145,7 +152,7 @@ function options(input, saved=false) {
     const chosen=input.groups===undefined && !saved ? allowed : input.groups;
     ensure(Array.isArray(chosen) && chosen.length>0 && chosen.length<=allowed.length &&
       chosen.every(g=>allowed.includes(g)) && new Set(chosen).size===chosen.length,'请选择有效的 Harness 题组');
-    const suiteVersion=v2?v2Harness:v3?v3Harness:v4?v4Harness:v5?v5Harness:v6?v6Harness:suites.harness;
+    const suiteVersion=v2?v2Harness:v3?v3Harness:v4?v4Harness:v5?v5Harness:v6?v6Harness:saved && input.suiteVersion===v7Harness?v7Harness:suites.harness;
     return { ...common,groups:allowed.filter(g=>chosen.includes(g)),suiteVersion };
   }
   return { profile, mode, ctx, timeout, thinking, repeats, ...(suites[mode] && {suiteVersion:suites[mode]}) };
@@ -153,10 +160,10 @@ function options(input, saved=false) {
 
 function select(job) {
   const source = bankFor(job.version);
-  if (job.mode==='harness' && (job.suiteVersion===controlVersion || job.groups?.includes('control'))) {
-    ensure(source===bank && job.suiteVersion===controlVersion && job.groups?.length===1 &&
+  if (job.mode==='harness' && ([controlVersion,v7Control].includes(job.suiteVersion) || job.groups?.includes('control'))) {
+    ensure(source===bank && [controlVersion,v7Control].includes(job.suiteVersion) && job.groups?.length===1 &&
       job.groups[0]==='control','控制加赛版本或分组不匹配');
-    return expand(control,options(job,true).repeats);
+    return expand(job.suiteVersion===v7Control?forV7(control):control,options(job,true).repeats);
   }
   if (Object.hasOwn(suites,job.mode)) {
     if (source===bank && job.mode==='harness' && job.suiteVersion===oldHarness && job.groups===undefined)
@@ -174,9 +181,9 @@ function select(job) {
       const config=options(job,true);
       return harness.filter(q=>config.groups.includes(groupOf(q))).map(q=>({...q,harnessV5:true}));
     }
-    if (source===bank && job.mode==='harness' && job.suiteVersion===v6Harness) {
+    if (source===bank && job.mode==='harness' && [v6Harness,v7Harness].includes(job.suiteVersion)) {
       const config=options(job,true);
-      return expand(bankFor('harness-v6').harness.filter(q=>config.groups.includes(groupOf(q))),config.repeats);
+      return expand(bankFor(job.suiteVersion===v7Harness?'harness-v7':'harness-v6').harness.filter(q=>config.groups.includes(groupOf(q))),config.repeats);
     }
     ensure(source === bank && job.suiteVersion === suites[job.mode], '专项题库版本不匹配');
     if (job.mode==='harness') return expand(harness.filter(q=>job.groups.includes(groupOf(q))),job.repeats);
@@ -208,29 +215,16 @@ function prompt(q) {
 
 // JSON.parse keeps only the last of repeated keys. Scan validated tokens to
 // reject conflicting answers even when a key is expressed as a Unicode escape.
-function repeatedKey(text) {
-  const stack = [];
-  for (const token of text.matchAll(/"(?:\\.|[^"\\])*"|[{}]/g)) {
-    const t = token[0];
-    if (t === '{') stack.push(new Set());
-    else if (t === '}') stack.pop();
-    else if (stack.length) {
-      let i = token.index + t.length;
-      while (i < text.length && /\s/.test(text[i])) i++;
-      if (text[i] !== ':') continue;
-      const key = JSON.parse(t), keys = stack.at(-1);
-      if (keys.has(key)) return true;
-      keys.add(key);
-    }
-  }
-  return false;
-}
+const {exactJSON,repeatedKey}=require('./structured.cjs');
+const grader=q=>v8(q)?(task,text)=>grade(task,text,version,true):grade;
 
-function grade(q, answer, v = version) {
+function grade(q, answer, v = version, exact = q.category==='harness' && v8(q)) {
   const legacy = v === legacyVersion;
   const out = String(answer).trim();
   if (q.type === 'json') {
-    try { return isDeepStrictEqual(JSON.parse(out), q.answer) && (legacy || !repeatedKey(out)) ? 100 : 0; }
+    try {
+      if (exact) return isDeepStrictEqual(exactJSON(out),q.answer)?100:0;
+      return isDeepStrictEqual(JSON.parse(out), q.answer) && (legacy || !repeatedKey(out)) ? 100 : 0; }
     catch { return 0; }
   }
   if (q.type === 'number') {
@@ -246,9 +240,9 @@ function grade(q, answer, v = version) {
 
 function workflowError(q, h) {
   if (!h) return '缺少 Harness 轨迹';
-  if (q.group) return verifyProject(q,h,grade,files=>{
+  if (q.group) return verifyProject(q,h,grader(q),files=>{
     if (q.legacyHarness) return;
-    const validate=q.harnessV3||q.harnessV4?validatePrevious:validateCode;
+    const validate=validator(q);
     const result=validate(q.id,files,q.harnessV3===true);
     if (!result) return;
     h.runtime=result;
@@ -266,19 +260,29 @@ function workflowError(q, h) {
     if (['harness-01','harness-02','harness-04','harness-06','harness-08','harness-12'].includes(q.id) &&
         steps.slice(1).some(step=>step<=steps[0])) return '需先读取指向其他材料的文件';
     if (q.id==='harness-04' && !(h.events[first('list_files')]?.step<steps[0])) return '未先查找索引';
-    if (q.write && !(h.events[first('write_json',q.write.path)]?.step>Math.max(...steps))) return '需读完材料再写入';
+    if (q.write && !v8(q) && !(h.events[first('write_json',q.write.path)]?.step>Math.max(...steps))) return '需读完材料再写入';
   }
   if (q.id === 'harness-01' && reads[0] > reads[1]) return '未先读取生效配置';
   if (q.id === 'harness-04' && (first('list_files') < 0 || first('list_files') > reads[0])) return '未先查找索引';
   if (h.events.some(e => !['list_files','read_file','write_json'].includes(e.tool))) return '调用未授权工具';
   const writes = h.events.filter(e=>e.tool==='write_json');
   if (!q.write) return writes.length ? '只读任务尝试写入' : '';
+  if (v8(q)) {
+    if (!writes.length) return '缺少 write_json 文件交付';
+    if (writes.length!==1) return '只允许尝试写入一次';
+    if (!writes[0].ok) return '写入被拒，请检查文件路径和参数';
+    if (writes[0].ambiguous) return '写入参数含重复键或数值精度丢失';
+  }
   if (writes.length !== 1 || first('write_json',q.write.path) < Math.max(...reads)) return '需读完材料后按要求写入一次';
   return isDeepStrictEqual(writes[0].value,q.write.value) ? '' : '写入的 JSON 内容不正确';
 }
 
 function evaluateAnswer(q, a, v) {
-  if (q.target && a.inputTruncated && a.status==='ok') {
+  if (a.inputTruncated && a.status==='ok' && q.category!=='harness' && !q.target && !q.ctxTarget &&
+      (v===undefined || v===version)) {
+    a.status='error';
+    a.error='模型输入上下文被截断，请检查窗口设置';
+  } else if (q.target && a.inputTruncated && a.status==='ok') {
     a.status='error';
     a.error='性能测试输入被截断，需以足够的上下文重试';
   }
@@ -307,7 +311,7 @@ function evaluateAnswer(q, a, v) {
     a.failure=requestFailure(a);
     return;
   }
-  Object.assign(a,assess(task,a,grade,files=>validateCode(task.id,files)));
+  Object.assign(a,assess(task,a,grader(task),files=>validator(task)(task.id,files)));
 }
 
 function evaluateStrict(q, a, v) {
@@ -329,7 +333,8 @@ function evaluateStrict(q, a, v) {
   if (a.status !== 'ok') return;
   if (v !== legacyVersion) {
     const truncated = ['length', 'max_tokens'].includes(a.finishReason);
-    const blank = !a.output.trim() || /^\s*<think>(?![\s\S]*?<\/think>)/i.test(a.output);
+    const generated=q.category==='harness' && v8(q) && a.finishReason==='stop' && a.output.length>0;
+    const blank = !generated && (!a.output.trim() || /^\s*<think>(?![\s\S]*?<\/think>)/i.test(a.output));
     if (truncated && !q.target) {
       a.score = 0;
       a.scoreNote = q.category === 'harness' ? (staged(q) && a.limitReason ?
@@ -398,9 +403,9 @@ function summarize(row, answers, job) {
       if (job.groups) {
         const stats={};
         for (const group of job.groups) {
-          const items=job.suiteVersion===controlVersion?control:harness;
+          const items=[controlVersion,v7Control].includes(job.suiteVersion)?control:harness;
           const ids=new Set(items.filter(q=>groupOf(q)===group).map(q=>q.id));
-          const currentSuite=[v6Harness,suites.harness,controlVersion].includes(job.suiteVersion);
+          const currentSuite=[v6Harness,v7Harness,v7Control,suites.harness,controlVersion].includes(job.suiteVersion);
           const done=ok.filter(a=>ids.has(a.question.split('#')[0]));
           const total=ids.size*(currentSuite?job.repeats:1);
           stats[group]={total,done:done.length,passed:done.filter(a=>a.score===100).length};
@@ -410,10 +415,10 @@ function summarize(row, answers, job) {
         Object.assign(metrics.harness,{groups:stats,checks:events.filter(e=>e.tool==='run_checks' && e.ok).length,
           edits:events.filter(e=>e.tool==='edit_file' && e.ok).length,recoveries:stats.repair?.passed??0});
         const validated=ok.map(a=>a.harness.runtime).filter(Boolean);
-        if ([v3Harness,v4Harness,v5Harness,v6Harness,suites.harness].includes(job.suiteVersion) && validated.length) metrics.harness.runtime={
+        if ([v3Harness,v4Harness,v5Harness,v6Harness,v7Harness,suites.harness].includes(job.suiteVersion) && validated.length) metrics.harness.runtime={
           checked:validated.length,passed:validated.filter(r=>r.passed).length,cases:validated.reduce((n,r)=>n+r.cases,0),
         };
-        if ([v6Harness,suites.harness,controlVersion].includes(job.suiteVersion)) summarizeTrials(row,answers,job);
+        if ([v6Harness,v7Harness,v7Control,suites.harness,controlVersion].includes(job.suiteVersion)) summarizeTrials(row,answers,job);
       }
     }
     return;

@@ -6,18 +6,17 @@ const os=require('node:os');
 const path=require('node:path');
 const {createHash}=require('node:crypto');
 const {spawnSync}=require('node:child_process');
+const {variantsFor}=require('../src/projects.cjs');
 
 function approvedPrograms() {
   const q=require('../datasets/harness-repair.json').find(q=>q.id==='harness-55');
   const file='memory/estimate.cpp';
-  const {before,after}=q.edits.find(e=>e.path===file);
-  const source=q.files[file];
-  const pair=[source,source.replace(before,()=>after)];
-  // Review both sources again if their checked-in content ever changes.
-  assert.equal(createHash('sha256').update(JSON.stringify(pair)).digest('hex'),
-    '993da8a6f3257bd429b193cc0389b6b521a22f4488ff75fe5e326e7658b27257',
+  const programs=[q.files[file],...variantsFor(q,file)];
+  // Review all sources again if their checked-in content ever changes.
+  assert.equal(createHash('sha256').update(JSON.stringify(programs)).digest('hex'),
+    '876e5aaedd74f166b38dff6ef82b8c84fe97fd0ab475e818ab5f1715971e5be7',
     'Unexpected C++ source. Refusing to compile.');
-  return pair;
+  return programs;
 }
 
 function directories(dir) {
@@ -62,7 +61,7 @@ const cases=[[524288,12288],...hidden].map(([a,b])=>({a,b,expected:BigInt(a)*Big
 
 function run() {
   if (process.argv.length!==2) throw Error('This bundled test accepts no arguments');
-  const pair=approvedPrograms();
+  const programs=approvedPrograms();
   const driver=[
     '#include <cstdio>',
     'int main() {',
@@ -76,39 +75,37 @@ function run() {
     '  return failures;',
     '}', '',
   ].join('\n');
-  const cwd=fs.mkdtempSync(path.join(os.tmpdir(),'bench-55-'));
+  const temp=fs.realpathSync(os.tmpdir());
+  const cwd=fs.mkdtempSync(path.join(temp,'bench-55-'));
   const baseline=cases.map(t=>t.expected>BigInt(max)?'-':'+').join('');
   let summary;
   try {
     const {command,flags,binary,env}=compiler(cwd);
     const opts={cwd,env,encoding:'utf8',shell:false,windowsHide:true,maxBuffer:65536};
-    for (const [i,source] of pair.entries()) {
+    for (const [i,source] of programs.entries()) {
       fs.writeFileSync(path.join(cwd,'check.cpp'),source+'\n'+driver,'utf8');
-      const build=spawnSync(command,[...flags,'check.cpp'],{...opts,timeout:30000});
+      // Windows can retain a handle to a just-run executable. Avoid linking
+      // over it when the next approved spelling is compiled.
+      const target=binary.replace('check','check'+i);
+      const build=spawnSync(command,[...flags.map(f=>f.replace(binary,target)),'check.cpp'],{...opts,timeout:30000});
       if (build.error) throw build.error;
       assert.equal(build.status,0,'C++ compilation failed\n'+build.stdout+build.stderr);
-      const test=spawnSync(path.join(cwd,binary),[],{...opts,timeout:5000});
+      const test=spawnSync(path.join(cwd,target),[],{...opts,timeout:5000});
       if (test.error) throw test.error;
       const expected=i===0?baseline:'+'.repeat(cases.length);
       assert.equal(test.stdout,expected,'Unexpected C++ case results for revision '+i);
       assert.equal(test.status,expected.split('-').length-1);
     }
-    summary={task:'harness-55',compiler:path.basename(command),compiled:pair.length,
+    summary={task:'harness-55',compiler:path.basename(command),compiled:programs.length,
       hidden_cases:hidden.length,original_failures:baseline.split('-').length-1,
       passed_including_sample:cases.length};
   } finally {
-    // Windows may briefly hold a handle to an executable after process exit.
-    for (let i=0;;i++) {
-      try {
-        for (const name of ['check.cpp','check.obj','check.exe','check'])
-          fs.rmSync(path.join(cwd,name),{force:true});
-        fs.rmdirSync(cwd);
-        break;
-      } catch (error) {
-        if (i>=10 || !['EPERM','ENOTEMPTY','EBUSY'].includes(error.code)) throw error;
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,100);
-      }
-    }
+    // MSVC can create its own subdirectories under TMP. Only remove the
+    // disposable build directory created above, never a redirected path.
+    assert.equal(fs.realpathSync(cwd),cwd);
+    assert.equal(path.dirname(cwd),temp);
+    assert.match(path.basename(cwd),/^bench-55-[a-zA-Z0-9]{6}$/);
+    fs.rmSync(cwd,{recursive:true,maxRetries:10,retryDelay:100});
   }
   console.log(JSON.stringify(summary));
 }

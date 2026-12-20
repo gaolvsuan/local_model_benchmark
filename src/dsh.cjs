@@ -13,7 +13,8 @@ const { ensure, settings } = require('./suite.cjs');
 const { tokenUsage,updateSnapshot,truncatedInput } = require('./usage.cjs');
 const { reportedTokens } = require('./drivers.cjs');
 const { operations, fingerprint, rulesFor, budget, toolNames } = require('./projects.cjs');
-const { releases,numbered,modern,staged,eventLimit,v7 } = require('./evidence.cjs');
+const { releases,numbered,modern,staged,eventLimit,v7,v8 } = require('./evidence.cjs');
+const { exactJSON } = require('./structured.cjs');
 const { sampling } = require('./trials.cjs');
 const { cutoffError } = require('./stages.cjs');
 
@@ -63,7 +64,7 @@ function promptsFor(q) {
       q.searches?'\n先单独列目录，依次单独搜索，再读取所需文件。读完材料后方可写入。':'';
     return [q.prompt+instructions];
   }
-  return prompts.map(prompt=>{
+  return prompts.map((prompt,index)=>{
     let instructions='';
     if (prompt.includes('search_files'))
       instructions+='先单独调用 list_files，再按指定顺序逐次单独调用 search_files，收到全部搜索结果后再读取文件。';
@@ -77,6 +78,15 @@ function promptsFor(q) {
     } else if (prompt.includes('write_json')) {
       instructions+='读完所需文件后再调用 write_json，写入内容和本轮回复分别按题目要求填写。';
     } else instructions+='本轮只读，禁止写入或修改文件。';
+    if (v8(q)) {
+      if (!index) instructions+='整题最多 '+budget(q)+' 次模型调用、'+eventLimit(q)+' 条工具记录。JSON 键不能重复。';
+      if ((q.baseId||q.id)==='harness-02') instructions+='先读取 ticket.json，收到结果后再按 log 路径另一步读取日志。';
+      if (prompt.includes('write_json')) instructions+='只可尝试写入一次，失败也计次。';
+      if (prompt.includes('edit_file')) {
+        instructions+='编辑后再读或再改同一文件须另起一步。';
+        if (q.group==='project') instructions+='本轮只可尝试编辑一次，失败也计次。';
+      }
+    }
     return prompt+'\n'+instructions+'本轮只回复一个 JSON 对象，不加 Markdown、代码围栏或解释。';
   });
 }
@@ -303,6 +313,7 @@ async function exchangeStep(steps,onUsage,send) {
   const stream=type.includes('text/event-stream');
   const decoder=new TextDecoder();
   let pending='';
+  const rawCalls=new Map();
   function observe(text) {
     if (stream) {
       if (!text.startsWith('data:')) return;
@@ -313,6 +324,18 @@ async function exchangeStep(steps,onUsage,send) {
     try { packet=JSON.parse(text); }
     catch (e) { if (response.ok) throw e; return; }
     if (!packet) return;
+    // DSH normalizes tool arguments before logging them. Inspect the raw
+    // fragments in memory and retain only an ambiguity flag, never the text.
+    const choice=packet.choices?.[0];
+    const calls=choice?.delta?.tool_calls??choice?.message?.tool_calls;
+    if (Array.isArray(calls)) for (const [i,call] of calls.entries()) {
+      const key=call?.index??i,fn=call?.function;
+      if (!fn) continue;
+      const pendingCall=rawCalls.get(key)||{args:''};
+      if (fn.name) pendingCall.name=fn.name;
+      if (typeof fn.arguments==='string') pendingCall.args+=fn.arguments;
+      rawCalls.set(key,pendingCall);
+    }
     if (packet.error) step.providerError=true;
     step.inputTruncated ||= truncatedInput(packet);
     step.outputLimit ||= ['length','max_tokens'].includes(packet.choices?.[0]?.finish_reason);
@@ -330,6 +353,9 @@ async function exchangeStep(steps,onUsage,send) {
   } : undefined);
   observe(stream ? (pending+decoder.decode()).trim() : bytes.toString('utf8'));
   ensure(response.ok,'Harness 本地接口返回 HTTP '+response.status);
+  for (const {name,args} of rawCalls.values()) if (name==='write_json' && args) {
+    try { exactJSON(args); } catch { step.ambiguousWrite=true; }
+  }
   return {bytes,type};
 }
 
@@ -353,7 +379,7 @@ async function localRequest(endpoint,body,signal) {
     method:'POST',headers,body:JSON.stringify(body),signal,redirect:'error',
   });
 }
-function readEvents(stdout,turns,overLimit=false,q={}) {
+function readEvents(stdout,turns,overLimit=false,q={},steps=[]) {
   const events=[],calls=new Map(),responses=[];
   let final,round=1,step=0;
   for (const line of stdout.split(/\r?\n/)) {
@@ -367,9 +393,11 @@ function readEvents(stdout,turns,overLimit=false,q={}) {
       responses.push(packet.text);
     }
     if (packet.type==='tool_call') {
-      ensure(!calls.has(packet.callId) && events.length<eventLimit(q),'Harness 工具调用记录异常');
+      ensure(!calls.has(packet.callId),'Harness 工具调用记录异常');
+      ensure(events.length<eventLimit(q),'Harness 工具记录超过 '+eventLimit(q)+' 条');
       const event={tool:String(packet.tool).slice(0,64),path:String(packet.input?.path??'').slice(0,250),ok:false};
       if (numbered(q)) Object.assign(event,{round,step});
+      if (v8(q) && event.tool==='write_json' && steps[step-1]?.ambiguousWrite) event.ambiguous=true;
       if (event.tool==='search_files') event.query=String(packet.input?.query??'').slice(0,256);
       if (event.tool==='edit_file') {
         event.before=String(packet.input?.before??'').slice(0,4096);
@@ -408,7 +436,7 @@ function limitedRecord(q,steps,stdout,reason) {
   const cut=steps.findIndex(s=>s.outputLimit);
   ensure(v7(q) && (output ? cut>=0 && cut===turns-1 : reason==='calls' && cut<0),
     'Harness 上限与实际调用记录不符');
-  const record={...readEvents(stdout,turns,true,q),...finishFields(q,steps,!output)};
+  const record={...readEvents(stdout,turns,true,q,steps),...finishFields(q,steps,!output)};
   if (output) {
     record.limitStep=turns;
     record.limitRound=(record.harness.responses?.length||0)+1;
@@ -494,7 +522,7 @@ async function runHarness(endpoint,engine,job,q,signal,onUsage,exchange=localReq
         'Harness 工具调用格式异常');
     }
     ensure(code===0 || overLimit,'Harness 任务退出异常，请检查客户端版本与本地模型工具支持');
-    return { ...readEvents(stdout,steps.length,overLimit,q),...rollup(steps),
+    return { ...readEvents(stdout,steps.length,overLimit,q,steps),...rollup(steps),
       ...finishFields(q,steps,overLimit),elapsedMs:performance.now()-start };
   } finally {
     ctrl.abort();

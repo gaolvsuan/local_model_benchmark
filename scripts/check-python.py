@@ -6,6 +6,7 @@ path or command is accepted as input. Hidden cases stay out of model prompts.
 
 import io
 import json
+import subprocess
 import sys
 from contextlib import contextmanager
 from functools import cache
@@ -14,36 +15,36 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-DATA = Path(__file__).resolve().parents[1] / "datasets"
+ROOT = Path(__file__).resolve().parents[1]
 # Covers every original and all allowed Python repairs. Review source changes
 # before updating this pin. The source manifest does not include model output.
-APPROVED = "1d30d01a7ca4365e66124df7e25cb0046e53553be5f185d6ede46a5d5ea217ee"
+APPROVED = "c0f28e4405b07878ea6a334048666db91032b11b792321471b42d4b0b44cd9b7"
 
 
 def catalog():
-    tasks = {}
-    for group in ("code", "tools", "repair"):
-        data = (DATA / f"harness-{group}.json").read_text(encoding="utf-8")
-        for q in json.loads(data):
-            files = {p: text for p, text in q["files"].items() if p.endswith(".py")}
-            if not files:
-                continue
-            variants = [files]
-            for edit in q.get("edits", []):
-                path = edit["path"]
-                if path not in files:
-                    continue
-                choices = [edit["after"], *edit.get("alternatives", [])]
-                for variant in variants:
-                    if variant[path].count(edit["before"]) != 1:
-                        raise ValueError(f"{path} needs one edit anchor")
-                variants = [
-                    {**v, path: v[path].replace(edit["before"], replacement)}
-                    for v in variants for replacement in choices
-                ]
-            number = int(q["id"].split("-")[1])
-            tasks[number] = [files, *variants] if q.get("edits") else [files]
-    return tasks
+    # Use the grader's trusted catalog, including spelling alternatives that
+    # aren't stored in the dataset. Pin the complete result before compiling.
+    script = """
+    const {variantsFor}=require('./src/projects.cjs');
+    const tasks={};
+    for (const group of ['code','tools','repair']) {
+      for (const q of require('./datasets/harness-'+group+'.json')) {
+        const files=Object.fromEntries(Object.entries(q.files).filter(([p])=>p.endsWith('.py')));
+        if (!Object.keys(files).length) continue;
+        let variants=[files];
+        for (const path of new Set((q.edits||[]).map(e=>e.path))) {
+          if (!Object.hasOwn(files,path)) continue;
+          const choices=variantsFor(q,path);
+          if (!choices.length) throw Error('Missing Python variant: '+path);
+          variants=variants.flatMap(v=>choices.map(text=>({...v,[path]:text})));
+        }
+        tasks[Number(q.id.slice(-2))]=q.edits?[files,...variants]:[files];
+      }
+    }
+    process.stdout.write(JSON.stringify(tasks));
+    """
+    data = subprocess.check_output(["node", "-e", script], cwd=ROOT, timeout=30)
+    return {int(n): revisions for n, revisions in json.loads(data).items()}
 
 
 @cache

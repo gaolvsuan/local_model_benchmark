@@ -34,9 +34,9 @@ function mockBank(label){
     prompt:label+' read only',files:{'sample.txt':''},answer:{}};
   return {harness:[project,base],practical:[],vision:[]};
 }
-function controlJob(){
-  const j=job(7);
-  Object.assign(j,{groups:['control'],id:'bonus',suiteVersion:'harness-7-control-1-fixture',total:36,done:36});
+function controlJob(revision=2){
+  const j=job(revision+6);
+  Object.assign(j,{groups:['control'],id:'bonus-'+revision,suiteVersion:'harness-'+(revision+6)+'-control-'+revision+'-fixture',total:36,done:36});
   Object.assign(j.rows[0],{name:'Bonus model',total:36,done:36,score:50,practicalScore:75});
   Object.assign(j.rows[0].metrics.harness,{passed:18,groups:{control:{done:36,total:36,passed:18,practicalScore:75}},failures:{仿真:1}});
   return j;
@@ -51,7 +51,7 @@ function mockControlBank(){
 }
 async function mount(t,j,...others){
   const actions={},shell={},outcomes={},dialog={
-    dataset:{},showModal(){this.open=true},close(){this.open=false},addEventListener(){}
+    dataset:{},showModal(){this.open=true},close(){this.open=false},addEventListener(){},replaceChildren(){this.innerHTML=''}
   };
   const root={querySelector:s=>({'.b-shell':shell,dialog,'.b-outcomes':outcomes})[s],
     addEventListener:(event,fn)=>{actions[event]=fn},contains:()=>true,remove(){}};
@@ -60,7 +60,7 @@ async function mount(t,j,...others){
     {tool:'run_checks',step:14,round:5,ok:true,passed:true}],
     runtime:{passed:true,cases:4,engines:['V8']},responses:Array(5).fill('{}')}};
   const base={question:'example-base',model:'m',status:'ok',score:100};
-  const fixtures={state,bank:mockBank('current'),'bank/harness-v6':mockBank('v6'),'bank/harness-v5':mockBank('v5'),'bank/harness-legacy':{harness:mockBank('archived').harness}};
+  const fixtures={state,bank:mockBank('current'),'bank/harness-v7':mockBank('v7'),'bank/harness-v6':mockBank('v6'),'bank/harness-v5':mockBank('v5'),'bank/harness-legacy':{harness:mockBank('archived').harness}};
   if (j.openControl) {
     window.location={hash:'#control'};
     fixtures.bank.control=mockControlBank();
@@ -100,7 +100,7 @@ async function mount(t,j,...others){
   };
   return {shell,dialog,outcomes,actions,state,root,fixtures,downloads,requests,uploads,filenames,context,click,csv};
 }
-for(const v of [3,4,5,6,7])test('v'+v+' projects show the correct round access rules alongside runtime checks',async t=>{
+for(const v of [3,4,5,6,7,8])test('v'+v+' projects show the correct round access rules alongside runtime checks',async t=>{
   const j=job(v),{shell,dialog,outcomes,actions}=await mount(t,j);
   assert.match(shell.innerHTML,/端到端任务 · 72 题/);
   assert.match(shell.innerHTML,/data-group="project"/);
@@ -111,11 +111,18 @@ for(const v of [3,4,5,6,7])test('v'+v+' projects show the correct round access r
   assert.match(dialog.innerHTML,/执行引擎 <b>V8/);
   assert.match(dialog.innerHTML,/第 5 轮<\/small>\s*<small>步骤 14<\/small>\s*<span[^>]*>静态检查通过/);
   if(v>=5){
-    assert.ok(shell.innerHTML.includes((v<7?'旧版 ':'')+'v'+v+' · 全部分组'));
-    assert.doesNotMatch(shell.innerHTML,/旧版 v7/);
+    assert.ok(shell.innerHTML.includes((v<8?'旧版 ':'')+'v'+v+' · 全部分组'));
+    assert.doesNotMatch(shell.innerHTML,/旧版 v8/);
+    if(v===8){
+      for(const view of [shell,dialog]){
+        assert.match(view.innerHTML,/提前调用即使失败也违规.*相互依赖的编辑、编辑后读回和复检须分步/);
+        assert.match(view.innerHTML,/正确修改的文件比例.*未授权.*保留其他已完成阶段/);
+        assert.match(view.innerHTML,/最多 192 条工具记录/);
+      }
+    }else assert.doesNotMatch(shell.innerHTML+dialog.innerHTML,/提前调用即使失败也违规/);
     assert.match(shell.innerHTML,/5 题在末轮换用新输入/);
     assert.match(shell.innerHTML,/只读任务不提供写入或编辑工具/);
-    assert.match(dialog.innerHTML,v===7?/current round 5/:new RegExp('v'+v+' round 5'));
+    assert.match(dialog.innerHTML,v===8?/current round 5/:new RegExp('v'+v+' round 5'));
     assert.match(dialog.innerHTML,/除指定修改位置外，须保留原文格式/);
     assert.match(dialog.innerHTML,/只输出对象原文，不加 Markdown/);
     assert.doesNotMatch(dialog.innerHTML,/单行紧凑格式|archived round/);
@@ -141,8 +148,8 @@ for(const v of [3,4,5,6,7])test('v'+v+' projects show the correct round access r
   assert.doesNotMatch(outcomes.innerHTML,/harness-61/);
 });
 
-test('v7 falls back to question IDs when the bank fails and exports the triggering step',async t=>{
-  const j=job(7),{dialog,fixtures,click,actions,outcomes,downloads}=await mount(t,j);
+test('v8 falls back to question IDs when the bank fails and exports the triggering step',async t=>{
+  const j=job(8),{dialog,fixtures,click,actions,outcomes,downloads}=await mount(t,j);
   delete fixtures.bank;
   const [a,b]=fixtures['report/'+j.id].answers;
   Object.assign(a,{question:'harness-72#3',limitReason:'output',limitRound:4,limitStep:19,finishReason:'length'});
@@ -158,6 +165,41 @@ test('v7 falls back to question IDs when the bank fails and exports the triggeri
   const csv=await downloads[0].text();
   assert.match(csv,/"harness-72","多轮项目","3","44".*"output","4","19"/);
   assert.match(csv,/"harness-12","基础任务","2","43"/);
+});
+
+test('event overflow remains a retryable error in filters and per-trial exports',async t=>{
+  const j=job(8),{dialog,fixtures,actions,click,outcomes,downloads}=await mount(t,j);
+  const issue='工具记录超过 192 条';
+  fixtures['report/'+j.id].answers[0].failedAttempts=[{status:'error',error:issue}];
+  fixtures['report/'+j.id].answers.push({question:'harness-02#2',model:'m',trial:2,seed:43,status:'error',error:issue});
+  await click('answers',j.id,{model:'m'});
+  assert.match(dialog.innerHTML,/最多 192 条工具记录.*记为异常，可重试/);
+  assert.match(dialog.innerHTML,/工具记录超限（含重试前）/);
+  const filter=value=>actions.change({target:{dataset:{bChange:'answer-filter'},value}});
+  filter('error');
+  assert.ok(outcomes.innerHTML.includes(issue));
+  assert.doesNotMatch(outcomes.innerHTML,/达到调用次数上限|达到输出上限/);
+  filter('tool-limit');
+  assert.match(outcomes.innerHTML,/harness-61/);
+  assert.match(outcomes.innerHTML,/harness-02/);
+  assert.doesNotMatch(outcomes.innerHTML,/example-base/);
+  filter('zero');
+  assert.ok(!outcomes.innerHTML.includes(issue));
+  await click('trial-csv');
+  assert.match(await downloads.at(-1).text(),/"harness-02","基础任务","2","43","异常","","","","工具记录超过 192 条"/);
+});
+
+test('answer review rejects a report from another data source or task before showing responses',async t=>{
+  const j=job(8),{dialog,fixtures,click}=await mount(t,j);
+  const alert={scrollIntoView(){}};
+  dialog.querySelector=()=>alert;
+  for(const extra of [{demo:true},{job:{...j,demo:true}},{job:{...j,id:'other'}}]){
+    fixtures['report/'+j.id]={job:j,answers:[{model:'m',question:'harness-61',output:'foreign response'}],...extra};
+    alert.textContent='';
+    await click('answers',j.id,{model:'m'});
+    assert.match(alert.textContent,/报告来源或任务不一致/);
+    assert.doesNotMatch(dialog.innerHTML,/foreign response/);
+  }
 });
 
 function sample(mode,id='fixture'){
@@ -283,10 +325,10 @@ test('large reports export as gzip and both large JSON and gzip imports post raw
   }
   assert.deepEqual(uploads.map(r=>r.path),['/api/bench/import-gzip','/api/bench/import']);
 });
-test('v3–v7 keep scores and question banks separate for identical groups and model IDs',async t=>{
-  const {shell,dialog,actions}=await mount(t,job(7),job(6),job(5),job(4),job(3));
-  assert.match(shell.innerHTML,/Fixture 7/);
-  for(const v of [4,6,3,5,7,6]){
+test('v3–v8 keep scores and question banks separate for identical groups and model IDs',async t=>{
+  const {shell,dialog,actions,csv}=await mount(t,job(8),job(7),job(6),job(5),job(4),job(3));
+  assert.match(shell.innerHTML,/Fixture 8/);
+  for(const v of [4,6,3,5,7,8,7,6]){
     const option=[...shell.innerHTML.matchAll(/<option value="([^"]*)"[^>]*>/g)].find(m=>m[1].includes(job(v).suiteVersion));
     actions.change({target:{dataset:{bChange:'protocol'},value:option[1].replaceAll('&quot;','"')}});
     assert.deepEqual([...new Set(shell.innerHTML.match(/Fixture \d/g))],['Fixture '+v]);
@@ -294,7 +336,8 @@ test('v3–v7 keep scores and question banks separate for identical groups and m
     assert.match(shell.innerHTML,/68 个隐藏用例/);
     const target={dataset:{bAction:'answers',v:job(v).id,model:'m',group:'base'}};
     await actions.click({target:{closest:()=>target},stopPropagation(){}});
-    assert.match(dialog.innerHTML,v===7?/current read only/:v>=5?new RegExp('v'+v+' read only'):/archived read only/);
+    assert.match(dialog.innerHTML,v===8?/current read only/:v>=5?new RegExp('v'+v+' read only'):/archived read only/);
+    assert.deepEqual((await csv()).map(r=>r.专项版本),[job(v).suiteVersion]);
     assert.match(dialog.innerHTML,v>=5?/只读任务不提供写入或编辑工具/:/只读任务，禁止写入/);
     if(v<6)assert.doesNotMatch(shell.innerHTML+dialog.innerHTML,/实用均分|总体标准差|严格分按/);
   }
@@ -308,7 +351,9 @@ test('creating a task from an old leaderboard uses the current rules and six gro
   const controls={};
   root.querySelector=s=>controls[s]??={};
   await actions.click({target:{closest:()=>({dataset:{bAction:'start'}})},stopPropagation(){}});
-  assert.match(dialog.innerHTML,/DeepSeek Harness v7 端到端评测/);
+  assert.match(dialog.innerHTML,/通用 72 题<br><small>v8/);
+  assert.match(dialog.innerHTML,/提前调用即使失败也违规/);
+  assert.match(dialog.innerHTML,/最多 192 条工具记录/);
   assert.match(dialog.innerHTML,/5 题在末轮换用新输入/);
   assert.match(dialog.innerHTML,/只读任务不提供写入或编辑工具/);
   assert.match(dialog.innerHTML,/除指定修改位置外，须保留原文格式/);
@@ -323,11 +368,12 @@ test('creating a task from an old leaderboard uses the current rules and six gro
   assert.match(controls['[data-b-trial-note]'].textContent,/随机种子 42。/);
   assert.equal(controls['[data-b-group-count]'].textContent,'已选 6 组 · 每个模型 72 题 × 1 次，共 72 题次');
 });
-test('opening the current task library from an older leaderboard shows v7 rules and tasks',async t=>{
+test('opening the current task library from an older leaderboard shows v8 rules and tasks',async t=>{
   const {shell,actions}=await mount(t,job(4));
-  assert.match(shell.innerHTML,/查看 v7 任务/);
+  assert.match(shell.innerHTML,/查看 v8 任务/);
   await actions.click({target:{closest:()=>({dataset:{bAction:'category',v:''}})},stopPropagation(){}});
-  assert.match(shell.innerHTML,/DeepSeek Harness v7/);
+  assert.match(shell.innerHTML,/DeepSeek Harness v8/);
+  assert.match(shell.innerHTML,/最多 192 条工具记录/);
   assert.match(shell.innerHTML,/current round 5/);
   assert.doesNotMatch(shell.innerHTML,/archived round/);
   actions.change({target:{dataset:{bChange:'bank-group'},value:'base'}});
@@ -343,10 +389,10 @@ test('incomplete historical jobs distinguish recorded entries from graded attemp
   await actions.click({target:{closest:()=>({dataset:{bAction:'job',v:example.id}})},stopPropagation(){}});
   assert.match(dialog.innerHTML,/已记录 72\/72 · 已评分 69 · 待重试 3/);
 });
-test('import describes v4–v7 trace checks without guaranteeing report authenticity',async t=>{
+test('import describes v4–v8 trace checks without guaranteeing report authenticity',async t=>{
   const {dialog,actions}=await mount(t,job(5));
   await actions.click({target:{closest:()=>({dataset:{bAction:'import'}})},stopPropagation(){}});
-  assert.match(dialog.innerHTML,/Harness v4 至 v7.*成功记录.*轮次顺序/);
+  assert.match(dialog.innerHTML,/Harness v4 至 v8.*成功记录.*轮次顺序/);
   assert.match(dialog.innerHTML,/无法证明报告来源/);
 });
 for(const n of [1,3])test('Harness start uses '+n+' independent run(s), ignoring performance repeats',async t=>{
@@ -373,6 +419,7 @@ for(const n of [1,3])test('control bonus starts '+n+' isolated run(s) with the s
   assert.equal(dialog.innerHTML.match(/name="groups"/g).length,6);
   assert.match(dialog.innerHTML,/通用 72 题/);
   assert.match(dialog.innerHTML,/控制推导与仿真 · 加赛 12 题/);
+  assert.match(dialog.innerHTML,/加赛 v2 · 每题 3 轮/);
   const select=value=>{
     elements.harnessSuite.value=value;
     actions.change({target:{dataset:{bChange:'start-group'},value}});
@@ -400,6 +447,8 @@ test('offline bonus library shows each round and material without exposing answe
   assert.match(shell.innerHTML,/共 12 道/);
   assert.match(shell.innerHTML,/control-12 prompt 3/);
   assert.match(shell.innerHTML,/本轮必读 · sample-2.txt/);
+  assert.match(shell.innerHTML,/数值或布尔值/);
+  assert.match(shell.innerHTML,/最多调用模型 48 次.*最多 192 条工具记录/);
   assert.match(shell.innerHTML,/&lt;material 2&gt;/);
   assert.doesNotMatch(shell.innerHTML,/查看标准答案|private fixture|run_checks|harness-61|静态检查|单行紧凑/);
   const change=(bChange,value)=>actions.change({target:{dataset:{bChange},value}});
@@ -413,7 +462,7 @@ test('offline bonus library shows each round and material without exposing answe
   assert.match(shell.innerHTML,/共 12 道/);
 });
 test('bonus leaderboard, answer filters and CSV remain separate from general Harness for the same model',async t=>{
-  const j=controlJob(),{shell,dialog,actions,fixtures,click,csv,downloads,outcomes}=await mount(t,j,job(7));
+  const j=controlJob(),{shell,dialog,actions,fixtures,click,csv,downloads,outcomes}=await mount(t,j,job(8));
   fixtures.bank.control=mockControlBank();
   const a={question:'control-12#2',model:'m',status:'ok',score:0,practicalScore:60,failure:'仿真',scoreNote:'sample <3>',
     stages:[{label:'Fixture stage',score:0,max:40}],harness:{turns:6,events:[],responses:['first','second','last']},
@@ -421,8 +470,9 @@ test('bonus leaderboard, answer filters and CSV remain separate from general Har
   fixtures['report/'+j.id].answers=[a];
   const change=(bChange,value)=>actions.change({target:{dataset:{bChange},value}});
   assert.match(shell.innerHTML,/data-group="control"/);
-  assert.doesNotMatch(shell.innerHTML,/Fixture 7|data-group="base"|静态检查|运行验收|run_checks|修复题通过/);
+  assert.doesNotMatch(shell.innerHTML,/Fixture 8|data-group="base"|静态检查|运行验收|run_checks|修复题通过|旧版|提前调用/);
   const [row]=await csv();
+  assert.equal(row.专项版本,j.suiteVersion);
   assert.equal(row['控制推导与仿真 · 加赛 通过题数'],'18');
   assert.equal(row['控制推导与仿真 · 加赛 实用分'],'75');
   assert.ok(!('运行验收题数' in row)&&!('基础任务 总题数' in row));
@@ -443,15 +493,54 @@ test('bonus leaderboard, answer filters and CSV remain separate from general Har
   assert.match(outcomes.innerHTML,/control-12 prompt 3/);
   await click('trial-csv');
   assert.match(await downloads.at(-1).text(),/"control-12","控制推导与仿真 · 加赛","2","43".*Fixture stage 0\/40/);
-  const option=[...shell.innerHTML.matchAll(/<option value="([^"]*)"/g)].find(m=>m[1].includes('harness-7-fixture'));
+  const option=[...shell.innerHTML.matchAll(/<option value="([^"]*)"/g)].find(m=>m[1].includes('harness-8-fixture'));
   change('protocol',option[1].replaceAll('&quot;','"'));
-  assert.match(shell.innerHTML,/Fixture 7/);
+  assert.match(shell.innerHTML,/Fixture 8/);
   assert.doesNotMatch(shell.innerHTML,/Bonus model|data-group="control"/);
   const [general]=await csv();
   assert.equal(general['多轮项目 总题数'],'36');
   assert.ok(!('控制推导与仿真 · 加赛 总题数' in general));
   await click('page','history');
   assert.match(shell.innerHTML,/控制推导与仿真 · 加赛 · 12 题/);
+});
+test('control v1 and v2 use the matching prompts and distinct CSV labels alongside general v7 and v8',async t=>{
+  const current=controlJob(),old=controlJob(1);
+  const {shell,dialog,actions,fixtures,click,csv,downloads}=await mount(t,current,old,job(7),job(8));
+  for(const [record,bank] of [[current,fixtures.bank],[old,fixtures['bank/harness-v7']]]){
+    bank.control=mockControlBank();
+    bank.control[0].turns[0].prompt='prompt for '+record.id;
+    fixtures['report/'+record.id].answers=[{question:'control-01#3',model:'m',status:'ok',score:0,practicalScore:0}];
+  }
+  for(const record of [old,current,old]){
+    const option=[...shell.innerHTML.matchAll(/<option value="([^"]*)"/g)].find(m=>m[1].includes(record.suiteVersion));
+    actions.change({target:{dataset:{bChange:'protocol'},value:option[1].replaceAll('&quot;','"')}});
+    const rows=await csv();
+    assert.deepEqual(rows.map(row=>row.专项版本),[record.suiteVersion]);
+    assert.match(rows[0].任务分组,record===old?/^旧版加赛 v1 /:/^加赛 v2 /);
+    await click('answers',record.id,{model:'m',group:'control'});
+    assert.ok(dialog.innerHTML.includes('prompt for '+record.id));
+    assert.doesNotMatch(dialog.innerHTML,/current round|v7 round|private fixture|提前调用|未能读取/);
+    await click('trial-csv');
+    assert.ok((await downloads.at(-1).text()).includes(record.suiteVersion));
+  }
+});
+test('switching to demo uses a separate library and restores the real control library and filters on return',async t=>{
+  const {shell,click,fixtures,state,actions}=await mount(t,job(8));
+  fixtures.bank.control=mockControlBank();
+  fixtures['demo/state']={...state,demo:true,jobs:[]};
+  fixtures['demo/bank']={...mockBank('demo'),control:mockControlBank()};
+  fixtures['demo/bank'].control[0].turns[0].prompt='Demo-only material';
+  await click('category','',{library:'control'});
+  actions.change({target:{dataset:{bChange:'category'},value:'Topic 0'}});
+  assert.match(shell.innerHTML,/共 1 道/);
+  await click('demo');
+  await click('category','',{library:'control'});
+  assert.match(shell.innerHTML,/Demo-only material/);
+  assert.match(shell.innerHTML,/共 12 道/);
+  await click('demo');
+  assert.match(shell.innerHTML,/control-01 prompt 1/);
+  assert.match(shell.innerHTML,/共 1 道/);
+  assert.doesNotMatch(shell.innerHTML,/Demo-only material|模拟数据/);
 });
 test('portable preview can open directly on all twelve public control cases',async t=>{
   const {shell}=await mount(t,{...job(7),demo:true,openControl:true});
@@ -465,10 +554,13 @@ test('control answer review tolerates an unavailable bank and missing or constan
   delete fixtures.bank;
   fixtures['report/'+j.id].answers=[undefined,[null,null],[0,0],[-Number.MAX_VALUE,Number.MAX_VALUE]].map((values,i)=>({
     question:'control-0'+(i+1),model:'m',status:'ok',score:0,practicalScore:0,
+    harness:{turns:3,events:[],responses:['<first>','   ','last']},output:'last',
     controlTrace:values&&{field:'x',values,matches:[false,false]}}));
   await click('answers',j.id,{model:'m',group:'control'});
   assert.match(dialog.innerHTML,/按题号恢复分组/);
   assert.match(dialog.innerHTML,/全部样本缺失/);
+  assert.match(dialog.innerHTML,/&lt;first&gt;.*第 2 轮.*空白回复.*第 3 轮.*last/);
+  assert.doesNotMatch(dialog.innerHTML,/<first>|未收到回复|模型输出/);
   assert.doesNotMatch(dialog.innerHTML,/NaN|Infinity/);
   await click('trial-csv');
   assert.match(await downloads.at(-1).text(),/"control-01","控制推导与仿真 · 加赛"/);

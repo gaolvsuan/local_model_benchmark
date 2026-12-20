@@ -18,6 +18,7 @@ function distribution(values) {
 function requestFailure(a) {
   if (a.inputTruncated || /上下文|窗口|context length/i.test(a.error)) return '上下文不足';
   if (a.status==='timeout') return '请求超时';
+  if (/工具记录超过/.test(a.error)) return '工具记录超限';
   if (/工具调用格式/.test(a.error)) return '工具调用异常';
   if (/正文|输出/.test(a.error)) return '输出异常';
   return '引擎或接口异常';

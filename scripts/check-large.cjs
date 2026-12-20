@@ -9,6 +9,7 @@ const {service}=require('../src/api.cjs');
 const {describe}=require('../src/drivers.cjs');
 const {options,select}=require('../src/suite.cjs');
 const {supported}=require('../src/dsh.cjs');
+const {sampling}=require('../src/trials.cjs');
 const {create}=require('../src/reports.cjs');
 
 async function main(gzip) {
@@ -28,7 +29,8 @@ async function main(gzip) {
       for(const [i,q] of tasks.entries()) {
         const turns=q.turns?.length||1;
         const a={model:m.id,question:q.id,output:'{}',finishReason:'stop',tokens:20,inputTokens:50,
-          status:'ok',harness:{events:[],turns,...(q.turns&&{responses:Array(turns).fill('{}')})},
+          status:'ok',trial:q.trial,seed:sampling(q.trial).seed,
+          harness:{events:[],turns,...(q.turns&&{responses:Array(turns).fill('{}')})},
           telemetry:{session,startMs:i*600000,durationMs:600000,powerSource:'draw',samples}};
         yield (first?'':',')+JSON.stringify(a);
         first=false;
