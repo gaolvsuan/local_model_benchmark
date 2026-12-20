@@ -107,6 +107,7 @@ function energyMetrics(ok, total) {
     avgTempC: tempSamples ? measured(sumTemp / tempSamples) : null,
     coveragePct: timed && duration > 0 ? (complete ? 100 : Math.min(99.99, Math.round(covered * 10000 / duration) / 100)) : null,
     energyWh: enough ? measured(joules / 3600) : null,
+    energyTokens: eligible ? tokens : null,
     tokensPerJ: eligible ? measured(tokens / joules) : null,
     whPer1k: eligible ? measured(joules / 3.6 / tokens) : null,
   };

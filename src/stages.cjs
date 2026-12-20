@@ -3,7 +3,7 @@
 const {createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
 const {budget,toolNames,sequenceError,rulesFor,operations,verifyProject}=require('./projects.cjs');
-const {evidenceError}=require('./evidence.cjs');
+const {evidenceError,v7}=require('./evidence.cjs');
 
 // Only one complete fenced JSON document is a recoverable formatting error.
 // Do not extract snippets from prose or parse/re-serialize before grade(),
@@ -48,12 +48,71 @@ function validTrace(q,h,allowed,cut) {
   return !evidenceError(q,{...h,turns:h.turns+missing},allowed,budget(q)+missing);
 }
 
+// Only completed tool batches and replies are evidence. A token cutoff uses
+// one additional model call. A rejected attempt to exceed the call budget
+// does not. Neither can have a final answer or any later round.
+function prefixError(q,a) {
+  const h=a.harness,limit=budget(q),rounds=q.turns?.length||1;
+  if (!['length','max_tokens'].includes(a.finishReason) || a.output!=='' ||
+      !Array.isArray(h?.events) || !Number.isInteger(h.turns) || h.turns<1 || h.turns>limit)
+    return '截断记录缺少有效调用次数或包含最终答复';
+  const responses=q.turns?h.responses:(h.responses??[]);
+  if (!Array.isArray(responses) || responses.length>=rounds ||
+      responses.some(r=>typeof r!=='string' || r.length>32768)) return '截断前的回复轮次无效';
+  const output=a.limitReason==='output';
+  if (output) {
+    if (a.limitStep!==h.turns || a.limitRound!==responses.length+1)
+      return '输出上限与最后调用的步骤或轮次不一致';
+  } else if (a.limitReason!=='calls' || h.turns!==limit || a.limitStep!=null || a.limitRound!=null) {
+    return '调用上限必须用满整题预算且不得伪造输出截断位置';
+  }
+  const completed=h.turns-Number(output);
+  if (h.events.some(e=>!e || e.step>completed || e.round>responses.length+1) ||
+      new Set(h.events.map(e=>e.step)).size+responses.length!==completed)
+    return '截断前的工具步骤和已完成答复与调用次数不符';
+  // Supply only the missing turn count to the normal file-release and
+  // step validator. Keep the actual, unpadded transcript for scoring.
+  const missing=rounds-responses.length;
+  return evidenceError(q,{...h,turns:completed+missing},toolNames(q),limit+missing);
+}
+function operationsError(q,h) {
+  if (!v7(q) || !q.edits) return '';
+  return changes(q,h.events,[]) ? '' : '编辑或复检记录与文件不一致';
+}
+function cutoffError(q,a) {
+  if (!v7(q)) return '';
+  return prefixError(q,a) || operationsError(q,a.harness);
+}
+
+// Judge the order of work from the tool trace alone. In particular an
+// incorrect, missing or fenced reply can never restore lost process points.
+function processError(q,h,readSteps) {
+  const invalid=sequenceError(q,h);
+  if (invalid || !v7(q)) return invalid;
+  const lastRead=Math.max(...readSteps);
+  let writes=0;
+  const attempts=new Map();
+  for (const e of h.events) {
+    if (e.tool==='write_json' && (++writes>1 || (e.ok && e.step<=lastRead))) return '写入顺序错误';
+    if (e.tool!=='edit_file') continue;
+    if (q.group==='project') {
+      const count=(attempts.get(e.round)||0)+1;
+      attempts.set(e.round,count);
+      if (count>q.edits.filter(edit=>edit.round===e.round).length) return '未按轮次限制编辑';
+    }
+    if (e.ok && e.step<=(q.turns?readSteps[e.round-1]:lastRead)) return '编辑前未读完材料';
+  }
+  return '';
+}
+
 // Compute patch credit from the actual edited files, including partial work
 // on a multi-file change. A forged edit or diagnostic invalidates the trace.
 function changes(q,events,readSteps,validate) {
   const files=new Map(Object.entries(q.files)),rules=rulesFor(q);
   const op=operations(files,rules,createHash);
   const edited=new Set();
+  const counts=new Map();
+  if (v7(q)) for (const e of events) counts.set(e.step,(counts.get(e.step)||0)+1);
   let last=0,checked=0;
   for (const e of events) {
     if (!e.ok) continue;
@@ -65,7 +124,7 @@ function changes(q,events,readSteps,validate) {
     if (e.tool==='run_checks') {
       const result=op.run_checks();
       if (e.passed!==result.passed || !isDeepStrictEqual(e.failures,result.failures)) return null;
-      if (result.passed) checked=e.step;
+      if (result.passed && (!v7(q) || counts.get(e.step)===1)) checked=e.step;
     }
   }
   const paths=Object.keys(rules);
@@ -76,18 +135,19 @@ function changes(q,events,readSteps,validate) {
   return {fraction:correct.length/paths.length,passed:complete && (!runtime || runtime.passed),runtime};
 }
 
-// Called only for v6, after the original binary task grade was recomputed.
+// Called from v6 onward, after the original binary task grade was recomputed.
 // The two scores are separate. Partial credit never changes the strict pass.
 function assess(q,a,grade,validate) {
   const {stages,process,delivery,patch,check,replies}=plan(q);
   const result=failure=>({practicalScore:stages.reduce((sum,s)=>sum+s.score,0),stages,failure});
+  const h=a.harness,allowed=toolNames(q),cut=['length','max_tokens'].includes(a.finishReason);
+  if (cut && v7(q) && prefixError(q,a)) return result('轨迹异常');
   if (a.score===100) {
     for (const s of stages) s.score=s.max;
     return result('');
   }
-  const h=a.harness,allowed=toolNames(q),cut=['length','max_tokens'].includes(a.finishReason);
   let failure=cut?(a.limitReason==='calls'?'调用上限':'输出上限'):'';
-  if (!validTrace(q,h,allowed,cut)) return result(failure || '轨迹异常');
+  if (!(cut && v7(q)) && !validTrace(q,h,allowed,cut)) return result(failure || '轨迹异常');
   if (q.turns && h.responses.length===replies.length && h.responses.at(-1)!==a.output)
     return result('交卷不一致');
   const events=h.events;
@@ -96,7 +156,7 @@ function assess(q,a,grade,validate) {
     events.find(e=>e.ok && e.tool==='read_file' && e.path===p && e.round===i+1)?.step ?? Infinity)));
   const work=q.edits && changes(q,events,readSteps,validate);
   if (q.edits && !work) return result('轨迹异常');
-  const order=sequenceError(q,h);
+  const order=processError(q,h,readSteps);
   if (order) failure ||= /权限|未授权|未开放|不允许/.test(order)?'工具权限':'工具顺序';
   else if (!readSteps.every(Number.isFinite)) failure ||= '缺少材料';
   else process.score=process.max;
@@ -129,13 +189,13 @@ function assess(q,a,grade,validate) {
       catch { failure ||= '输出格式'; }
     }
   }
-  // Full practical recovery is for wrappers alone. Confirm all the strict
-  // project constraints once more, this time with only those fences removed.
-  if (!failure && (!formatted || (q.group && verifyProject(q,h,(task,s)=>grade(task,unwrap(s)))))) {
+  // Preserve the v6 fallback for archived jobs only. V7 checks tool order
+  // before scoring replies and never changes process credit afterwards.
+  if (!v7(q) && !failure && (!formatted || (q.group && verifyProject(q,h,(task,s)=>grade(task,unwrap(s)))))) {
     process.score=0;
     failure='工具流程';
   }
   return result(failure || '输出格式');
 }
 
-module.exports={assess};
+module.exports={assess,cutoffError,operationsError};

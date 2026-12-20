@@ -5,6 +5,7 @@
 const current=q=>!q.legacyHarness && !q.harnessV3;
 const modern=q=>current(q) && !q.harnessV4;
 const staged=q=>modern(q) && !q.harnessV5;
+const v7=q=>staged(q) && !q.harnessV6;
 const eventLimit=q=>staged(q)?192:64;
 const numbered=q=>!!q.group || (q.category==='harness' && current(q));
 function releases(q) {
@@ -81,4 +82,4 @@ function evidenceError(q,h,allowed,limit,importing=false) {
   return '';
 }
 
-module.exports={current,modern,staged,eventLimit,numbered,releases,evidenceError};
+module.exports={current,modern,staged,v7,eventLimit,numbered,releases,evidenceError};

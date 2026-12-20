@@ -1,6 +1,6 @@
 'use strict';
 const { InputError, UnsupportedContext, ensure, version, versions, bankFor, profiles, categories, options, prompt,
-  evaluateAnswer, select, summarize } = require('./suite.cjs');
+  evaluateAnswer, select, summarize, sha } = require('./suite.cjs');
 const { tokenFields } = require('./usage.cjs');
 const { create, importedReport } = require('./reports.cjs');
 const { completion } = require('./drivers.cjs');
@@ -12,7 +12,7 @@ const dsh = require('./dsh.cjs');
 // Do not modify the tasks used for scoring or append v5 rules to old reports.
 function displayBank(v) {
   const source=bankFor(v);
-  if (v && v!==version && v!=='harness-v5') return source;
+  if (v && v!==version && v!=='harness-v5' && v!=='harness-v6') return source;
   return {...source,harness:source.harness.map(q=>{
     const prompts=dsh.promptsFor(q);
     return {...q,prompt:prompts[0],...(q.turns&&{turns:q.turns.map((t,i)=>({...t,prompt:prompts[i]}))})};
@@ -22,6 +22,13 @@ function displayBank(v) {
 const message = error => error instanceof InputError || error?.name === 'Notice'
   ? error.message : '本机服务或存储异常，请检查模型日志及磁盘空间';
 
+function interrupted(job) {
+  job.status='incomplete';
+  job.error='任务因存储异常已停止，进度以已保存的答卷为准。请检查磁盘空间和写入权限后重试。';
+  for (const row of job.rows) if (row.status==='running') row.status='incomplete';
+  return job;
+}
+
 class Runner {
   constructor(driver, store, infer = completion, harness = dsh) {
     this.harness = harness;
@@ -30,23 +37,58 @@ class Runner {
     this.infer = infer;
     this.current = null;
     this.pending = false;
+    this.failedWrite = null;
     this.closing = false;
   }
   get busy() { return this.pending || !!this.current; }
+  // A persistent disk error may also prevent the terminal status write.
+  // Only the runner that stopped can release its own persisted lease.
+  recoverWrite() {
+    if (!this.failedWrite || this.current) return;
+    try {
+      this.store.releaseInterrupted(this.failedWrite,interrupted);
+      this.failedWrite=null;
+    } catch {
+      // Leave the marker in place until a later refresh or retry can save.
+    }
+  }
+  visible(job) {
+    return job.id===this.failedWrite && job.status==='running' ? interrupted(job) : job;
+  }
   async state() {
     const { gpu, detected, hardware } = this.current?.machine ?? await this.driver.inspect();
+    this.recoverWrite();
     return { gpu, detected, hardware, version, versions, profiles, categories, integrated: this.driver.integrated,
       models: this.driver.models(), active: this.current?.job.id || null, live: this.current?.monitor?.live() ?? null,
-      jobs: this.store.jobs(), dsh:this.harness.detectDSH() };
+      jobs: this.store.jobs().map(job=>this.visible(job)), dsh:this.harness.detectDSH() };
   }
   async request(method, route, body) {
     if (method === 'GET') {
       if (route === 'state') return this.state();
       if (route === 'bank') return displayBank();
       if (route.startsWith('bank/')) return displayBank(route.slice(5));
-      if (route.startsWith('report/')) return this.store.report(route.slice(7));
+      if (route.startsWith('report/') || route.startsWith('report-model/')) {
+        this.recoverWrite();
+        const single=route.startsWith('report-model/');
+        const parts=route.split('/');
+        ensure(parts.length===(single?3:2),'报告路径无效',404);
+        const data=this.store.report(parts[1],parts[2]);
+        const job=this.visible(data.job);
+        if (single) {
+          // Bind the slice to its original batch, even after cross-machine
+          // import, so a later complete copy can replace this exact slice.
+          const hex=sha(['model-report',job.sourceId||job.id,parts[2]]);
+          job.id=job.sourceId=[hex.slice(0,8),hex.slice(8,12),'8'+hex.slice(13,16),
+            '8'+hex.slice(17,20),hex.slice(20,32)].join('-');
+          if (['cancelled','incomplete'].includes(job.status) && job.rows[0].status==='completed')
+            job.status='completed';
+        }
+        return data;
+      }
     }
     ensure(method === 'POST', '未知的评测接口', 404);
+    this.recoverWrite();
+    ensure(!this.failedWrite,'存储仍不可用，请检查磁盘空间和写入权限后重试',503);
     if (route === 'import') {
       const { job, answers } = importedReport(body);
       const previous = this.store.jobs().find(j => (j.sourceId || j.id) === job.sourceId);
@@ -60,7 +102,7 @@ class Runner {
         job.id = previous.id;
       }
       this.store.save(job, answers);
-      return { id: job.id };
+      return { id: job.id, profile:job.profile, mode:job.mode };
     }
     if (route === 'start' || route === 'resume' || route === 'retry') return this.launch(route, body);
     if (route === 'pause' || route === 'cancel') {
@@ -123,7 +165,8 @@ class Runner {
       run.promise = this.work(run, answers).catch(error => {
         job.status = 'incomplete';
         job.error = message(error);
-        try { this.store.save(job); } catch { console.error('评测记录未能持久化，请检查磁盘。'); }
+        for (const row of job.rows) if (row.status==='running') row.status='incomplete';
+        try { this.store.save(job); } catch { this.failedWrite=job.id; }
       }).finally(() => { this.current = null; });
       return { id: job.id };
     } finally { this.pending = false; }
@@ -139,6 +182,7 @@ class Runner {
   async shutdown() {
     this.closing = true;
     await this.interrupt();
+    this.recoverWrite();
   }
   async work(run, answers) {
     const { job, controller } = run;
@@ -151,11 +195,24 @@ class Runner {
       if (!list.size) row.metrics = {};
       row.status = 'running';
       delete row.error;
-      const save = a => {
-        list.set(a.question, a);
-        summarize(row, [...list.values()], job);
-        job.done = job.rows.reduce((sum, r) => sum + r.done, 0);
-        this.store.save(job, [a]);
+      const save = (...records) => {
+        // A failed INSERT (including the last retry) must not leak a score,
+        // progress or a completion flag into the next summary-only save.
+        const next=new Map(list);
+        for (const a of records) next.set(a.question,a);
+        const pending=structuredClone(row);
+        summarize(pending,[...next.values()],job);
+        const rows=job.rows.map(r=>r===row?pending:r);
+        const done=rows.reduce((sum,r)=>sum+r.done,0);
+        try {
+          this.store.save({...job,rows,done},records);
+        } catch {
+          run.stop='incomplete';
+          throw new InputError('答卷保存失败，已停止评测。请检查磁盘后重试未保存的题次。',500);
+        }
+        for (const a of records) list.set(a.question,a);
+        Object.assign(row,pending);
+        job.done=done;
       };
       if (context) summarize(row,[...list.values()],job);
       this.store.save(job);
@@ -164,6 +221,15 @@ class Runner {
         const group = context ? tasks.filter(q => q.ctxTarget === ctx) : tasks;
         const todo = group.filter(q => !['ok','unsupported'].includes(list.get(q.id)?.status));
         if (!todo.length) continue;
+        const skipTier=error=>save(...todo.map(q=>({model:row.model,question:q.id,
+          status:'unsupported',output:'',error,score:null,contextVerified:false})));
+        // A previous release could persist only part of a skipped tier.
+        // Complete its original decision without mixing in measured answers.
+        const skipped=context && group.map(q=>list.get(q.id)).find(a=>a?.status==='unsupported');
+        if (skipped) {
+          skipTier(skipped.error);
+          continue;
+        }
         const active = context ? { ...job,ctx } : job;
         const prior = group.map(q => list.get(q.id)).find(a => a?.status === 'ok');
         const monitor = run.monitor = new Monitor(this.driver,active,row);
@@ -172,8 +238,7 @@ class Runner {
         } catch (e) {
           if (controller.signal.aborted) break;
           if (context && e instanceof UnsupportedContext && !prior && !todo.some(q => list.has(q.id))) {
-            for (const q of todo) save({ model:row.model, question:q.id, status:'unsupported',
-              output:'', error:e.message, score:null, contextVerified:false });
+            skipTier(e.message);
           } else {
             row.error = e.name === 'TimeoutError' ? '预热请求超时' : message(e);
             break;
@@ -185,7 +250,7 @@ class Runner {
         }
       }
       row.status = list.size === tasks.length && [...list.values()].every(a => ['ok','unsupported'].includes(a.status))
-        ? 'completed' : run.stop ? 'waiting' : 'incomplete';
+        ? 'completed' : run.stop && run.stop!=='incomplete' ? 'waiting' : 'incomplete';
       this.store.save(job);
     }
     job.status = run.stop || (job.rows.every(r => r.status === 'completed') ? 'completed' : 'incomplete');

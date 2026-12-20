@@ -91,8 +91,8 @@ test('v6 Harness separates server input clipping, model output clipping and the 
   assert.deepEqual(finishFields({},steps,false),{inputTruncated:true,finishReason:'stop'});
   const output=[];
   await exchangeStep(output,null,()=>stream({choices:[{finish_reason:'length'}]}));
-  assert.deepEqual(finishFields({},output,false),{inputTruncated:false,finishReason:'length',limitReason:'output'});
-  assert.deepEqual(finishFields({},output,true),{inputTruncated:false,finishReason:'length',limitReason:'calls'});
+  assert.deepEqual(finishFields({harnessV6:true},output,false),{inputTruncated:false,finishReason:'length',limitReason:'output'});
+  assert.deepEqual(finishFields({harnessV6:true},output,true),{inputTruncated:false,finishReason:'length',limitReason:'calls'});
 });
 
 test('v6 counters can switch aliases, keep timing fallbacks and preserve measured zeroes',async()=>{

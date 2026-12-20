@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { ensure } = require('./suite.cjs');
 const { tokenUsage } = require('./usage.cjs');
+const { energyMetrics } = require('./energy.cjs');
 
 // One durable transaction per answer. A second copy may read this database,
 // but cannot run another batch against the same model library.
@@ -44,27 +45,55 @@ class Store {
   // Backfill only the in-memory view of old results. Keep their saved grades intact.
   withUsage(job, answers) {
     for (const row of job.rows) {
-      if (row.metrics.usage || !row.done) continue;
+      const recoverEnergy=job.mode==='performance' && row.metrics.tokensPerJ>0 &&
+        !Object.hasOwn(row.metrics,'energyTokens');
+      if (!row.done || (row.metrics.usage && !recoverEnergy)) continue;
       const key = job.id + '/' + row.model;
       if (!this.usageCache.has(key)) {
         const records = answers ? answers.filter(a => a.model === row.model) :
           this.readUsage.all(job.id, row.model).map(v => JSON.parse(v.payload));
-        this.usageCache.set(key, tokenUsage(records));
+        const view={usage:tokenUsage(records)};
+        if (recoverEnergy) {
+          const measured=energyMetrics(records.filter(a=>a.status==='ok'),row.total);
+          view.energyTokens=measured.tokensPerJ===row.metrics.tokensPerJ ? measured.energyTokens : null;
+        }
+        this.usageCache.set(key,view);
       }
-      row.metrics.usage = this.usageCache.get(key);
+      const view=this.usageCache.get(key);
+      row.metrics.usage ??= view.usage;
+      if (recoverEnergy && view.energyTokens!=null) row.metrics.energyTokens=view.energyTokens;
     }
     return job;
   }
   jobs() {
     return this.db.prepare('SELECT summary FROM batch ORDER BY rowid DESC').all().map(r => this.withUsage(JSON.parse(r.summary)));
   }
-  report(id) {
+  report(id,model) {
     ensure(typeof id === 'string', '任务编号无效');
     const data = this.db.prepare('SELECT summary FROM batch WHERE id=?').get(id);
     ensure(data, '任务不存在', 404);
-    const answers = this.db.prepare('SELECT payload FROM answer WHERE batch=? ORDER BY rowid').all(id)
-      .map(r => JSON.parse(r.payload));
-    return { job: this.withUsage(JSON.parse(data.summary), answers), answers };
+    const job=JSON.parse(data.summary);
+    const single=model!==undefined;
+    if (single) {
+      const row=job.rows.find(r=>r.model===model);
+      ensure(row && job.rows.length>1,'请选择多模型任务中的一个模型',404);
+      job.rows=[row];
+      job.total=row.total;
+      job.done=row.done;
+    }
+    // A per-model download should never parse or serialize the other models.
+    const records=single ? this.db.prepare('SELECT payload FROM answer WHERE batch=? AND model=? ORDER BY rowid').all(id,model)
+      : this.db.prepare('SELECT payload FROM answer WHERE batch=? ORDER BY rowid').all(id);
+    const answers=records.map(r=>JSON.parse(r.payload));
+    return { job: this.withUsage(job, answers), answers };
+  }
+  releaseInterrupted(id,mark) {
+    const row=this.db.prepare('SELECT summary FROM batch WHERE id=? AND owner=?').get(id,process.pid);
+    if (!row) return;
+    const job=mark(JSON.parse(row.summary));
+    const released=this.db.prepare('UPDATE batch SET summary=?,owner=NULL WHERE id=? AND owner=? AND summary=?')
+      .run(JSON.stringify(job),id,process.pid,row.summary);
+    ensure(released.changes===1,'任务状态恢复失败',500);
   }
   save(job, answers = []) {
     ensure(!job.demo && job.source !== 'demo' && !job.id.startsWith('demo-'), '不能保存演示任务');
@@ -74,13 +103,17 @@ class Store {
       const other = this.db.prepare('SELECT id,owner FROM batch WHERE owner IS NOT NULL').get();
       ensure(!other || (!owner && other.id !== job.id) || (other.id === job.id && other.owner === process.pid),
         '另一进程正在评测，请先在原窗口停止', 409);
-      this.put.run(job.id, JSON.stringify(job), owner);
+      ensure(this.put.run(job.id, JSON.stringify(job), owner).changes===1,'任务状态保存失败',500);
       for (const a of answers) {
-        this.writeAnswer.run(job.id, a.model, a.question, JSON.stringify(a));
+        ensure(this.writeAnswer.run(job.id, a.model, a.question, JSON.stringify(a)).changes===1,'答卷保存失败',500);
         this.usageCache.delete(job.id + '/' + a.model);
       }
       this.db.exec('COMMIT');
-    } catch (e) { this.db.exec('ROLLBACK'); throw e; }
+    } catch (e) {
+      // SQLite may already have rolled back the transaction (e.g. disk full).
+      try { this.db.exec('ROLLBACK'); } catch {}
+      throw e;
+    }
   }
   close() { this.db.close(); }
 }

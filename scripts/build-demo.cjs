@@ -37,7 +37,9 @@ function buildDemo() {
     data['/api/bench/'+key] = demoRequest(key);
   }
   const embedded = JSON.stringify(data).replaceAll('<','\\u003c');
-  const script = read('web/bench.js') + '\n(' + openDemo.toString() + ')(' + embedded + ');';
+  // Offline packages never need the raw upload API or a session token.
+  const ui = read('web/bench.js').replace(/  \/\/ BEGIN report upload[\s\S]*?  \/\/ END report upload/, '');
+  const script = ui + '\n(' + openDemo.toString() + ')(' + embedded + ');';
   const page = read('web/index.html')
     .replace('<meta name="session" content="__SESSION__">',
       '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; connect-src \'none\'; base-uri \'none\'">')

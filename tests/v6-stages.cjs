@@ -8,7 +8,7 @@ const {assess}=require('../src/stages.cjs');
 const ok='{"value":3}';
 const quote=s=>'```json\n'+s+'\n```';
 const read=(path='in',step=1,round=1)=>({path,step,round,tool:'read_file',ok:true});
-const base={id:'stage-unit',category:'harness',type:'json',prompt:'',answer:{value:3},
+const base={id:'stage-unit',harnessV6:true,category:'harness',type:'json',prompt:'',answer:{value:3},
   requiredReads:['in'],files:{in:'3',other:'4'}};
 const record=(events,output=ok,props={})=>({
   status:'ok',score:0,output,finishReason:'stop',harness:{events,turns:(events.at(-1)?.step??0)+1},...props,

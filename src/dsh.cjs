@@ -13,8 +13,9 @@ const { ensure, settings } = require('./suite.cjs');
 const { tokenUsage,updateSnapshot,truncatedInput } = require('./usage.cjs');
 const { reportedTokens } = require('./drivers.cjs');
 const { operations, fingerprint, rulesFor, budget, toolNames } = require('./projects.cjs');
-const { releases,numbered,modern,staged,eventLimit } = require('./evidence.cjs');
+const { releases,numbered,modern,staged,eventLimit,v7 } = require('./evidence.cjs');
 const { sampling } = require('./trials.cjs');
+const { cutoffError } = require('./stages.cjs');
 
 const supported = '0.3.0-rc.4';
 const root = path.join(os.homedir(),'AppData/Local/Programs/DeepSeek Harness');
@@ -312,6 +313,7 @@ async function exchangeStep(steps,onUsage,send) {
     try { packet=JSON.parse(text); }
     catch (e) { if (response.ok) throw e; return; }
     if (!packet) return;
+    if (packet.error) step.providerError=true;
     step.inputTruncated ||= truncatedInput(packet);
     step.outputLimit ||= ['length','max_tokens'].includes(packet.choices?.[0]?.finish_reason);
     step.truncated ||= packet.truncated===true || step.outputLimit;
@@ -390,11 +392,30 @@ function readEvents(stdout,turns,overLimit=false,q={}) {
     if (packet.type==='final') final=packet;
   }
   const harness={turns,events,...(q.turns && {responses})};
-  if (overLimit) return {output:'',harness};
+  if (overLimit) {
+    if (v7(q)) ensure(!calls.size,'截断前的工具记录不完整');
+    return {output:'',harness};
+  }
   ensure(!calls.size && final?.reason?.kind==='completed' && typeof final.text==='string' &&
     final.text.length<=32768 && turns>0,'Harness 没有完成任务');
   if (q.turns) ensure(responses.length===q.turns.length && final.text===responses.at(-1),'多轮对话未完整交卷');
   return {output:final.text,harness};
+}
+// A v7 limit is known to the relay before the CLI exits. A failing client
+// alone is never evidence of a limit. Discard only the unfinished reply.
+function limitedRecord(q,steps,stdout,reason) {
+  const turns=steps.length,output=reason==='output';
+  const cut=steps.findIndex(s=>s.outputLimit);
+  ensure(v7(q) && (output ? cut>=0 && cut===turns-1 : reason==='calls' && cut<0),
+    'Harness 上限与实际调用记录不符');
+  const record={...readEvents(stdout,turns,true,q),...finishFields(q,steps,!output)};
+  if (output) {
+    record.limitStep=turns;
+    record.limitRound=(record.harness.responses?.length||0)+1;
+  }
+  const issue=cutoffError(q,record);
+  ensure(!issue,issue);
+  return record;
 }
 async function runHarness(endpoint,engine,job,q,signal,onUsage,exchange=localRequest,diagnostic) {
   ensure(detectDSH().available && job.dshVersion===supported,'未找到匹配版本的 DeepSeek Harness');
@@ -403,12 +424,13 @@ async function runHarness(endpoint,engine,job,q,signal,onUsage,exchange=localReq
   const home=fs.mkdtempSync(path.join(os.tmpdir(),'luma-dsh-'));
   const ctrl=new AbortController();
   const stop=AbortSignal.any([signal,ctrl.signal]);
-  let relayError,overLimit=false,child;
+  let relayError,overLimit=false,cutOutput=false,child;
   const server=http.createServer(async (req,res)=>{
     try {
       if (req.url!=='/v1/chat/completions'||req.method!=='POST'||req.headers.authorization!=='Bearer '+key) {
         res.writeHead(403).end(); return;
       }
+      if (cutOutput) { res.writeHead(400).end(); return; }
       if (steps.length>=budget(q)) { overLimit=true; res.writeHead(400).end(); return; }
       const request=JSON.parse(await bounded(req,4194304));
       ensure(request.model==='local-bench' && Array.isArray(request.messages),'Harness 模型路由无效');
@@ -418,6 +440,16 @@ async function runHarness(endpoint,engine,job,q,signal,onUsage,exchange=localReq
       if (engine==='strata') body.reasoning_effort='off';
       else body.chat_template_kwargs={enable_thinking:false};
       const {type,bytes}=await exchangeStep(steps,onUsage,()=>exchange(endpoint,body,stop));
+      if (v7(q)) {
+        ensure(!steps.at(-1).providerError,'Harness 推理服务返回异常');
+        if (steps.at(-1).outputLimit) {
+          // The response has already been metered. Never let DSH execute
+          // partially generated tool arguments or advance to another turn.
+          cutOutput=true;
+          res.writeHead(400).end();
+          return;
+        }
+      }
       res.writeHead(200,{'Content-Type':type}).end(bytes);
     } catch (e) {
       relayError=e;
@@ -449,6 +481,11 @@ async function runHarness(endpoint,engine,job,q,signal,onUsage,exchange=localReq
     signal.throwIfAborted();
     diagnostic?.({code,stdout,stderr});
     if (relayError) throw relayError;
+    if (v7(q) && (cutOutput || overLimit)) {
+      ensure(code===0 || code===1,'Harness 任务退出异常');
+      return {...limitedRecord(q,steps,stdout,cutOutput?'output':'calls'),...rollup(steps),
+        elapsedMs:performance.now()-start};
+    }
     if (staged(q) && code!==0 && !overLimit) {
       // Classify locally. Never expose stderr, model text or credentials.
       ensure(!steps.some(s=>s.inputTruncated) && !/context (?:length|window)|too many tokens|context_length_exceeded/i.test(stderr),
@@ -469,4 +506,4 @@ async function runHarness(endpoint,engine,job,q,signal,onUsage,exchange=localReq
   }
 }
 module.exports={detectDSH,runHarness,readEvents,rollup,makeProfile,supported,installTools,toolFrames,
-  promptsFor,harnessInput,visibleTools,exchangeStep,finishFields};
+  promptsFor,harnessInput,visibleTools,exchangeStep,finishFields,limitedRecord};

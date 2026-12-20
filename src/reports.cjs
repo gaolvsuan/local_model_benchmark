@@ -3,7 +3,8 @@ const { randomUUID } = require('node:crypto');
 const { readTelemetry, validateWindows } = require('./energy.cjs');
 const { tokenFields } = require('./usage.cjs');
 const { budget,toolNames } = require('./projects.cjs');
-const { current,numbered,staged,evidenceError,eventLimit } = require('./evidence.cjs');
+const { current,numbered,staged,v7,evidenceError,eventLimit } = require('./evidence.cjs');
+const {cutoffError,operationsError}=require('./stages.cjs');
 const { sampling } = require('./trials.cjs');
 const { options, version, versions, legacyVersion, ensure, evaluateAnswer, summarize, select, detect } = require('./suite.cjs');
 
@@ -33,7 +34,7 @@ function importedReport(data) {
   ensure(raw && versions.includes(raw.version) && ['completed', 'incomplete', 'cancelled'].includes(raw.status),
     '只可导入已支持题库版本的已结束评测');
   const config = options(raw,true);
-  if (config.mode==='harness' && config.suiteVersion.startsWith('harness-6-'))
+  if (config.mode==='harness' && /^harness-[67]-/.test(config.suiteVersion))
     ensure(raw.repeats===config.repeats,'缺少独立测试次数');
   ensure(raw.suiteVersion === config.suiteVersion && (!config.suiteVersion || raw.version === version),
     '专项题库版本不匹配');
@@ -82,8 +83,19 @@ function importedReport(data) {
       ensure(a.limitReason==null || (['calls','output'].includes(a.limitReason) &&
         ['length','max_tokens'].includes(clean.finishReason)), '调用上限标记无效');
       if (a.limitReason) clean.limitReason=a.limitReason;
+      if (v7(q)) {
+        const cut=['length','max_tokens'].includes(clean.finishReason);
+        ensure(!cut || (clean.limitReason && a.harness), '截断记录缺少原因或工具轨迹');
+        if (clean.limitReason==='output') {
+          ensure(Number.isSafeInteger(a.limitStep) && Number.isSafeInteger(a.limitRound),'缺少输出截断位置');
+          clean.limitStep=a.limitStep;
+          clean.limitRound=a.limitRound;
+        } else ensure(a.limitStep==null && a.limitRound==null,'只有输出上限才能记录截断位置');
+      }
     }
-    if (q.category==='harness' && a.status==='ok') {
+    // A response may have a complete tool log but be unscorable (e.g.
+    // clipped input). Preserve and sanitize that log on every round trip.
+    if (q.category==='harness' && (a.status==='ok' || a.harness!=null)) {
       const h=a.harness;
       ensure(h && Number.isInteger(h.turns) && h.turns>0 && h.turns<=budget(q) &&
         Array.isArray(h.events) && h.events.length<=eventLimit(q),'Harness 运行轨迹无效');
@@ -119,12 +131,22 @@ function importedReport(data) {
         ensure(Array.isArray(h.responses) && h.responses.length<=q.turns.length &&
           h.responses.every(s=>typeof s==='string' && s.length<=32768),'多轮回复无效');
         clean.harness.responses=h.responses;
+      } else if (v7(q)) {
+        ensure(h.responses==null || (Array.isArray(h.responses) && !h.responses.length),
+          '单轮记录不能含额外回复');
       }
       // Empty or truncated answers can be genuine zeroes. Never promote an
       // impossible transcript to a completed attempt with a positive score.
-      if (current(q) && h.events.length && !['length','max_tokens'].includes(clean.finishReason)) {
-        const issue=evidenceError(q,clean.harness,toolNames(q),budget(q),true);
+      const cut=['length','max_tokens'].includes(clean.finishReason);
+      if (v7(q) && cut) {
+        const issue=cutoffError(q,clean);
         ensure(!issue,issue);
+      } else if (current(q) && (h.events.length || v7(q)) && !cut) {
+        const issue=evidenceError(q,clean.harness,toolNames(q),budget(q),true) ||
+          (v7(q) && operationsError(q,clean.harness));
+        ensure(!issue,issue);
+        if (v7(q) && q.turns) ensure(clean.harness.responses.length===q.turns.length,
+          '未截断的记录缺少对话轮次');
       }
     }
     if (q.ctxTarget) {
@@ -139,6 +161,9 @@ function importedReport(data) {
       } else {
         clean.runtime = runtime(a.runtime);
         const key = raw.source === 'luma' ? 'ctx' : 'requestedCtx';
+        for (const field of ['ctx','requestedCtx']) {
+          ensure(a.runtime?.[field]==null || a.runtime[field]===q.ctxTarget, '运行参数与专项档位不匹配');
+        }
         ensure(clean.runtime[key] === q.ctxTarget && (q.ctxTarget < 1048576 || (raw.source === 'luma' &&
           models.find(m=>m.id===a.model).engine==='llama' && clean.runtime.ngl>0)),
           '运行参数与专项档位不匹配');
@@ -174,7 +199,9 @@ function importedReport(data) {
     row.metrics = pick(source.metrics, ['loadMs', 'vramMiB', 'ramMiB', 'gpuPct']);
     row.runtime = runtime(source.runtime);
     ensure(row.metrics.gpuPct == null || row.metrics.gpuPct <= 100, 'GPU 利用率异常');
-    ensure(row.runtime.ctx == null || row.runtime.ctx === job.ctx, '实测上下文与任务配置不匹配');
+    for (const field of ['ctx','requestedCtx']) {
+      ensure(source.runtime?.[field]==null || source.runtime[field]===job.ctx, '实测上下文与任务配置不匹配');
+    }
     row.error = label(source.error);
     const list = answers.filter(a => a.model === row.model);
     if (job.mode === 'context') {

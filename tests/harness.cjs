@@ -134,6 +134,8 @@ test('runner isolates DSH from direct inference and regrades workflow evidence o
     edits:70,recoveries:12,groups:Object.fromEntries(report.job.groups.map(g=>[g,{passed:12,done:12,total:12,practicalScore:100}]))});
   assert.equal(importedReport(report).job.rows[0].score,100);
   report.answers[0].harness.events=[];
+  assert.throws(()=>importedReport(report),/步数/);
+  report.answers[0].harness.turns=1;
   assert.equal(importedReport(report).job.rows[0].score,98.61);
   report.answers[0].harness.turns=25;
   assert.throws(()=>importedReport(report));

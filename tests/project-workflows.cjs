@@ -106,6 +106,15 @@ test('cross-file checks replay every patch, ignore claimed scores and catch stal
   const data=report(options({...cfg,groups:['repair']}));
   data.answers[0].harness.events.find(e=>e.tool==='edit_file').after='wrong';
   data.answers[0].score=100;
+  // The old green check cannot be the result of this patch. v7 rejects the
+  // inconsistent history, but still scores a genuine failing check as zero.
+  assert.throws(()=>importedReport(data),/复检记录/);
+  const task=select(data.job)[0];
+  const replay=operations(new Map(Object.entries(task.files)),rulesFor(task),createHash);
+  for (const event of data.answers[0].harness.events) {
+    if (event.ok && event.tool==='edit_file') replay.edit_file(event);
+    if (event.ok && event.tool==='run_checks') Object.assign(event,replay.run_checks());
+  }
   const imported=importedReport(data);
   assert.equal(imported.job.rows[0].metrics.harness.recoveries,11);
   assert.equal(imported.job.rows[0].score,91.67);

@@ -74,7 +74,7 @@ test('five-turn projects and hidden checks are included on both simulated device
   const jobs=state.jobs.filter(j=>j.mode==='harness');
   assert.equal(jobs.length,2);
   for(const job of jobs){
-    assert.match(job.suiteVersion,/^harness-6-/);
+    assert.match(job.suiteVersion,/^harness-7-/);
     assert.equal(job.repeats,3);
     assert.deepEqual(job.groups,['base','dialogue','code','tools','repair','project']);
     const {answers}=report(job);
