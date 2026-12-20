@@ -10,7 +10,7 @@ const {describe}=require('../src/drivers.cjs');
 const {makeValidator}=require('../src/runtime-checks.cjs');
 const groups=['base','dialogue','code','tools','repair'];
 const v2='harness-2-f21a6e3abc';
-const cfg={profile:'4070-laptop',mode:'harness'};
+const cfg={profile:'4070-laptop',mode:'harness',repeats:1};
 const model=describe({name:'dry-run',engine:'mock'});
 function report(config) {
   const job=create(config,{gpu:'RTX 4070 Laptop GPU',hardware:{}},[model]);
@@ -23,7 +23,7 @@ test('v2 按原指纹复核，60 题或任意原分组仍可导入，不能向�
   const legacy=options(saved,true);
   assert.equal(legacy.suiteVersion,v2);
   assert.equal(select(legacy).length,60);
-  assert.match(options(saved).suiteVersion,/^harness-5-/);
+  assert.match(options(saved).suiteVersion,/^harness-6-/);
   assert.throws(()=>options({...saved,groups:['project']},true));
   for(const chosen of [groups,['code']]){
     const data=report({...legacy,groups:chosen});

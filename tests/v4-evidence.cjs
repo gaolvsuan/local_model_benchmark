@@ -195,6 +195,6 @@ test('末轮之前不得成功复检，即使诊断恰好与完整工作区一�
       insert(h,h.events.findIndex(x=>x.round===4),event);
     }
     reject(q,h=>earlyCheck(h,true));
-    accept(q,h=>earlyCheck(h,false));
+    check(q,h=>earlyCheck(h,false),0,'v6 违规调用可导入，严格分为零');
   }
 });

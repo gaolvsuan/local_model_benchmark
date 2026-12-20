@@ -4,6 +4,8 @@
 // This schedule is shared by the live tool host and the report verifier.
 const current=q=>!q.legacyHarness && !q.harnessV3;
 const modern=q=>current(q) && !q.harnessV4;
+const staged=q=>modern(q) && !q.harnessV5;
+const eventLimit=q=>staged(q)?192:64;
 const numbered=q=>!!q.group || (q.category==='harness' && current(q));
 function releases(q) {
   if (!q.turns || !current(q)) return;
@@ -21,9 +23,9 @@ function releases(q) {
 
 // A model step may request several independent tools. Each completed round
 // consumes one further step for its reply, including the final round.
-function evidenceError(q,h,allowed,limit) {
+function evidenceError(q,h,allowed,limit,importing=false) {
   if (!current(q)) return '';
-  if (!Array.isArray(h.events) || h.events.length>64 || !Number.isInteger(h.turns) ||
+  if (!Array.isArray(h.events) || h.events.length>eventLimit(q) || !Number.isInteger(h.turns) ||
       h.turns<1 || h.turns>limit) return '工具记录或调用次数无效';
   const schedule=releases(q),rounds=schedule?.length||1;
   const visible=new Map((schedule?[]:Object.keys(q.files)).map(p=>[p,0]));
@@ -52,7 +54,10 @@ function evidenceError(q,h,allowed,limit) {
       return '无路径参数的工具携带了路径';
     switch (e.tool) {
       case 'read_file':
-        if (!visible.has(e.path) || visible.get(e.path)>=step) return '读取了不存在、尚未生成或未开放的文件';
+        // DSH can execute a write followed by a read in one tool batch. The
+        // read is possible, but cannot prove a dependency. Grade it separately.
+        if (!visible.has(e.path) || (visible.get(e.path)===step && !staged(q) && !importing))
+          return '读取了不存在、尚未生成或未开放的文件';
         break;
       case 'search_files':
         if (typeof e.query!=='string' || !e.query.trim() || e.query.length>256) return '检索参数无效';
@@ -76,4 +81,4 @@ function evidenceError(q,h,allowed,limit) {
   return '';
 }
 
-module.exports={current,modern,numbered,releases,evidenceError};
+module.exports={current,modern,staged,eventLimit,numbered,releases,evidenceError};

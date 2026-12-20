@@ -61,15 +61,26 @@
   const groupKeys=Object.keys(harnessGroups);
   const groupSize=12;
   const selectedGroups=j=>j?j.groups??['base']:groupKeys;
-  const currentHarness=5;
+  const currentHarness=6;
   const harnessRevision=j=>Number(/^harness-(\d+)-/.exec(j?.suiteVersion)?.[1])||
     (j?.mode==='harness'&&!j.groups?1:currentHarness);
   function groupLabel(j) {
     if(!j.groups)return '旧版 v1 · 基础任务 · 12 题';
     const revision=harnessRevision(j);
     const names=j.groups.length===(revision===2?5:groupKeys.length)?'全部分组':j.groups.map(g=>harnessGroups[g]).join(' / ');
-    return (revision<currentHarness?'旧版 ':'')+'v'+revision+' · '+names+' · '+j.groups.length*groupSize+' 题';
+    return (revision<currentHarness?'旧版 ':'')+'v'+revision+' · '+names+' · '+j.groups.length*groupSize+' 题'+
+      (revision>=6?' × '+j.repeats+' 次':'');
   }
+  const dualScores=j=>j?.mode==='harness'&&harnessRevision(j)>=6;
+  const baseQuestion=a=>a.question.replace(/#[23]$/,'');
+  const scoreSummary=row=>Number.isFinite(row.practicalScore)?
+    `严格 ${fmt(row.score,2)} · 实用 ${fmt(row.practicalScore,2)}`:fmt(row.score)+' 分';
+  const seeds=count=>count===3?'42、43、44':'42';
+  const trialsNote=count=>`每题每次新建独立会话，温度 0.2，随机种子 ${seeds(count)}。`;
+  const scoringNote='严格分按完整通过比例计算。实用分按各题的阶段得分计算，允许 JSON 外的一层代码围栏。两项均为百分制。';
+  const limitNote='基础任务每题最多调用模型 24 次，其他任务最多 48 次。';
+  const failureEntries=h=>Object.entries(h?.failures??{}).sort((a,b)=>b[1]-a[1]);
+  const failureText=h=>failureEntries(h).map(([name,n])=>name+' '+n).join('、');
   const groupResult=(row,group)=>{
     const h=row.metrics?.harness;
     // The original DSH reports have a single aggregate and no group metrics.
@@ -112,7 +123,7 @@
   const hardwareLabel = id => id==='4070-laptop'?'笔记本':'台式机';
   // The context matrix shows every task separately. Usage totals must also match the exact tier selection.
   const protocol = (j,matrix=false) => JSON.stringify([
-    j.version,j.suiteVersion,j.source,j.mode,Number(j.thinking),j.timeout,j.mode==='performance'?j.repeats:1,
+    j.version,j.suiteVersion,j.source,j.mode,Number(j.thinking),j.timeout,j.mode==='performance'||dualScores(j)?j.repeats:1,
     j.mode==='context'?(matrix?null:j.tiers):j.ctx,j.harnessEngine,j.dshVersion,j.mode==='harness'?j.groups:null
   ]);
   function runtimeFields(row,job) {
@@ -154,6 +165,16 @@
     const partial=u.counts[coverageKey(k)]<u.requests;
     const label=n?fmt(value,n):countTokens(value);
     return label+(partial?' *':'');
+  }
+  // Recorded entries include failed requests. Only scored attempts are
+  // complete for Harness, even when every SQLite key already exists.
+  function progressText(job,rows=job.rows) {
+    const recorded=rows.reduce((n,r)=>n+r.done,0),total=rows.reduce((n,r)=>n+r.total,0);
+    if (job.mode!=='harness' || !job.groups) return recorded+'/'+total;
+    const scored=rows.reduce((n,r)=>n+Object.values(r.metrics?.harness?.groups||{})
+      .reduce((sum,g)=>sum+g.done,0),0);
+    if (scored===recorded) return recorded+'/'+total;
+    return '已记录 '+recorded+'/'+total+' · 已评分 '+scored+' · 待重试 '+(recorded-scored);
   }
   function jobTokens(job){
     let total=0,count=0,requests=0;
@@ -329,7 +350,7 @@
     ].filter(Boolean).join(' · ');
     const legacy=v=>v.startsWith('1.0-');
     const successNote=j=>legacy(j.version)?'旧版成功率仅按每题或每次测试的最终结果计算。':'成功率按全部请求计算，含重试。';
-    let custom=null,sort='score',perfSort='tps',selected=new Set(),cross=false,energyOnly=false;
+    let custom=null,sort='score',perfSort='tps',dshSort='score',selected=new Set(),cross=false,energyOnly=false;
     const weights=()=>custom||Object.fromEntries(d.categories.map(c=>[c.id,c.weight]));
     const weightTotal=()=>Object.values(weights()).reduce((x,y)=>x+y,0);
     function score(row) {
@@ -372,7 +393,7 @@
       const jobs=getJobs().filter(j=>j.mode===mode);
       const configs=new Map(jobs.map(j=>[protocol(j,page==='context'),params(j,page==='context',true)]));
       if (!configs.has(key)) key=configs.keys().next().value||'';
-      const choices=Object.entries(modes).filter(([v])=>page==='usage'||abilities[v]||page==='compare'&&v==='performance');
+      const choices=Object.entries(modes).filter(([v])=>page==='usage'||abilities[v]||page==='compare'&&['performance','harness'].includes(v));
       return `<div class="b-flex b-controls">
         ${['perf','energy','local','context','harness'].includes(page)?'':`<select aria-label="测试模式" data-b-change="mode">${options(choices,mode)}</select>`}
         ${configs.size?`<select aria-label="评测参数与版本" title="${escape(params(jobs.find(j=>protocol(j,page==='context')===key),page==='context'))}" data-b-change="protocol">${options([...configs],key)}</select>`:''}
@@ -409,7 +430,7 @@
         const active=job.rows.find(r=>r.status==='running');
         const remaining=(active?.total-active?.done)*active?.metrics.elapsedMs;
         return `<div class="b-ribbon b-flex">${badge(job.status)}
-        <span>${hardwareName(job.profile)} · ${modes[job.mode]} · ${escape(job.mode==='harness'?groupLabel(job):versionLabel(job))}　${escape(job.done)}/${escape(job.total)}</span>
+        <span>${hardwareName(job.profile)} · ${modes[job.mode]} · ${escape(job.mode==='harness'?groupLabel(job):versionLabel(job))}　${escape(progressText(job))}</span>
         <span data-b-live>${liveReading()}</span><small>${jobTokens(job)}</small>
         ${meter(job.done,job.total)}${Number.isFinite(remaining)&&remaining>0&&!['performance','context'].includes(job.mode)?`<small>当前配置约余 ${Math.ceil(remaining/60000)} 分钟</small>`:''}
         ${btn('job','查看任务','next',job.id,'b-flat')}</div>`;
@@ -552,6 +573,7 @@
       if(revision<3)return job.groups?'旧版 v2 按原分组独立排名。该版本只做静态检查。':'旧版 12 题按原规则计分，单独排名。';
       return [
         revision<currentHarness&&`旧版 v${revision} 按原规则单独排名。`,
+        dualScores(job)&&trialsNote(job.repeats)+limitNote,
         groups.includes('dialogue')&&'多轮对话每题 3 轮，逐轮判分。',
         groups.includes('repair')&&'自主修复要求先取得失败诊断，再改动文件并复检。',
         groups.includes('project')&&projectNote,
@@ -561,26 +583,32 @@
       ].filter(Boolean).join('');
     }
     function harnessTable(){
-      const list=rows().sort((a,b)=>compareDesc(a.row.score,b.row.score));
       const selected=getJobs().find(j=>protocol(j)===key);
+      const dual=dualScores(selected),repeated=dual&&selected.repeats>1;
+      const metricName=dual?dshSort:'score';
+      const list=rows().sort((a,b)=>compareDesc(a.row[metricName],b.row[metricName]));
       const groups=selectedGroups(selected);
       const note=harnessNote(selected,groups);
       const hasRuntime=list.some(({row})=>row.metrics?.harness?.runtime?.checked>0);
-      const heads=['模型','任务分 / 100',...groups.map(g=>harnessGroups[g]),...(hasRuntime?['运行验收']:[]),'模型调用','工具调用','总 token'];
+      const scores=dual?[['score','严格分'],['practicalScore','实用分']].map(([id,label])=>
+        btn('dsh-sort',label+(id===metricName?' ↓':''),'',id,'b-flat',`aria-pressed="${id===metricName}"`)):['任务分 / 100'];
+      const heads=['模型',...scores,...groups.map(g=>harnessGroups[g]),...(hasRuntime?['运行验收']:[]),'模型调用','工具调用','总 token'];
       const lines=list.map(item=>{
         const {row:r,job}=item,u=r.metrics?.usage,h=r.metrics?.harness;
         const rt=h?.runtime;
         const cells=groups.map(g=>{
           const m=groupResult(r,g);
           if(!m||!m.total||!Number.isFinite(m.passed))return '<td>—</td>';
-          const ratio=m.passed/m.total;
+          const ratio=metricName==='practicalScore'?m.practicalScore/100:m.passed/m.total;
           return `<td><button type="button" class="b-dsh-cell" data-b-action="answers" data-v="${escape(job.id)}"
             data-model="${escape(r.model)}" data-group="${g}" data-band="${ratio>=.75?'high':ratio>=.5?'mid':'low'}"
-            aria-label="${escape(r.name)} · ${harnessGroups[g]}答卷，${fmt(m.passed,0)} / ${fmt(m.total,0)} 题通过">
-            ${fmt(m.passed,0)}<small>/ ${fmt(m.total,0)}</small></button></td>`;
+            aria-label="${escape(r.name)} · ${harnessGroups[g]}答卷，${fmt(m.passed,0)} / ${fmt(m.total,0)} 题通过${dual?'，实用分 '+fmt(m.practicalScore,2):''}">
+            ${dual?`<span>${m.passed}/${m.total}</span><small>${fmt(m.practicalScore,2)}</small>`:
+              `${fmt(m.passed,0)}<small>/ ${fmt(m.total,0)}</small>`}</button></td>`;
         }).join('');
         return `<tr><td>${modelLink(item)}</td>
-          <td><strong>${fmt(r.score)}</strong><small class="b-dsh-count">${fmt(h?.passed,0)} / ${fmt(r.total,0)} 题</small></td>
+          <td><strong>${fmt(r.score,dual?2:1)}</strong><small class="b-dsh-count">${fmt(h?.passed,0)} / ${fmt(r.total,0)} 题</small></td>
+          ${dual?`<td><strong class="b-practical">${fmt(r.practicalScore,2)}</strong>${meter(r.practicalScore)}</td>`:''}
           ${cells}${hasRuntime?`<td>${rt?.checked?`${fmt(rt.passed,0)} / ${fmt(rt.checked,0)}<small class="b-dsh-count">${fmt(rt.cases,0)} 个隐藏用例</small>`:'—'}</td>`:''}
           <td>${fmt(h?.turns,0)}</td>
           <td>${fmt(h?.toolCalls,0)}<small class="b-dsh-count">${fmt(h?.toolErrors,0)} 次错误</small></td>
@@ -589,13 +617,20 @@
       const details=list.map(item=>`<tr><td>${modelLink(item)}</td>
           ${harnessFields.slice(3).map(([k])=>`<td>${fmt(item.row.metrics?.harness?.[k],0)}</td>`).join('')}
           ${['inputTokens','tokens','totalTokens'].map(k=>`<td>${usageValue(item.row.metrics?.usage,k)}</td>`).join('')}</tr>`).join('');
-      return `<section class="b-card b-local-results b-dsh-results">
+      const stability=repeated?table(['模型','评分',...Array.from({length:selected.repeats},(_,i)=>`第 ${i+1} 次`),'均分','最低分','最高分','标准差'],
+        list.map(item=>stabilityRows(item.row,modelLink(item))).join('')):'';
+      const reasons=dual?list.map(item=>`<tr><td>${modelLink(item)}</td><td class="b-breakdown">${escape(failureText(item.row.metrics.harness)||'全部通过')}</td></tr>`).join(''):'';
+      return `<section class="b-card b-local-results b-dsh-results${dual?' b-dual':''}">
         <div class="b-flex b-between b-padding">
           <div class="b-flex"><h3>端到端任务 · ${groups.length*groupSize} 题</h3>${dshStatus()}</div>
           ${btn('category',`查看 v${currentHarness} 任务`,'bank','','b-flat')}
-          <p>每组 ${groupSize} 题，按通过题数等权计分。点击分组成绩查看答卷。仅比较分组、版本和参数相同的最近一次完整成绩。${hasRuntime?'运行验收显示通过题数 / 实际验收题数。':''}</p>
+          <p>${dual?scoringNote+'点击分数列名切换排序。分组上行是严格通过数，下行是实用均分。':
+            `每组 ${groupSize} 题，按通过题数等权计分。`}点击分组成绩查看答卷。仅比较分组、版本和参数相同的最近一次完整成绩。${hasRuntime?'运行验收显示通过题数 / 实际验收题数。':''}</p>
         </div>
-        ${lines?table(heads,lines)+`<details class="b-dsh-detail"><summary>工具与 Token 明细</summary>
+        ${lines?table(heads,lines)+`${stability?`<details class="b-dsh-detail"><summary>各次成绩与稳定性</summary>${stability}
+          <p class="b-caption">标准差按各次得分的总体标准差计算，越小越稳定。</p></details>`:''}
+          ${dual?`<details class="b-dsh-detail"><summary>未通过原因</summary>${table(['模型','主要原因与题次'],reasons)}</details>`:''}
+          <details class="b-dsh-detail"><summary>工具与 Token 明细</summary>
           ${table(['模型',...harnessFields.slice(3).map(([,label])=>label),'输入 token','输出 token','总 token'],details)}
           ${usageNote()}</details>`:empty('暂无 DeepSeek Harness 成绩',`新建评测可选择全部 ${groupKeys.length*groupSize} 题或单独勾选分组，也可以导入端到端报告。`,'harness')}
         ${note?`<p class="b-caption">${note}</p>`:''}
@@ -779,10 +814,28 @@
         });
       }catch(err){if(host.isConnected)host.textContent=err.message}
     }
+    function harnessComparison(job) {
+      const dual=dualScores(job);
+      const fields=[[dual?'严格均分':'端到端任务分',r=>r.score,2,1]];
+      if(dual)fields.push(['实用均分',r=>r.practicalScore,2,1]);
+      if(dual&&job.repeats>1)for(const [k,label] of [['strict','严格'],['practical','实用']]){
+        fields.push([label+'分标准差',r=>r.metrics.harness?.stats?.[k]?.sd,2,-1]);
+      }
+      for(const group of selectedGroups(job)){
+        const label=harnessGroups[group];
+        fields.push([label+'通过率 %',r=>{
+          const g=groupResult(r,group);
+          return g?.total?g.passed/g.total*100:null;
+        },2,1]);
+        if(dual)fields.push([label+'实用分',r=>groupResult(r,group)?.practicalScore,2,1]);
+      }
+      return fields;
+    }
     function compare() {
-      const isPerf=mode==='performance';
+      const isPerf=mode==='performance',isHarness=mode==='harness';
       const list=isPerf&&energyOnly?energyRows(cross):rows(cross),chosen=list.filter(x=>selected.has(x.key));
       const fields=isPerf?[...stats,...sensors].map(([id,name,n,dir])=>[name,r=>metric(r,id),n,dir]):
+        isHarness?harnessComparison(list[0]?.job):
         [['能力分',score,1,1],...d.categories.map(c=>[c.name,r=>r.categories?.[c.id],1,1])];
       for(const [k,label,n] of usageFields)fields.push([k==='cachePct'?label:label+' token',r=>{
         const u=r.metrics?.usage;
@@ -806,7 +859,7 @@
             ${modelLabel(v.row,v.job,true)}${isPerf?`<small>${escape(powerSource(v.row))}</small>`:''}</label>`).join('')}</div>
         ${chosen.length<2?empty('等待选择对比项','请先在当前模式下完成至少两组评测，或导入相同参数的报告。','compare'):
         `<div class="b-flex b-legend">${chosen.map((v,i)=>`<span style="color:${colors[i]}" title="${escape(runtimeText(v.row,v.job))}">● 第 ${i+1} 列 · ${escape(v.row.name)} · ${hardwareName(v.job.profile)}</span>`).join('')}</div>
-         ${isPerf?speedChart(chosen):plotRadar(chosen,d.categories)}
+         ${isPerf?speedChart(chosen):isHarness?'':plotRadar(chosen,d.categories)}
          ${table(['指标',...chosen.map((v,i)=>`<span style="color:${colors[i]}">${hardwareName(v.job.profile)}</span>${modelLink(v)}`)],comparison)}
          <p class="b-caption">浅色小字为与第一列配置的差值。${isPerf?successNote(chosen[0].job):''}${cross?'跨设备结果仅供参考，系统配置与散热也会影响表现。':''}</p>`}
       </section>`;
@@ -840,7 +893,7 @@
             return `<h4>${round?'第 '+round+' 轮解锁 · ':''}${escape(path)}</h4><pre>${escape(text)}</pre>`;
           }).join('')}</details>`:''}
         ${q.criteria?.length?`<ol>${q.criteria.map(c=>`<li>${escape(c)}</li>`).join('')}</ol>`:''}
-        ${currentTask?`<p>${jsonNote}</p>`:''}
+        ${currentTask?`<p>${jsonNote}${revision>=6?scoringNote:''}</p>`:''}
         ${q.answer!==undefined?`<details><summary>查看标准答案${rule?' · '+escape(rule):''}</summary>
           ${q.turns?.length?q.turns.map((turn,i)=>`<h4>第 ${i+1} 轮</h4>
             ${turn.requiredReads?.length?`<p>本轮必读　${escape(turn.requiredReads.join('、'))}</p>`:''}
@@ -860,9 +913,9 @@
           ${q.turns?.length?'':`${files.length?'<h4>最终答案</h4>':''}<pre>${escape(ans)}</pre>`}</details>`:''}`;
     }
     async function fetchBank(job) {
-      // Older Harness jobs can share the main suite version with v5.
-      const archivedHarness=job?.mode==='harness'&&harnessRevision(job)<5;
-      const version=archivedHarness?'harness-legacy':job?.version??d.version;
+      // Older Harness reports share the main suite version, but retain their own prompts.
+      const archivedHarness=job?.mode==='harness'&&harnessRevision(job)<currentHarness;
+      const version=archivedHarness?(harnessRevision(job)===5?'harness-v5':'harness-legacy'):job?.version??d.version;
       if(version!==d.version) {
         if(!archivedHarness&&!supported(version))return null;
         if(!archives.has(version))archives.set(version,await call('bank/'+encodeURIComponent(version)));
@@ -891,7 +944,7 @@
         <p class="b-caption">${special?'专项任务提供题面与评分要点，暂不加入自动评测。':
           library==='local'?'5 个本地使用场景，各 4 题。数值按容差判分，文本精确匹配，JSON 比较结构和值。实用分单独统计。':
           library==='context'?'4 个独立档位，各 3 题。这里只展示合成日志节选，评测时生成完整材料。按顺序返回 JSON 数组，每档单独计分。':
-          library==='harness'?`${groupKeys.length} 组各 ${groupSize} 题，基础任务最多调用模型 12 次，其余每题最多 24 次。${!bankGroup||bankGroup==='project'?projectNote:''}${harnessRules(bankGroup?[bankGroup]:groupKeys)}`:
+          library==='harness'?`${groupKeys.length} 组各 ${groupSize} 题。${limitNote}${scoringNote}${!bankGroup||bankGroup==='project'?projectNote:''}${harnessRules(bankGroup?[bankGroup]:groupKeys)}`:
           '选择题只接受大写字母。数值题按容差判分，指定小数位数时须严格保留。文本题精确匹配，JSON 比较结构和值，重复键不得分。'}</p>
         <div class="b-bank">${questionList()}</div></section>`;
     }
@@ -944,8 +997,8 @@
             </div>
             <div class="b-flex">${actions(j)}${fileButtons(j)}</div>
           </div>
-          <div class="b-flex b-progress">${meter(j.done,j.total)}<small>${escape(j.done)}/${escape(j.total)}　·　${j.rows.length} 个配置　${jobTokens(j)}</small></div>
-          <div class="b-flex">${j.rows.map(r=>`<small class="b-tag">${escape(r.name)}　${Number.isFinite(r.score)?fmt(r.score)+' 分':status[r.status]}</small>`).join('')}</div>
+          <div class="b-flex b-progress">${meter(j.done,j.total)}<small>${escape(progressText(j))}　·　${j.rows.length} 个配置　${jobTokens(j)}</small></div>
+          <div class="b-flex">${j.rows.map(r=>`<small class="b-tag">${escape(r.name)}　${Number.isFinite(r.score)?scoreSummary(r):status[r.status]}</small>`).join('')}</div>
           ${j.error?`<p class="b-error">${escape(j.error)}</p>`:''}
         </section>`).join('')}
         ${list.length>10?btn('all',histAll?'收起':'查看全部 '+list.length+' 条记录','','','b-flat'):''}
@@ -956,13 +1009,22 @@
         `<span>${escape(name)} <b>${escape(value)}</b></span>`).join('');
       return parts?`<div class="b-flex b-info">${parts}</div>`:'';
     }
+    function stabilityRows(row,model=''){
+      const stats=row.metrics?.harness?.stats;
+      if(!stats)return '';
+      return [['strict','严格分'],['practical','实用分']].map(([k,label],i)=>
+        `<tr>${model&&!i?`<td rowspan="2">${model}</td>`:''}<td>${label}</td>${stats.runs.map(run=>`<td>${fmt(run[k],2)}</td>`).join('')}
+        ${['mean','min','max','sd'].map(field=>`<td>${fmt(stats[k][field],2)}</td>`).join('')}</tr>`).join('');
+    }
     function harnessStats(row){
       const groups=groupKeys.map(g=>{
         const m=groupResult(row,g);
-        return [harnessGroups[g],m?`${m.passed}/${m.total}${m.done<m.total?'（已测 '+m.done+'）':''}`:null];
+        return [harnessGroups[g],m?`${m.passed}/${m.total}${m.done<m.total?'（已测 '+m.done+'）':''}${Number.isFinite(m.practicalScore)?' · 实用 '+fmt(m.practicalScore,2):''}`:null];
       });
       const h=row.metrics?.harness;
-      return info(groups)+info(harnessFields.map(([k,label])=>[label,h?.[k]]))+
+      const runs=h?.stats?.runs;
+      const stability=runs?.length>1?table(['评分',...runs.map(r=>'第 '+r.trial+' 次'),'均分','最低分','最高分','总体标准差'],stabilityRows(row)):'';
+      return stability+info(groups)+info([['未通过原因',failureText(h)]])+info(harnessFields.map(([k,label])=>[label,h?.[k]]))+
         info(acceptanceFields.map(([k,label])=>[label,h?.runtime?.[k]]));
     }
     function harnessTrace(h){
@@ -988,13 +1050,13 @@
     function jobView(j){
       const h=j.hardware||{};
       return `<div class="b-flex">${badge(j.status)}${source(j)}<b>${escape(j.gpu)}</b><small>${date(j.created)}</small></div>
-        <p>${escape(params(j))} · ${escape(j.done)} / ${escape(j.total)}　${jobTokens(j)}</p>
+        <p>${escape(params(j))} · ${escape(progressText(j))}　${jobTokens(j)}</p>
         ${info([['驱动',h.driver],['CPU',h.cpu],['显存 MiB',h.totalMiB],['内存 MiB',h.ramMiB]])}
         ${j.id===d.active?`<div data-b-live>${liveReading()}</div>`:''}
         ${j.error?`<p class="b-error">${escape(j.error)}</p>`:''}
         ${j.rows.map(r=>`<div class="b-section">
           <div class="b-flex b-between">${modelLink({job:j,row:r},true)}${badge(r.status)}
-          <span>${escape(r.done)} / ${escape(r.total)}　${Number.isFinite(r.score)?fmt(r.score)+' 分':''}</span>
+          <span>${escape(progressText(j,[r]))}　${Number.isFinite(r.score)?scoreSummary(r):''}</span>
           ${btn('answers',j.mode==='performance'?'场景详情':'查看答卷','next',j.id,'b-secondary',`data-model="${escape(r.model)}"`)}</div>
           ${j.mode==='harness'?harnessStats(r):''}
           ${info(sensors.filter(([k])=>['avgPowerW','peakTempC','tokensPerJ'].includes(k)&&metric(r,k)!==null)
@@ -1021,7 +1083,20 @@
         <p class="b-caption">${chart?'横轴为成功请求的累计时长。读数按每秒一次采集，悬停可查看采样值。':'暂无有效采样点。'}显卡耗电为估计值，包含其他应用的显卡负载。缺失读数以 — 表示。${job.mode==='performance'?'能效按输出 token 总数与请求期间耗能计算。':'能效榜只收录性能测试。'}</p>
       </section>`;
     }
-    let lastReport,lastModel,lastQuestions,answerGroup='';
+    let lastReport,lastModel,lastQuestions,answerGroup='',answerTrial='',answerFilter='all';
+    function trialFor(a) {
+      return a.trial??Number(a.question.split('#')[1]||1);
+    }
+    function questionFor(a) {
+      return lastQuestions.get(baseQuestion(a));
+    }
+    function stageBreakdown(a) {
+      if(!a.stages?.length)return '';
+      return `<h4>阶段得分 · 实用分 ${fmt(a.practicalScore,2)} / 100</h4>
+        <div class="b-stages">${a.stages.map(stage=>
+          `<div><span>${escape(stage.label)}</span>${meter(stage.score,stage.max)}
+            <b>${fmt(stage.score,2)} / ${fmt(stage.max,2)}</b></div>`).join('')}</div>`;
+    }
     async function answers(id,model,tier,group){
       show('读取报告',empty('正在读取本地报告','请稍候','history'));
       const n=modalTicket;
@@ -1034,28 +1109,37 @@
       const qs=abilities[j.mode]?sourceBank?.questions:sourceBank?.[j.mode];
       lastQuestions=new Map((qs||[]).map(q=>[q.id,q]));
       const long=j.mode==='context',harness=j.mode==='harness';
+      const dual=dualScores(j);
       answerGroup=harness&&selectedGroups(j).includes(group)?group:'';
+      answerTrial='';
       const scoreName=harness?'端到端任务分':j.mode==='local'?'实用分':'原始能力分';
       const filter=long&&tier?tier:'all';
-      const filters=[['all','全部'],['zero','仅零分'],['error','异常和超时（含重试前）']];
+      answerFilter=filter;
+      const filters=[['all','全部'],['zero',dual?'严格分为零':'仅零分'],['error','异常和超时（含重试前）']];
+      if(dual)filters.push(['gap','实用分高于严格分'],
+        ...failureEntries(row.metrics.harness).map(([reason])=>['fail/'+reason,'未通过 · '+reason]));
+      if(report.answers.some(a=>a.model===model&&a.inputTruncated))filters.push(['input-truncated','输入被截断']);
       if(long)filters.push(['unverified','长度未核验'],['unsupported','不支持'],...j.tiers.map(n=>[String(n),tierName(n)]));
       if(harness)filters.push(['tool-errors','工具调用失败'],['checks','静态检查出现失败']);
       if(harness&&row.metrics?.harness?.runtime?.checked)filters.push(['runtime','已运行验收'],['runtime-failed','运行验收失败']);
       const outcomes=`<div class="b-flex b-between">
           <h3>${harness?'逐题任务记录':'逐次结果'}</h3>
           <div class="b-flex">
+          ${dual&&j.repeats>1?`<select data-b-change="answer-trial" aria-label="独立测试序号">${options([['','全部试次'],
+            ...Array.from({length:j.repeats},(_,i)=>[String(i+1),`第 ${i+1} 次 · 种子 ${42+i}`])],answerTrial)}</select>`:''}
           ${harness?`<select data-b-change="answer-group" aria-label="答卷分组">${options([['','全部分组'],...selectedGroups(j).map(g=>[g,harnessGroups[g]])],answerGroup)}</select>`:''}
           <select data-b-change="answer-filter" aria-label="答案筛选">${options(filters,filter)}</select></div>
         </div><div class="b-outcomes">${answerList(filter)}</div>`;
       show(row.name,`<div class="b-flex">${badge(row.status)}${source(j)}
           <b>${escape(j.gpu)}</b><small>${modes[j.mode]} · ${date(j.created)}</small></div>
-        <p>${escape(params(j))} · ${escape(row.done)}/${escape(row.total)} ${Number.isFinite(row.score)?' · '+scoreName+' '+fmt(row.score):''}</p>
+        <p>${escape(params(j))} · ${escape(progressText(j,[row]))} ${Number.isFinite(row.score)?' · '+(dual?scoreSummary(row):scoreName+' '+fmt(row.score)):''}</p>
+        ${dual?`<p class="b-caption">${trialsNote(j.repeats)}${scoringNote}</p>`:''}
         ${!qs&&j.mode!=='performance'?'<p class="b-error">未能读取该版本的题库，仅展示答卷和成绩。</p>':''}
         ${info([['引擎',row.engine],['量化',row.quant],...(long?[]:runtimeFields(row,j))])}
         ${row.error?`<p class="b-error">${escape(row.error)}</p>`:''}
         ${long?contextPanel(row,j):harness?harnessStats(row):info([...stats.map(([id,name,places])=>[name,fmt(metric(row,id),places)]),['计入请求数',row.metrics?.attempts]])}
         <p class="b-caption">${long?'每档三次都通过长度核验才计分。下方用量和显卡采样汇总本次任务所选的全部档位。':
-          harness?'分组与结果筛选只影响下方答卷。总分与用量覆盖本次任务的全部分组。静态检查失败仍计作一次成功的工具调用。':
+          harness?'筛选只影响下方答卷。总分与用量覆盖本次任务的全部分组和试次。静态检查失败仍计作一次成功的工具调用。':
           successNote(j)+'成功率反映请求是否成功，与答案正确率分开统计。'}</p>
         ${long||harness?outcomes:''}
         ${usagePanel(row,j.mode)}
@@ -1063,36 +1147,43 @@
         ${scenarios(row,j)}
         ${abilities[j.mode]&&Object.keys(row.categories||{}).length?info(d.categories.map(c=>[c.name,fmt(row.categories?.[c.id])])):''}
         ${long||harness?'':outcomes}
-        <div class="b-flex">${btn('job','任务详情','history',j.id)}${d.demo?'':btn('json','导出整份报告','save',j.id)}</div>`);
+        <div class="b-flex">${btn('job','任务详情','history',j.id)}${dual?btn('trial-csv',d.demo?'模拟逐题 CSV':'全部试次逐题 CSV','save'):''}${d.demo?'':btn('json','导出整份报告','save',j.id)}</div>`);
     }
     function answerList(filter){
       const long=lastReport.job.mode==='context',tier=long&&contextTiers.includes(+filter),harness=lastReport.job.mode==='harness';
+      const dual=dualScores(lastReport.job);
       const all=lastReport.answers.filter(a=>a.model===lastModel&&(!tier||a.question.startsWith('ctx-'+filter+'-'))&&
-        (!answerGroup||(lastQuestions.get(a.question)?.group||'base')===answerGroup));
+        (!answerTrial||trialFor(a)===+answerTrial)&&(!answerGroup||(questionFor(a)?.group||'base')===answerGroup));
       const unverified=a=>long&&a.status==='ok'&&!a.contextVerified;
       const items=all.filter(a=>filter==='zero'?a.score===0:
+        filter==='gap'?a.practicalScore>a.score:filter.startsWith('fail/')?a.failure===filter.slice(5):
+        filter==='input-truncated'?a.inputTruncated:
         filter==='error'?['timeout','error'].includes(a.status)||a.failedAttempts?.length:
         filter==='tool-errors'?a.harness?.events?.some(e=>!e.ok):
         filter==='checks'?a.harness?.events?.some(e=>e.tool==='run_checks'&&e.passed===false):
         filter==='runtime'?a.harness?.runtime!=null:filter==='runtime-failed'?a.harness?.runtime?.passed===false:
         filter==='unsupported'?a.status==='unsupported':filter==='unverified'?unverified(a):true);
       const truncated=a=>['length','max_tokens'].includes(a.finishReason);
-      const totals=info([[harness?'通过':'最终成功',all.filter(a=>harness?a.score===100:a.status==='ok').length],
+      const totals=info([['显示',items.length+'/'+all.length],[dual?'严格通过':harness?'通过':'最终成功',all.filter(a=>harness?a.score===100:a.status==='ok').length],
         ['长度未核验',long?all.filter(unverified).length:null],['不支持',long?all.filter(a=>a.status==='unsupported').length:null],
-        ['零分',all.filter(a=>a.score===0).length],[harness?'达到轮次或输出上限':'达到输出上限',all.filter(truncated).length],
+        [dual?'严格零分':'零分',all.filter(a=>a.score===0).length],[harness?'达到轮次或输出上限':'达到输出上限',all.filter(truncated).length],
         ['最终超时',all.filter(a=>a.status==='timeout').length],['最终异常',all.filter(a=>a.status==='error').length],
         ['重试前失败次数',legacy(lastReport.job.version)?null:all.reduce((n,a)=>n+(a.failedAttempts?.length||0),0)]]);
       return totals+(items.map(a=>{
-        const q=lastQuestions.get(a.question),failures=a.failedAttempts||[],rt=a.harness?.runtime;
+        const q=questionFor(a),failures=a.failedAttempts||[],rt=a.harness?.runtime;
         return `<details class="b-question"><summary>
-          <span class="b-id">${escape(a.question)}</span>
+          <span class="b-id">${escape(dual?baseQuestion(a):a.question)}</span>
+          ${dual?`<span class="b-tag">第 ${fmt(trialFor(a),0)} 次 · 种子 ${fmt(a.seed??41+trialFor(a),0)}</span>`:''}
           ${harness&&q?`<span>${escape(q.topic)}</span>`:''}
-          ${harness&&a.status==='ok'?`<span class="b-badge" data-state="${a.score===100?'ok':'error'}">${a.score===100?'通过':'未通过'}</span>`:badge(a.status)}
+          ${harness&&a.status==='ok'?`<span class="b-badge" data-state="${a.score===100?'ok':'error'}">${dual?'严格':''}${a.score===100?'通过':'未通过'}</span>`:badge(a.status)}
+          ${dual&&a.failure?`<span class="b-tag">${escape(a.failure)}</span>`:''}
+          ${a.inputTruncated?'<span class="b-badge" data-state="error">输入被截断</span>':''}
           ${a.harness?`<small>${q?.turns?.length?q.turns.length+' 轮对话 · ':''}${fmt(a.harness.turns,0)} 次模型调用 · ${a.harness.events?.length||0} 次工具调用</small>`:''}
           ${long&&a.status==='ok'?badge(a.contextVerified?'verified':'unverified'):''}
-          ${truncated(a)?`<span class="b-badge">${harness?'达到轮次或输出上限':'达到输出上限'}</span>`:''}
+          ${truncated(a)&&!(dual&&a.limitReason)?`<span class="b-badge">${harness?'达到轮次或输出上限':'达到输出上限'}</span>`:''}
           ${failures.length?`<span class="b-badge">重试 ${failures.length} 次</span>`:''}
-          <b>${Number.isFinite(a.score)?fmt(a.score,0)+' 分':''}</b><small>${fmt(a.elapsedMs,0)} ms</small></summary>
+          <b>${Number.isFinite(a.score)?dual?scoreSummary(a):fmt(a.score,0)+' 分':''}</b><small>${fmt(a.elapsedMs,0)} ms</small></summary>
+          ${dual?stageBreakdown(a):''}
           ${long?info([['目标窗口',q&&tierName(q.ctxTarget)],['预分词 token',countTokens(a.preparedTokens)],['实收输入 token',countTokens(a.inputTokens)]]):''}
           ${rt?info([['运行验收',rt.passed?'通过':'未通过'],['执行引擎',rt.engines?.join(' / ')],['隐藏用例执行数',rt.cases],['验收异常',rt.error]]):''}
           ${q?numberedPrompt(q,lastReport.job.version,a.harness,lastReport.job):''}
@@ -1134,12 +1225,18 @@
         <p data-b-local hidden>20 道等权题覆盖显存与量化、上下文与用量、运行监测、离线工作流和服务与代码。成绩独立于能力总榜。</p>
         <fieldset data-b-harness class="b-stack b-tiers" hidden disabled>
           <legend>DeepSeek Harness v${currentHarness} 端到端评测</legend>
+          <label>独立测试次数<select name="harnessRepeats" data-b-change="start-group">
+            <option value="3" selected>3 次 · 均分与稳定性</option>
+            <option value="1">1 次 · 快速检查</option>
+          </select></label>
+          <p data-b-trial-note></p>
           <div class="b-flex b-between"><div class="b-flex">${dshStatus()}<b data-b-group-count aria-live="polite"></b></div>
             ${btn('toggle-groups','全选 / 清空','','','b-flat')}</div>
           <div class="b-tier-options b-group-options">${Object.entries(harnessGroups).map(([g,label])=>`<label class="b-check">
             <input type="checkbox" name="groups" value="${g}" data-b-change="start-group" checked>
             <span>${label}<small>${groupSize} 题${g==='project'?' · 每题 5 轮':g==='dialogue'?' · 每题 3 轮':''}</small></span></label>`).join('')}</div>
-          <p>默认全选，按版本和分组分别排名。基础任务每题最多调用模型 12 次，其他任务最多 24 次。单题时限覆盖全部轮次。</p>
+          <p>按版本、分组和测试次数分别排名。${limitNote}单题时限覆盖该次作答的所有对话轮次。</p>
+          <p>${scoringNote}</p>
           <p>${projectNote}${harnessRules(groupKeys)}${unlockNote}</p>
           <p>关闭思考。模型仅读写虚拟项目文件，不更改日常 DSH 配置。${acceptanceNote()}</p>
           ${d.dsh?.available?'':'<p class="b-error">请先安装兼容的 DeepSeek Harness 并刷新。当前仍可选择其他模式直测模型。</p>'}
@@ -1151,7 +1248,9 @@
     }
     function updateGroupCount(){
       const n=dialog.querySelectorAll('[name="groups"]:checked').length;
-      $('[data-b-group-count]').textContent=n?`已选 ${n} 组 · 每个模型 ${n*groupSize} 题`:'请至少选择一个任务分组';
+      const repeats=+dialog.querySelector('form').elements.harnessRepeats.value;
+      $('[data-b-group-count]').textContent=n?`已选 ${n} 组 · 每个模型 ${n*groupSize} 题 × ${repeats} 次，共 ${n*groupSize*repeats} 题次`:'请至少选择一个任务分组';
+      $('[data-b-trial-note]').textContent=trialsNote(repeats)+(repeats===3?'完成三次测试后展示均分、最低分、最高分和总体标准差。':'');
       $('[data-b-start]').disabled=!n||!d.dsh?.available;
     }
     function updateCtx(){
@@ -1183,9 +1282,22 @@
         <div class="b-flex">${btn('reset','恢复默认')}<button type="submit" class="b-primary">应用权重</button></div></div>
       </form>`);
     }
-    function saveCSV(headers,data){
+    function saveCSV(headers,data,name=profile+'-'+page+'-'+mode){
       const csvText=[headers,...data].map(line=>line.map(csvCell).join(',')).join('\r\n');
-      download((d.demo?'DEMO-':'')+'luma-'+profile+'-'+page+'-'+mode+'.csv','\uFEFF'+csvText,'text/csv;charset=utf-8');
+      download((d.demo?'DEMO-':'')+'luma-'+name+'.csv','\uFEFF'+csvText,'text/csv;charset=utf-8');
+    }
+    function trialCSV(){
+      const j=lastReport.job,r=j.rows.find(item=>item.model===lastModel);
+      if(!dualScores(j)||!r)return;
+      const headers=['任务编号','评测来源','设备分组','专项版本','DSH 版本','模型','题号','题组','试次','种子',
+        '状态','严格分','实用分','未通过原因','判分说明','阶段得分与满分','输入 token','输出 token'];
+      const data=lastReport.answers.filter(a=>a.model===lastModel).map(a=>[
+        j.id,j.demo?'模拟数据':j.imported?'导入':'本机',j.profile,j.suiteVersion,j.dshVersion,r.name,baseQuestion(a),
+        questionFor(a)?harnessGroups[questionFor(a).group||'base']:null,trialFor(a),a.seed??41+trialFor(a),
+        status[a.status],a.score,a.practicalScore,a.failure,a.scoreNote||a.error,
+        a.stages?.map(s=>s.label+' '+s.score+'/'+s.max).join('、'),a.inputTokens,a.tokens
+      ]);
+      saveCSV(headers,data,j.profile+'-harness-'+j.id+'-'+r.model);
     }
     function csv(){
       const energy=page==='energy',fields=[...stats,...sensors];
@@ -1203,9 +1315,13 @@
       if(energy)headers.unshift('能效名次');
       if(abilities[mode])headers.push('能力分',...d.categories.map(c=>c.name+' '+weights()[c.id]+'%'));
       if(mode==='local')headers.push('实用分');
-      if(mode==='harness')headers.push('DSH 版本','任务分组','端到端任务分',...harnessFields.map(([,label])=>label),
+      const dual=mode==='harness'&&dualScores(getJobs().find(j=>protocol(j)===key));
+      if(mode==='harness')headers.push('DSH 版本','任务分组',dual?'严格均分':'端到端任务分',
+        ...(dual?['实用均分','测试次数','随机种子','未通过原因',
+          ...['严格','实用'].flatMap(label=>['最低分','最高分','总体标准差','第1次','第2次','第3次'].map(field=>label+field))]:[]),
+        ...harnessFields.map(([,label])=>label),
         ...acceptanceFields.map(([,label])=>label),
-        ...Object.values(harnessGroups).flatMap(label=>[label+' 通过题数',label+' 总题数']));
+        ...Object.values(harnessGroups).flatMap(label=>[label+' 通过题数',label+' 总题数',...(dual?[label+' 实用分']:[])]));
       const unit=mode==='harness'?'任务尝试':'请求';
       headers.push('功耗来源',...fields.map(([,label])=>label),'记录'+unit+'数',
         ...usageFields.flatMap(([key,label])=>[key==='cachePct'?label:label+' token',label+' 有效'+unit+'数']));
@@ -1213,9 +1329,14 @@
         ...(energy?[place]:[]),
         ...base(j,r),
         ...(abilities[mode]?[score(r),...d.categories.map(c=>r.categories?.[c.id])]:mode==='local'?[r.score]:[]),
-        ...(mode==='harness'?[j.dshVersion,groupLabel(j),r.score,...harnessFields.map(([k])=>r.metrics?.harness?.[k]),
+        ...(mode==='harness'?[j.dshVersion,groupLabel(j),r.score,
+          ...(dual?[r.practicalScore,j.repeats,seeds(j.repeats),failureText(r.metrics.harness),...['strict','practical'].flatMap(k=>{
+            const stats=r.metrics.harness?.stats;
+            return [stats?.[k].min,stats?.[k].max,stats?.[k].sd,...[0,1,2].map(i=>stats?.runs[i]?.[k])];
+          })]:[]),
+          ...harnessFields.map(([k])=>r.metrics?.harness?.[k]),
           ...acceptanceFields.map(([k])=>r.metrics?.harness?.runtime?.[k]),
-          ...groupKeys.flatMap(g=>{const m=groupResult(r,g);return [m?.passed,m?.total]})]:[]),
+          ...groupKeys.flatMap(g=>{const m=groupResult(r,g);return [m?.passed,m?.total,...(dual?[m?.practicalScore]:[])]})]:[]),
         powerSource(r),...fields.map(([field])=>metric(r,field)),r.metrics.usage?.requests,
         ...usageFields.flatMap(([k])=>[r.metrics.usage?.[k],r.metrics.usage?.counts[coverageKey(k)]])
       ]);
@@ -1235,9 +1356,9 @@
     }
     function importView(){
       show('导入评测报告',`<form class="b-stack" data-b-form="import">
-        <p>选择另一台设备导出的 JSON 报告（最多 32 MiB）。仅接受已完成、未完成或已取消的任务。导入前会验证显卡分组，导入后仅供查看。</p>
+        <p>选择另一台设备导出的 JSON 报告（最多 96 MiB）。仅接受已完成、未完成或已取消的任务。导入前会验证显卡分组，导入后仅供查看。</p>
         <p>支持题库 ${escape((d.versions||[d.version]).join('、'))}。旧版答卷按原题和原规则重新评分，与新版分榜展示。</p>
-        <p>Harness v4 和 v${currentHarness} 会核对工具调用的成功记录、文件可见范围和轮次顺序。记录一致无法证明报告来源，请只导入可信文件。</p>
+        <p>Harness v4 至 v${currentHarness} 会核对工具调用的成功记录、文件可见范围和轮次顺序。记录一致无法证明报告来源，请只导入可信文件。</p>
         <input name="report" type="file" accept="application/json,.json" required aria-label="评测报告">
         <div class="b-flex b-end">${btn('close','取消')}<button type="submit" class="b-primary">确认导入</button></div>
       </form>`);
@@ -1250,7 +1371,7 @@
       const prev=mode;
       if (next==='perf'||next==='energy') mode='performance';
       else if (['local','context','harness'].includes(next)) mode=next;
-      else if (['rank','matrix','compare'].includes(next)&&!abilities[mode]&&!(next==='compare'&&mode==='performance')) mode='standard';
+      else if (['rank','matrix','compare'].includes(next)&&!abilities[mode]&&!(next==='compare'&&['performance','harness'].includes(mode))) mode='standard';
       if(prev!==mode) clearFilter();
       draw();
     }
@@ -1279,16 +1400,16 @@
       if(!alive||serial!==ticket) return;
       if(!!next.demo!==preview||next.jobs.some(j=>!!j.demo!==preview))throw Error('数据来源不一致，请刷新页面');
       if(prev&&!!prev.demo!==preview){
-        if(preview)realView={page,mode,profile,key,custom,sort,perfSort};
+        if(preview)realView={page,mode,profile,key,custom,sort,perfSort,dshSort};
         close();
         dialog.replaceChildren();
         delete dialog.dataset.job;
         clearFilter();
         demoReports.clear();
         lastReport=lastModel=lastQuestions=curveModel=null;
-        histAll=false;custom=null;sort='score';perfSort='tps';
+        histAll=false;custom=null;sort='score';perfSort='tps';dshSort='score';
         mode='standard';page='rank';
-        if(!preview&&realView)({page,mode,profile,key,custom,sort,perfSort}=realView);
+        if(!preview&&realView)({page,mode,profile,key,custom,sort,perfSort,dshSort}=realView);
         else profile=preview?profile:undefined;
         onModeChange(preview);
       }
@@ -1364,12 +1485,13 @@
             await runAction('start',{profile,models,mode:data.get('mode'),
               ...(long?{tiers,ctx:Math.max(...tiers)}:{ctx:+data.get('ctx')}),
               ...(harness?{harnessEngine:'dsh',groups}:{}),
-              timeout:+data.get('timeout'),thinking:!long&&!harness&&data.has('thinking'),repeats:+data.get('repeats')||1});
+              timeout:+data.get('timeout'),thinking:!long&&!harness&&data.has('thinking'),
+              repeats:harness?+data.get('harnessRepeats'):+data.get('repeats')||1});
             break;
           }
           case 'import': {
             const file=data.get('report');
-            if(!file?.size||file.size>32*1024*1024) throw Error('请选择不超过 32 MiB 的报告。');
+            if(!file?.size||file.size>96*1024*1024) throw Error('请选择不超过 96 MiB 的报告。');
             let report;
             try {report=JSON.parse((await file.text()).replace(/^\uFEFF/,''))}
             catch {throw Error('文件不是有效的 JSON。')}
@@ -1417,6 +1539,7 @@
           case 'select': toggleSelection(v);break;
           case 'sort': sort=v;draw();break;
           case 'perf-sort': perfSort=v;draw();break;
+          case 'dsh-sort': dshSort=v;draw();break;
           case 'start': startView();break;
           case 'toggle': {
             const checks=[...dialog.querySelectorAll('[name="models"]')],all=checks.every(x=>x.checked);
@@ -1431,6 +1554,7 @@
           case 'exports': exportView();break;
           case 'json': await exportJSON(v);break;
           case 'csv': csv();break;
+          case 'trial-csv': trialCSV();break;
           case 'import': importView();break;
           case 'answers': await answers(v,model,target.dataset.tier,target.dataset.group);break;
           case 'job': {
@@ -1460,8 +1584,9 @@
         case 'compare': toggleSelection(v);return;
         case 'cross': cross=input.checked;selected.clear();break;
         case 'energy-only': energyOnly=input.checked;selected.clear();break;
-        case 'answer-filter': $('.b-outcomes').innerHTML=answerList(v);return;
-        case 'answer-group': answerGroup=v;$('.b-outcomes').innerHTML=answerList($('[data-b-change="answer-filter"]').value);return;
+        case 'answer-filter': answerFilter=v;$('.b-outcomes').innerHTML=answerList(answerFilter);return;
+        case 'answer-group': answerGroup=v;$('.b-outcomes').innerHTML=answerList(answerFilter);return;
+        case 'answer-trial': answerTrial=v;$('.b-outcomes').innerHTML=answerList(answerFilter);return;
         default:return;
       }
       draw();

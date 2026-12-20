@@ -1,11 +1,11 @@
 'use strict';
 const {createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
-const {evidenceError,modern}=require('./evidence.cjs');
+const {evidenceError,modern,staged}=require('./evidence.cjs');
 
 const groups=['base','dialogue','code','tools','repair','project'];
 const groupOf=q=>q.group || 'base';
-const budget=q=>q.group ? 24 : 12;
+const budget=q=>(q.group ? 24 : 12)*(staged(q)?2:1);
 const toolNames=q=>q.edits ? ['list_files','read_file','search_files','edit_file','run_checks'] :
   ['list_files','read_file',...(!modern(q)||q.write?['write_json']:[]),...(q.searches?['search_files']:[])];
 
@@ -88,12 +88,12 @@ function spellings(id,path,text) {
 function variantsFor(q,path) {
   let variants=[q.files[path]];
   for (const edit of q.edits.filter(e=>e.path===path)) {
-    const candidates=q.group==='project' && edit.round===5 ? executableChoices[q.id] : [];
+    const candidates=q.group==='project' && edit.round===5 ? executableChoices[q.baseId||q.id] : [];
     variants=variants.flatMap(text=>[edit.after,...(edit.alternatives||[]),...candidates].map(value=>
       text.replace(edit.before,()=>value)));
   }
   if (!modern(q)) return variants;
-  return [...new Set([...variants,...variants.flatMap(text=>spellings(q.id,path,text))])];
+  return [...new Set([...variants,...variants.flatMap(text=>spellings(q.baseId||q.id,path,text))])];
 }
 function rulesFor(q) {
   if (!q.edits) return;
@@ -145,11 +145,59 @@ function operations(files,rules,hash) {
   };
 }
 
+// Successful tools can share a step only when no required dependency or
+// explicit standalone action is involved. Rejected probes still count as
+// attempts, even when a later call succeeds.
+function sequenceError(q,h) {
+  if (!staged(q)) return '';
+  const events=h.events,allowed=toolNames(q),final=q.turns?.length||1;
+  const id=q.baseId||q.id;
+  const counts=new Map();
+  for (const e of events) counts.set(e.step,(counts.get(e.step)||0)+1);
+  let written=0,search=0;
+  for (const [i,e] of events.entries()) {
+    if (!allowed.includes(e.tool) ||
+        (['write_json','run_checks'].includes(e.tool) && e.round!==final) ||
+        (e.tool==='edit_file' && q.turns && !q.edits?.some(t=>t.round===e.round)))
+      return '调用本轮未开放的工具';
+    if (e.tool==='write_json' && e.ok) written=e.step;
+    if (e.tool==='read_file' && e.path===q.write?.path && e.step===written)
+      return '需要分步写入再读取交付物';
+    if (e.tool==='run_checks' && counts.get(e.step)!==1) return '需单独调用 run_checks';
+    if (q.searches) {
+      if (!i && (e.tool!=='list_files' || !e.ok || e.round!==1 || counts.get(e.step)!==1))
+        return '需先单独列出目录';
+      if (search<q.searches.length && i) {
+        if (e.tool!=='search_files' || e.round!==1 || counts.get(e.step)!==1 || e.query!==q.searches[search])
+          return '需逐次单独检索后再读取材料';
+        if (e.ok) search++;
+      }
+    }
+  }
+  if (q.searches && (!events.length || search!==q.searches.length)) return '缺少指定检索';
+  const reads=events.filter(e=>e.tool==='read_file' && e.ok);
+  if (q.group==='repair') {
+    const first=events[0];
+    if (first?.tool!=='run_checks' || !first.ok || first.passed) return '需要先取得失败报告';
+  }
+  if (!q.group) {
+    const first=reads.find(e=>e.path===q.requiredReads[0]);
+    if (['harness-01','harness-02','harness-04','harness-06','harness-08','harness-12'].includes(id) &&
+        reads.some(e=>q.requiredReads.slice(1).includes(e.path) && (!first || e.step<=first.step)))
+      return '需先读取指向其他材料的文件';
+    if (id==='harness-04' && !events.some(e=>e.tool==='list_files' && e.ok && e.step<first?.step))
+      return '未先查找索引';
+  }
+  return '';
+}
+
 function verifyProject(q,h,grade,validate) {
   const events=h.events;
   const allowed=toolNames(q);
   const invalid=evidenceError(q,h,allowed,budget(q));
   if (invalid) return invalid;
+  const order=sequenceError(q,h);
+  if (order) return order;
   if (events.some(e=>!allowed.includes(e.tool))) return '调用未授权工具';
   const rounds=q.turns?.length || 1;
   if (q.turns && (!Array.isArray(h.responses) || h.responses.length!==rounds)) return '对话未完成';
@@ -228,4 +276,4 @@ function verifyProject(q,h,grade,validate) {
   return validate?.(files) || '';
 }
 
-module.exports={groups,groupOf,budget,toolNames,fingerprint,variantsFor,rulesFor,operations,verifyProject};
+module.exports={groups,groupOf,budget,toolNames,fingerprint,variantsFor,rulesFor,operations,verifyProject,sequenceError};

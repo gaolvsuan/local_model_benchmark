@@ -184,6 +184,16 @@
 .bench button.b-dsh-cell[data-band="mid"] {--tone:#ffd18a}
 .bench button.b-dsh-cell[data-band="low"] {--tone:#ffab9f}
 .bench button.b-dsh-cell:hover {border-color:var(--tone)}
+.bench .b-dual .b-dsh-cell {flex-direction:column;gap:1px}
+.bench .b-dual .b-dsh-cell small {font-size:12px;color:var(--fg);font-weight:500}
+.bench .b-dual strong.b-practical {color:var(--violet)}
+.bench .b-dual td.b-breakdown {white-space:normal;text-align:left;line-height:1.8}
+.bench .b-dual th button[aria-pressed="true"] {color:var(--accent)}
+.bench .b-stages {display:grid;gap:8px;font-variant-numeric:tabular-nums}
+.bench .b-stages>div {display:grid;grid-template-columns:minmax(68px,1fr) 1.4fr minmax(104px,auto);gap:10px;align-items:center}
+.bench .b-stages b {text-align:right;color:var(--sub);font-size:12px}
+.bench .b-stages span {overflow-wrap:anywhere}
+.bench .b-stages .b-track i, .bench .b-dual .b-track i {background:var(--violet)}
 .bench .b-dsh-detail {border-top:1px solid var(--line)}
 .bench .b-dsh-detail>summary {padding:14px var(--pad);color:var(--accent);font-size:13px;cursor:pointer}
 .bench .b-dsh-detail .b-caption {padding:14px var(--pad)}

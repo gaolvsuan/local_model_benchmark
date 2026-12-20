@@ -3,7 +3,8 @@ const { randomUUID } = require('node:crypto');
 const { readTelemetry, validateWindows } = require('./energy.cjs');
 const { tokenFields } = require('./usage.cjs');
 const { budget,toolNames } = require('./projects.cjs');
-const { current,numbered,evidenceError } = require('./evidence.cjs');
+const { current,numbered,staged,evidenceError,eventLimit } = require('./evidence.cjs');
+const { sampling } = require('./trials.cjs');
 const { options, version, versions, legacyVersion, ensure, evaluateAnswer, summarize, select, detect } = require('./suite.cjs');
 
 function newRow(item, total) {
@@ -32,6 +33,8 @@ function importedReport(data) {
   ensure(raw && versions.includes(raw.version) && ['completed', 'incomplete', 'cancelled'].includes(raw.status),
     '只可导入已支持题库版本的已结束评测');
   const config = options(raw,true);
+  if (config.mode==='harness' && config.suiteVersion.startsWith('harness-6-'))
+    ensure(raw.repeats===config.repeats,'缺少独立测试次数');
   ensure(raw.suiteVersion === config.suiteVersion && (!config.suiteVersion || raw.version === version),
     '专项题库版本不匹配');
   if (config.mode === 'context') ensure(raw.ctx === config.ctx && Array.isArray(raw.tiers), '档位与窗口不匹配');
@@ -69,10 +72,21 @@ function importedReport(data) {
     const clean = { model: a.model, question: q.id, status: a.status, output: a.output,
       error: label(a.error), finishReason: label(a.finishReason),
       ...pick(a, ['elapsedMs', 'tps', 'promptTps', 'ttftMs']), ...tokenFields(a) };
+    if (q.target || (q.category==='harness' && staged(q))) {
+      ensure(a.inputTruncated==null || typeof a.inputTruncated==='boolean','输入截断标识无效');
+      if (a.inputTruncated!=null) clean.inputTruncated=a.inputTruncated;
+    }
+    if (q.category==='harness' && staged(q)) {
+      ensure((a.trial==null || a.trial===q.trial) && (a.seed==null || a.seed===sampling(q.trial).seed),
+        '独立测试序号或种子不匹配');
+      ensure(a.limitReason==null || (['calls','output'].includes(a.limitReason) &&
+        ['length','max_tokens'].includes(clean.finishReason)), '调用上限标记无效');
+      if (a.limitReason) clean.limitReason=a.limitReason;
+    }
     if (q.category==='harness' && a.status==='ok') {
       const h=a.harness;
       ensure(h && Number.isInteger(h.turns) && h.turns>0 && h.turns<=budget(q) &&
-        Array.isArray(h.events) && h.events.length<=64,'Harness 运行轨迹无效');
+        Array.isArray(h.events) && h.events.length<=eventLimit(q),'Harness 运行轨迹无效');
       clean.harness={turns:h.turns,events:h.events.map(e=>{
         ensure(typeof e?.tool==='string' && e.tool.length<=64 && typeof e.path==='string' &&
           e.path.length<=250 && typeof e.ok==='boolean','Harness 工具记录无效');
@@ -109,7 +123,7 @@ function importedReport(data) {
       // Empty or truncated answers can be genuine zeroes. Never promote an
       // impossible transcript to a completed attempt with a positive score.
       if (current(q) && h.events.length && !['length','max_tokens'].includes(clean.finishReason)) {
-        const issue=evidenceError(q,clean.harness,toolNames(q),budget(q));
+        const issue=evidenceError(q,clean.harness,toolNames(q),budget(q),true);
         ensure(!issue,issue);
       }
     }

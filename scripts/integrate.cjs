@@ -4,9 +4,21 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const base = path.resolve(__dirname, '../../01_工作台');
-const reverse = process.argv.includes('--remove');
 const changes = {
+  'src/compact.cjs': [
+    ["function config(ctx,port){", [
+      "function pleArgument(){",
+      "  const cwd=path.dirname(exe);",
+      "  const moduleFile=path.resolve(__dirname,'../../05_Benchmark/src/compact-path.cjs');",
+      "  // Keep standalone workbenches working if the benchmark was not installed.",
+      "  const arg=fs.existsSync(moduleFile)?require(moduleFile).compactPleArgument(cwd,ple):path.relative(cwd,ple);",
+      "  check(/^[\\x20-\\x7e]+$/.test(arg)&&path.resolve(cwd,arg)===ple,'Compact PLE 路径无法安全传给引擎');",
+      "  return arg;",
+      "}",
+      "function config(ctx,port){",
+    ].join('\n')],
+    ["'--ple-gguf',ple,", "'--ple-gguf',pleArgument(),"],
+  ],
   'src/engine.cjs': [
     ["const {llamaPlan,limitFor,defaultsFor}=require('./sizing.cjs');",
       "const {llamaPlan,limitFor,defaultsFor}=require('./sizing.cjs');\nconst benchmarkWindow=Symbol('benchmarkWindow');"],
@@ -71,30 +83,41 @@ const changes = {
     ["  const button=e.target.closest('button');", "  if(e.target.closest('.bench'))return;\n  const button=e.target.closest('button');"],
   ],
 };
-if (path.basename(path.resolve(__dirname, '..')) !== '05_Benchmark') throw Error('请先把项目放在 05_Benchmark 目录');
-const edits = [];
-for (const [name, pairs] of Object.entries(changes)) {
-  const file = path.join(base, name);
-  const raw = fs.readFileSync(file);
-  const source = raw.toString('utf8');
-  if (!Buffer.from(source).equals(raw)) throw Error('文件不是 UTF-8 ' + name);
-  const nl = source.includes('\r\n') ? '\r\n' : '\n';
-  let text = source;
-  for (const pair of pairs) {
-    const [old, added] = pair.map(s => s.replaceAll('\n', nl));
-    if (!reverse && text.includes(added)) continue;
-    const from = reverse ? added : old;
-    if (!text.includes(from) && reverse && text.includes(old)) continue;
-    if (text.split(from).length !== 2) throw Error('Luma 版本不匹配，未写入。请检查 ' + name + ' 中的 ' + from.slice(0, 48));
-    text = text.replace(from, () => reverse ? old : added);
+function prepare(base, reverse = false) {
+  const edits = [];
+  for (const [name, pairs] of Object.entries(changes)) {
+    const file = path.join(base, name);
+    // Older workbenches predate the optional Compact package.
+    if (name === 'src/compact.cjs' && !fs.existsSync(file)) continue;
+    const raw = fs.readFileSync(file);
+    const source = raw.toString('utf8');
+    if (!Buffer.from(source).equals(raw)) throw Error('文件不是 UTF-8 ' + name);
+    const nl = source.includes('\r\n') ? '\r\n' : '\n';
+    let text = source;
+    for (const pair of pairs) {
+      const [old, added] = pair.map(s => s.replaceAll('\n', nl));
+      if (!reverse && text.includes(added)) continue;
+      const from = reverse ? added : old;
+      if (!text.includes(from) && reverse && text.includes(old)) continue;
+      if (text.split(from).length !== 2) throw Error('Luma 版本不匹配，未写入。请检查 ' + name + ' 中的 ' + from.slice(0, 48));
+      text = text.replace(from, () => reverse ? old : added);
+    }
+    if (text !== source) edits.push({ file, raw, text });
   }
-  if (text !== source) edits.push({ file, raw, text });
+  return edits;
 }
-for (const {file, raw, text} of edits) {
-  if (!fs.readFileSync(file).equals(raw)) throw Error('目标文件已更改，请重新执行');
-  const temp = file + '.' + randomUUID() + '.tmp';
-  fs.writeFileSync(temp, text, { flag: 'wx' });
-  fs.renameSync(temp, file);
-  console.log(path.relative(base, file));
+
+if (require.main === module) {
+  if (path.basename(path.resolve(__dirname, '..')) !== '05_Benchmark') throw Error('请先把项目放在 05_Benchmark 目录');
+  const base = path.resolve(__dirname, '../../01_工作台');
+  const edits = prepare(base, process.argv.includes('--remove'));
+  for (const {file, raw, text} of edits) {
+    if (!fs.readFileSync(file).equals(raw)) throw Error('目标文件已更改，请重新执行');
+    const temp = file + '.' + randomUUID() + '.tmp';
+    fs.writeFileSync(temp, text, { flag: 'wx' });
+    fs.renameSync(temp, file);
+    console.log(path.relative(base, file));
+  }
+  console.log('Luma 集成文件变更数 ' + edits.length);
 }
-console.log('Luma 集成文件变更数 ' + edits.length);
+module.exports = { prepare, changes };

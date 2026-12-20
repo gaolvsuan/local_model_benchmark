@@ -74,17 +74,30 @@ test('five-turn projects and hidden checks are included on both simulated device
   const jobs=state.jobs.filter(j=>j.mode==='harness');
   assert.equal(jobs.length,2);
   for(const job of jobs){
-    assert.match(job.suiteVersion,/^harness-5-/);
+    assert.match(job.suiteVersion,/^harness-6-/);
+    assert.equal(job.repeats,3);
     assert.deepEqual(job.groups,['base','dialogue','code','tools','repair','project']);
     const {answers}=report(job);
     const tasks=select(job);
     const ids=new Set(tasks.filter(q=>q.group==='project').map(q=>q.id));
-    assert.equal(ids.size,12);
+    assert.equal(ids.size,36);
     for(const row of job.rows){
       const all=answers.filter(a=>a.model===row.model),projects=all.filter(a=>ids.has(a.question));
-      assert.equal(all.length,72);
-      assert.equal(projects.length,12);
-      for(const task of all.filter(a=>Number(a.question.slice(-2))<=12)){
+      assert.equal(all.length,216);
+      assert.equal(projects.length,36);
+      assert.deepEqual([...new Set(all.map(a=>a.trial))].sort(),[1,2,3]);
+      assert.ok(all.every(a=>a.seed===a.trial+41));
+      const reasons={};
+      for(const a of all)if(a.failure)reasons[a.failure]=(reasons[a.failure]||0)+1;
+      assert.deepEqual(row.metrics.harness.failures,reasons);
+      assert.equal(new Set(all.map(a=>a.question)).size,216);
+      const {stats}=row.metrics.harness;
+      assert.equal(stats.runs.length,3);
+      assert.equal(stats.strict.mean,row.score);
+      assert.equal(stats.practical.mean,row.practicalScore);
+      assert.ok(stats.practical.mean>=stats.strict.mean);
+      assert.ok(all.every(a=>Array.isArray(a.stages)&&a.stages.length>0));
+      for(const task of all.filter(a=>Number(a.question.split('#')[0].slice(-2))<=12)){
         for(const [i,e] of task.harness.events.entries()){
           assert.equal(e.round,1);
           assert.equal(e.step,i+1);
@@ -97,8 +110,11 @@ test('five-turn projects and hidden checks are included on both simulated device
           if(['run_checks','write_json'].includes(e.tool))assert.equal(e.round,q.turns.length);
         }
       }
-      assert.deepEqual(row.metrics.harness.groups.project,
-        {passed:projects.filter(a=>a.score===100).length,done:12,total:12});
+      const group=row.metrics.harness.groups.project;
+      assert.equal(group.passed,projects.filter(a=>a.score===100).length);
+      assert.equal(group.done,36);
+      assert.equal(group.total,36);
+      assert.ok(Number.isFinite(group.practicalScore));
       for(const {harness:h,score} of projects){
         assert.equal(h.responses.length,5);
         assert.deepEqual(h.events.filter(e=>e.tool==='edit_file').map(e=>e.round),[3,5]);
@@ -160,7 +176,7 @@ test('portable demo contains synthetic records and local assets, with networking
   const projects=data['/api/bench/demo/bank'].harness.filter(q=>q.group==='project');
   assert.equal(projects.length,12);
   assert.ok(projects.every(q=>q.turns.length===5&&!q.cases&&!q.hiddenCases));
-  assert.equal(data['/api/bench/demo/report/demo-4070-laptop-harness'].answers.length,4*72);
+  assert.equal(data['/api/bench/demo/report/demo-4070-laptop-harness'].answers.length,4*72*3);
   assert.doesNotMatch(html,/<script[^>]+src=|<link[^>]+href=|__SESSION__/);
   assert.doesNotMatch(html.slice(0,dataStart),/fetch\(/);
   assert.equal(html.match(/<\/script>/g).length,1);

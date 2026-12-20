@@ -1,6 +1,6 @@
 {
   "name": "local_model_benchmark",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "description": "Offline LLM evaluation and separate leaderboards by GPU",
   "engines": { "node": ">=22.13" },
@@ -11,6 +11,7 @@
     "check:cpp": "node scripts/check-cpp.cjs",
     "check:python": "python -I -B scripts/check-python.py",
     "check:dsh": "node scripts/check-dsh.cjs --all",
+    "check:trials": "node scripts/check-trials.cjs",
     "integrate": "node scripts/integrate.cjs"
   }
 }

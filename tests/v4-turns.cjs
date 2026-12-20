@@ -90,7 +90,7 @@ test('v3 remains separately selectable, uses its original results and ignores fa
   const prior={...cfg,suiteVersion:v3,groups:options(cfg).groups};
   const legacy=options(prior,true);
   assert.equal(legacy.suiteVersion,v3);
-  assert.match(options(prior).suiteVersion,/^harness-5-/);
+  assert.match(options(prior).suiteVersion,/^harness-6-/);
   const tasks=select(legacy);
   assert.equal(tasks.length,72);
   assert.ok(tasks.every(q=>toolFrames(q).length===1));

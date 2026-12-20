@@ -86,7 +86,9 @@ async function check(q,retry=false,isolation=false) {
   if(q.write) assert.deepEqual(result.harness.events.at(-1).value,q.write.value);
   result.status='ok';
   evaluateAnswer(q,result,version);
-  assert.equal(result.score,100,result.scoreNote);
+  // The project probe deliberately requests a forbidden early check.
+  assert.equal(result.score,isolation && q.edits ? 0 : 100,result.scoreNote);
+  if (isolation && q.edits) assert.equal(result.failure,'工具权限');
   console.log(q.id,'OK',n,'steps',result.harness.events.length,'virtual tool calls');
 }
 (async()=>{

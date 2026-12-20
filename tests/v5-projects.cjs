@@ -8,7 +8,7 @@ const {create,importedReport}=require('../src/reports.cjs');
 const {describe}=require('../src/drivers.cjs');
 const {supported,promptsFor,toolFrames}=require('../src/dsh.cjs');
 const v4='harness-4-39e4a1913f';
-const cfg=options({mode:'harness',profile:'4070-laptop'});
+const cfg=options({mode:'harness',profile:'4070-laptop',repeats:1});
 const previous=options({...cfg,suiteVersion:v4},true);
 const read=(q,prefix)=>JSON.parse(Object.entries(q.files).find(([p])=>p.startsWith(prefix+'/'))[1]);
 
@@ -108,7 +108,7 @@ test('the v5 preview shows actual DSH prompts while v3/v4 show archived inputs',
   assert(!toolFrames(archived[0])[0].tools);
   assert(!toolFrames(bank.harness[0])[0].tools.includes('write_json'));
   assert.equal(options(previous).suiteVersion,cfg.suiteVersion);
-  assert.match(cfg.suiteVersion,/^harness-5-/);
+  assert.match(cfg.suiteVersion,/^harness-6-/);
   assert.equal(archived.filter(q=>q.harnessV4).length,72);
 });
 

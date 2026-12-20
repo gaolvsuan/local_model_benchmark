@@ -111,7 +111,7 @@ test('runner isolates DSH from direct inference and regrades workflow evidence o
     return result(q);
   }};
   const runner=new Runner(driver,store,direct,client);
-  const input={profile,mode:'harness',models:[model.id]};
+  const input={profile,mode:'harness',models:[model.id],repeats:1};
   await assert.rejects(runner.request('POST','start',input),/Harness/);
   assert.equal(warmups,0);
   assert.throws(()=>options({...input,thinking:true}));
@@ -125,14 +125,17 @@ test('runner isolates DSH from direct inference and regrades workflow evidence o
   const row=report.job.rows[0];
   assert.equal(row.score,100);
   assert.equal(row.metrics.usage.totalTokens,39600);
-  const totals=row.metrics.harness;
+  const {stats,failures,...totals}=row.metrics.harness;
+  assert.equal(row.practicalScore,100);
+  assert.deepEqual(stats.runs,[{trial:1,strict:100,practical:100}]);
+  assert.deepEqual(failures,{});
   assert.deepEqual(totals,{passed:72,turns:587,toolCalls:443,toolErrors:0,writes:23,checks:48,
     runtime:{checked:26,passed:26,cases:94},
-    edits:70,recoveries:12,groups:Object.fromEntries(report.job.groups.map(g=>[g,{passed:12,done:12,total:12}]))});
+    edits:70,recoveries:12,groups:Object.fromEntries(report.job.groups.map(g=>[g,{passed:12,done:12,total:12,practicalScore:100}]))});
   assert.equal(importedReport(report).job.rows[0].score,100);
   report.answers[0].harness.events=[];
   assert.equal(importedReport(report).job.rows[0].score,98.61);
-  report.answers[0].harness.turns=13;
+  report.answers[0].harness.turns=25;
   assert.throws(()=>importedReport(report));
   assert.throws(()=>select({...report.job,suiteVersion:undefined}));
 });
@@ -142,10 +145,10 @@ test('both GPU demonstrations carry independent, traceable Harness scores and no
   for(const j of jobs) {
     const data=demoRequest('demo/report/'+j.id);
     assert.throws(()=>importedReport(data));
-    assert.equal(data.answers.length,288);
+    assert.equal(data.answers.length,4*72*3);
     for(const row of j.rows) {
       const m=row.metrics.harness;
-      assert.equal(row.score,Math.round(m.passed*10000/72)/100);
+      assert.equal(row.score,Math.round(m.passed*10000/row.total)/100);
       assert.ok(m.turns>12 && m.writes>0 && m.toolCalls>0);
     }
   }

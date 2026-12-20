@@ -4,7 +4,7 @@ const { promisify } = require('node:util');
 const run = promisify(require('node:child_process').execFile);
 const { setTimeout: delay } = require('node:timers/promises');
 const { detect, ensure, sha, settings, legacyVersion, InputError, UnsupportedContext } = require('./suite.cjs');
-const { counter, tokenFields } = require('./usage.cjs');
+const { counter, tokenFields, updateSnapshot, truncatedInput } = require('./usage.cjs');
 
 function snapshot(gpus, cpu, ram) {
   const gpu = gpus.length === 1 ? gpus[0] : null;
@@ -195,10 +195,18 @@ async function completion(endpoint, engine, job, content, signal, limit, onUsage
   const start = performance.now();
   const response = await fetch('http://127.0.0.1:' + endpoint.port + '/v1/chat/completions',
     { method: 'POST', headers, body: JSON.stringify(body), redirect: 'error', signal });
+  const type=response.headers.get('content-type') || '';
+  const stream=type.includes('text/event-stream');
+  const usage = Object.create(null), timings = Object.create(null);
+  function observe(packet) {
+    if (!packet?.usage && !packet?.timings) return;
+    updateSnapshot(usage,timings,packet);
+    onUsage?.(reportedTokens(usage,timings,job.version));
+  }
   if (!response.ok) {
     // Some local adapters include usage even for rejected requests. Preserve
     // only those counters, never the response body or provider error text.
-    if (onUsage && response.headers.get('content-type')?.includes('application/json')) {
+    if (onUsage && (stream || type.includes('application/json'))) {
       try {
         const chunks = [];
         let size = 0;
@@ -208,29 +216,28 @@ async function completion(endpoint, engine, job, content, signal, limit, onUsage
           chunks.push(chunk);
         }
         if (size <= 65536) {
-          const packet = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-          onUsage(reportedTokens(packet.usage ?? {}, packet.timings ?? {}, job.version));
+          const text=Buffer.concat(chunks).toString('utf8');
+          if (!stream) observe(JSON.parse(text));
+          else for (const line of text.split(/\r?\n/)) {
+            if (!line.startsWith('data:')) continue;
+            const data=line.slice(5).trim();
+            if (data && data!=='[DONE]') observe(JSON.parse(data));
+          }
         }
       } catch { /* Retain the HTTP status if no usable counts were returned. */ }
     } else await response.body?.cancel();
     throw new InputError('本机模型接口返回 HTTP ' + response.status);
   }
   let output = '', first = null, last = null, finished = false, finishReason, inputTruncated = false;
-  const usage = Object.create(null), timings = Object.create(null);
-  const stream = response.headers.get('content-type')?.includes('text/event-stream');
   function read(data) {
     if (data === '[DONE]') { finished = true; return; }
     const packet = JSON.parse(data);
     // Each usage packet is a snapshot. Keep the latest counters even if the
     // stream subsequently ends in a timeout, invalid JSON or a server error.
-    if (packet.usage || packet.timings) {
-      Object.assign(usage, packet.usage);
-      Object.assign(timings, packet.timings);
-      onUsage?.(reportedTokens(usage, timings, job.version));
-    }
+    observe(packet);
     ensure(!packet.error, '推理服务返回异常');
     const choice = packet.choices?.[0];
-    if (packet.truncated === true || packet.input_truncated === true || choice?.truncated === true) inputTruncated = true;
+    inputTruncated ||= truncatedInput(packet);
     const delta = choice?.delta || choice?.message;
     if (choice?.finish_reason) { finished = true; finishReason = choice.finish_reason; }
     if (delta?.content || delta?.reasoning_content || delta?.reasoning) {
@@ -264,7 +271,7 @@ async function completion(endpoint, engine, job, content, signal, limit, onUsage
   const { tokens } = fields;
   const fallback = first && last > first && tokens > 1 ? (tokens - 1) * 1000 / (last - first) : null;
   return { output: output.replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, ''),
-    finishReason, ...fields, ...(job.mode === 'context' && {inputTruncated}),
+    finishReason, ...fields, inputTruncated,
     elapsedMs: performance.now() - start, ttftMs: first ? first - start : null,
     tps: positive(timings?.predicted_per_second) || fallback, promptTps: positive(timings?.prompt_per_second) };
 }

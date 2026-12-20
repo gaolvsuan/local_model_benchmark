@@ -78,20 +78,20 @@ function contextAnswer(q, row, model, i, gpu, trace) {
 }
 
 function harnessAnswer(q,index,i,trace) {
-  const seed=parseInt(sha([q.id,index]).slice(0,8),16);
+  const seed=parseInt(sha([q.baseId,index,q.trial]).slice(0,8),16);
   const adjustment=({repair:14,code:8,dialogue:4,tools:-2,project:17})[q.group]||0;
-  const answer=simulated(q,seed%100>=57+index*11-adjustment,seed);
+  const answer=simulated({...q,id:q.baseId},seed%100>=57+index*11-adjustment,seed);
   const turns=answer.harness.turns;
   const tokens=turns*(47-index*3)+17+i, inputTokens=(590+index*9)*turns+85*turns*(turns-1);
   const [, , tps, promptTps]=trace.requests[i%trace.requests.length];
-  return {...answer,finishReason:'stop',inputTokens,tokens,cachedTokens:Math.floor(inputTokens*0.31),reasoningTokens:0,
+  return {...answer,trial:q.trial,finishReason:'stop',inputTokens,tokens,cachedTokens:Math.floor(inputTokens*0.31),reasoningTokens:0,
     elapsedMs:Math.ceil(1900+1000*(tokens/tps+inputTokens*0.69/promptTps))};
 }
 
 function makeReport(device, mode, gpuIndex) {
   const perf = mode === 'performance';
   const config = options(mode === 'context' ? { profile:device.profile, mode, tiers:[131072,262144,524288,1048576] } :
-    { profile:device.profile, mode, ctx:8192, repeats:5, thinking:!perf && mode!=='harness' });
+    { profile:device.profile, mode, ctx:8192, repeats:mode==='harness'?3:5, thinking:!perf && mode!=='harness' });
   if (mode==='harness') config.dshVersion='0.3.0-rc.4';
   const questions = select(config);
   const total = questions.length * models.length;

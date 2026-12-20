@@ -29,7 +29,7 @@ function json(response, value, status = 200) {
 }
 async function readBody(req, action) {
   ensure(/^application\/json\b/i.test(req.headers['content-type'] || ''), '需要 JSON 请求', 415);
-  const max = action === 'import' ? 32 * 1024 * 1024 : 64 * 1024;
+  const max = action === 'import' ? 96 * 1024 * 1024 : 64 * 1024;
   const chunks = [];
   let bytes = 0;
   for await (const chunk of req) {

@@ -11,7 +11,7 @@ const {groups,operations,rulesFor,toolNames}=require('../src/projects.cjs');
 const {installTools,supported}=require('../src/dsh.cjs');
 const {simulated}=require('../src/harness-fixtures.cjs');
 
-const cfg={mode:'harness',profile:'5080-desktop'};
+const cfg={mode:'harness',profile:'5080-desktop',repeats:1};
 const machine={gpu:'RTX 5080',detected:cfg.profile,hardware:{driver:'mock'}};
 const model=describe({name:'Project',engine:'mock'});
 const old={...cfg,harnessEngine:'dsh',suiteVersion:'harness-1-163c9b65e0'};

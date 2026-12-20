@@ -10,10 +10,11 @@ const { spawn } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const { once } = require('node:events');
 const { ensure, settings } = require('./suite.cjs');
-const { tokenUsage } = require('./usage.cjs');
+const { tokenUsage,updateSnapshot,truncatedInput } = require('./usage.cjs');
 const { reportedTokens } = require('./drivers.cjs');
 const { operations, fingerprint, rulesFor, budget, toolNames } = require('./projects.cjs');
-const { releases,numbered,modern } = require('./evidence.cjs');
+const { releases,numbered,modern,staged,eventLimit } = require('./evidence.cjs');
+const { sampling } = require('./trials.cjs');
 
 const supported = '0.3.0-rc.4';
 const root = path.join(os.homedir(),'AppData/Local/Programs/DeepSeek Harness');
@@ -71,6 +72,7 @@ function promptsFor(q) {
       instructions+='读完本轮所需文件后，分文件调用 edit_file。每次编辑的原文 before 必须在该文件中恰好匹配一次，保留其余文本和格式。';
       if (prompt.includes('run_checks'))
         instructions+='最后一次编辑完成后，须单独调用 run_checks 复检并通过。';
+      if (staged(q) && prompt.includes('run_checks')) instructions+='每次检查均须独立一步，不能与其他工具合并。';
     } else if (prompt.includes('write_json')) {
       instructions+='读完所需文件后再调用 write_json，写入内容和本轮回复分别按题目要求填写。';
     } else instructions+='本轮只读，禁止写入或修改文件。';
@@ -278,29 +280,62 @@ function environment(home,key) {
     if (process.env[k]) env[k]=process.env[k];
   return env;
 }
-async function bounded(stream,limit) {
+async function bounded(stream,limit,observe) {
   const chunks = [];
   let n=0;
   for await (const chunk of stream) {
     n+=chunk.length;
     ensure(n <= limit,'Harness 消息超过上限');
     chunks.push(chunk);
+    observe?.(chunk);
   }
   return Buffer.concat(chunks);
 }
-function counters(bytes,type) {
-  const text = bytes.toString('utf8');
-  const chunks = type.includes('text/event-stream') ?
-    text.split(/\r?\n/).filter(l=>l.startsWith('data:')).map(l=>l.slice(5).trim()).filter(x=>x && x!=='[DONE]') : [text];
-  const usage = {}, timings = {};
-  let truncated = false;
-  for (const part of chunks) {
-    const packet=JSON.parse(part);
-    Object.assign(usage,packet.usage);
-    Object.assign(timings,packet.timings);
-    truncated ||= packet.truncated===true || ['length','max_tokens'].includes(packet.choices?.[0]?.finish_reason);
+// Reserve a missing reading before starting the exchange. A timeout in
+// step N must never make totals for the first N-1 steps appear complete.
+async function exchangeStep(steps,onUsage,send) {
+  const step={},usage={},timings={};
+  steps.push(step);
+  onUsage?.(rollup(steps));
+  const response=await send();
+  const type=response.headers.get('content-type')||'';
+  const stream=type.includes('text/event-stream');
+  const decoder=new TextDecoder();
+  let pending='';
+  function observe(text) {
+    if (stream) {
+      if (!text.startsWith('data:')) return;
+      text=text.slice(5).trim();
+      if (!text || text==='[DONE]') return;
+    }
+    let packet;
+    try { packet=JSON.parse(text); }
+    catch (e) { if (response.ok) throw e; return; }
+    if (!packet) return;
+    step.inputTruncated ||= truncatedInput(packet);
+    step.outputLimit ||= ['length','max_tokens'].includes(packet.choices?.[0]?.finish_reason);
+    step.truncated ||= packet.truncated===true || step.outputLimit;
+    if (packet.usage || packet.timings) {
+      updateSnapshot(usage,timings,packet);
+      Object.assign(step,reportedTokens(usage,timings));
+      onUsage?.(rollup(steps));
+    }
   }
-  return { ...reportedTokens(usage,timings),truncated };
+  const bytes=await bounded(response.body || [],4194304,stream ? chunk=>{
+    const lines=(pending+decoder.decode(chunk,{stream:true})).split('\n');
+    pending=lines.pop();
+    for (const line of lines) observe(line.trim());
+  } : undefined);
+  observe(stream ? (pending+decoder.decode()).trim() : bytes.toString('utf8'));
+  ensure(response.ok,'Harness 本地接口返回 HTTP '+response.status);
+  return {bytes,type};
+}
+
+function finishFields(q,steps,overLimit) {
+  if (!staged(q)) return {finishReason:overLimit || steps.some(s=>s.truncated)?'length':'stop'};
+  const limitReason=overLimit?'calls':steps.some(s=>s.outputLimit)?'output':null;
+  return {inputTruncated:steps.some(s=>s.inputTruncated),finishReason:limitReason?'length':'stop',
+    ...(limitReason && {limitReason})};
 }
 function rollup(steps) {
   const usage=tokenUsage(steps);
@@ -330,7 +365,7 @@ function readEvents(stdout,turns,overLimit=false,q={}) {
       responses.push(packet.text);
     }
     if (packet.type==='tool_call') {
-      ensure(!calls.has(packet.callId) && events.length<64,'Harness 工具调用记录异常');
+      ensure(!calls.has(packet.callId) && events.length<eventLimit(q),'Harness 工具调用记录异常');
       const event={tool:String(packet.tool).slice(0,64),path:String(packet.input?.path??'').slice(0,250),ok:false};
       if (numbered(q)) Object.assign(event,{round,step});
       if (event.tool==='search_files') event.query=String(packet.input?.query??'').slice(0,256);
@@ -379,17 +414,10 @@ async function runHarness(endpoint,engine,job,q,signal,onUsage,exchange=localReq
       ensure(request.model==='local-bench' && Array.isArray(request.messages),'Harness 模型路由无效');
       const body={model:endpoint.name,messages:request.messages,tools:visibleTools(q,request,prompts,frames),tool_choice:request.tool_choice,
         stream:true,stream_options:{include_usage:true},max_tokens:settings.maxTokens,
-        seed:settings.seed,temperature:settings.temperature};
+        ...(staged(q)?sampling(q.trial):{seed:settings.seed,temperature:settings.temperature})};
       if (engine==='strata') body.reasoning_effort='off';
       else body.chat_template_kwargs={enable_thinking:false};
-      const step={};
-      steps.push(step);
-      const result=await exchange(endpoint,body,stop);
-      const type=result.headers.get('content-type')||'';
-      const bytes=await bounded(result.body,4194304);
-      ensure(result.ok,'Harness 本地接口返回 HTTP '+result.status);
-      Object.assign(step,counters(bytes,type));
-      onUsage?.(rollup(steps));
+      const {type,bytes}=await exchangeStep(steps,onUsage,()=>exchange(endpoint,body,stop));
       res.writeHead(200,{'Content-Type':type}).end(bytes);
     } catch (e) {
       relayError=e;
@@ -416,14 +444,21 @@ async function runHarness(endpoint,engine,job,q,signal,onUsage,exchange=localReq
       if (stdout.length>4194304) terminate();
       else stdout+=data;
     });
-    child.stderr.setEncoding('utf8').on('data',data=>{ if(diagnostic) stderr=(stderr+data).slice(-4000); });
+    child.stderr.setEncoding('utf8').on('data',data=>{ stderr=(stderr+data).slice(-4000); });
     const [code]=await once(child,'close').finally(()=>signal.removeEventListener('abort',terminate));
     signal.throwIfAborted();
     diagnostic?.({code,stdout,stderr});
     if (relayError) throw relayError;
+    if (staged(q) && code!==0 && !overLimit) {
+      // Classify locally. Never expose stderr, model text or credentials.
+      ensure(!steps.some(s=>s.inputTruncated) && !/context (?:length|window)|too many tokens|context_length_exceeded/i.test(stderr),
+        '模型输入超出上下文窗口');
+      ensure(!/tool (?:call|arguments)|invalid tool|tool_calls|function arguments/i.test(stderr),
+        'Harness 工具调用格式异常');
+    }
     ensure(code===0 || overLimit,'Harness 任务退出异常，请检查客户端版本与本地模型工具支持');
     return { ...readEvents(stdout,steps.length,overLimit,q),...rollup(steps),
-      finishReason:overLimit || steps.some(step=>step.truncated)?'length':'stop',elapsedMs:performance.now()-start };
+      ...finishFields(q,steps,overLimit),elapsedMs:performance.now()-start };
   } finally {
     ctrl.abort();
     server.close();
@@ -434,4 +469,4 @@ async function runHarness(endpoint,engine,job,q,signal,onUsage,exchange=localReq
   }
 }
 module.exports={detectDSH,runHarness,readEvents,rollup,makeProfile,supported,installTools,toolFrames,
-  promptsFor,harnessInput,visibleTools};
+  promptsFor,harnessInput,visibleTools,exchangeStep,finishFields};
