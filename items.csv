@@ -1,0 +1,2311 @@
+run,task,item,name,maximum,score
+timed-q4,formal-proof,1,第 1 题,12.5,0
+timed-q4,formal-proof,2,第 2 题,12.5,0
+timed-q4,formal-proof,3,第 3 题,12.5,0
+timed-q4,formal-proof,4,第 4 题,12.5,0
+timed-q4,formal-proof,5,第 5 题,12.5,0
+timed-q4,formal-proof,6,第 6 题,12.5,0
+timed-q4,formal-proof,7,第 7 题,12.5,0
+timed-q4,formal-proof,8,第 8 题,12.5,0
+timed-q4,math-olympiad,1,第 1 题,7.0,0
+timed-q4,math-olympiad,2,第 2 题,7.0,0
+timed-q4,math-olympiad,3,第 3 题,7.0,0
+timed-q4,math-olympiad,4,第 4 题,7.0,0
+timed-q4,math-olympiad,5,第 5 题,7.0,1
+timed-q4,math-olympiad,6,第 6 题,7.0,0
+timed-q4,math-olympiad,7,第 7 题,7.0,0
+timed-q4,math-olympiad,8,第 8 题,7.0,0
+timed-q4,math-olympiad,9,第 9 题,7.0,1
+timed-q4,math-olympiad,10,第 10 题,7.0,1
+timed-q4,math-olympiad,11,第 11 题,7.0,0
+timed-q4,math-olympiad,12,第 12 题,7.0,1
+timed-q4,math-olympiad,13,第 13 题,7.0,0
+timed-q4,math-olympiad,14,第 14 题,7.0,0
+timed-q4,math-olympiad,15,第 15 题,7.0,0
+timed-q4,math-olympiad,16,第 16 题,7.0,0
+timed-q4,math-olympiad,17,第 17 题,7.0,0
+timed-q4,math-olympiad,18,第 18 题,7.0,0
+timed-q4,math-olympiad,19,第 19 题,7.0,0
+timed-q4,math-olympiad,20,第 20 题,7.0,0
+timed-q4,math-olympiad,21,第 21 题,7.0,0
+timed-q4,math-olympiad,22,第 22 题,7.0,1
+timed-q4,math-olympiad,23,第 23 题,7.0,0
+timed-q4,math-olympiad,24,第 24 题,7.0,1
+timed-q4,ae-editor,1,关键帧与时间轴,4.0,1.2
+timed-q4,ae-editor,2,曲线与运动路径,5.0,0.3
+timed-q4,ae-editor,3,表达式与引用,5.0,2.1
+timed-q4,ae-editor,4,路径与形状操作,5.0,1.7
+timed-q4,ae-editor,5,文字与逐字动画,4.0,0.3
+timed-q4,ae-editor,6,节点与几何输出,5.0,0
+timed-q4,ae-editor,7,场与几何变形,5.0,0
+timed-q4,ae-editor,8,蒙版、遮罩、效果与混合,6.0,0
+timed-q4,ae-editor,9,预合成与时间重映射,5.0,0
+timed-q4,ae-editor,10,运动模糊,3.0,0
+timed-q4,ae-editor,11,挤出实体,4.0,1.8
+timed-q4,ae-editor,12,材质、灯光与阴影,5.0,0
+timed-q4,ae-editor,13,摄像机与景深,4.0,0
+timed-q4,ae-editor,14,三维空间与编辑,4.0,0
+timed-q4,ae-editor,15,发射与力场,4.0,1.7
+timed-q4,ae-editor,16,碰撞与事件,6.0,1.6
+timed-q4,ae-editor,17,拖尾,1.0,0
+timed-q4,ae-editor,18,图层与变换编辑,3.0,0.6
+timed-q4,ae-editor,19,取样一致,2.0,0
+timed-q4,ae-editor,20,撤销重做与保存,1.0,0
+timed-q4,ae-editor,21,界面构思与视觉层次,2.0,1.1
+timed-q4,ae-editor,22,工作区与操作反馈,3.0,0.4
+timed-q4,ae-editor,23,主题与段落编排,4.0,0
+timed-q4,ae-editor,24,画面设计与渲染,3.0,0
+timed-q4,ae-editor,25,动作、镜头与声画,3.0,0
+timed-q4,ae-editor,26,工程化与可修改,4.0,0
+timed-q4,tower-defense,1,地图色彩与层次,6.0,1.4
+timed-q4,tower-defense,2,场景建模、材质与光影,6.0,1.8
+timed-q4,tower-defense,3,场地类别辨识,4.0,1
+timed-q4,tower-defense,4,环境动态与背景,4.0,1
+timed-q4,tower-defense,5,塔的建模,6.0,2.7
+timed-q4,tower-defense,6,敌人与 Boss 的建模,6.0,2.8
+timed-q4,tower-defense,7,塔、敌人、地图的视觉区分,3.0,0.6
+timed-q4,tower-defense,8,连续动画,5.0,1.2
+timed-q4,tower-defense,9,特效,10.0,1.6
+timed-q4,tower-defense,10,声音,2.0,0.4
+timed-q4,tower-defense,11,界面美术,5.0,2.3
+timed-q4,tower-defense,12,局势信息,4.0,0.8
+timed-q4,tower-defense,13,操作与说明,4.0,1.1
+timed-q4,tower-defense,14,寻路与改道,3.0,1.1
+timed-q4,tower-defense,15,塔与敌人的交战,9.0,2.4
+timed-q4,tower-defense,16,关卡与流程,5.0,0.9
+timed-q4,tower-defense,17,实战演示,7.0,0
+timed-q4,tower-defense,18,视频导出,1.0,0
+timed-q4,tower-defense,19,设计思路,10.0,3.1
+timed-q4,harbor,1,底座与布局,3.0,1.8
+timed-q4,harbor,2,纵深层次与初始视角,5.0,2.2
+timed-q4,harbor,3,岸壁、水下与消波块,6.0,3.6
+timed-q4,harbor,4,堤岸、系泊与生活痕迹,5.0,2.8
+timed-q4,harbor,5,船只与驾驶舱,9.0,4.3
+timed-q4,harbor,6,码头道具,6.0,3.7
+timed-q4,harbor,7,港口建筑与室内,8.0,4.1
+timed-q4,harbor,8,着色与画风统一,6.0,2.9
+timed-q4,harbor,9,轮廓线与画面清晰,3.0,1.2
+timed-q4,harbor,10,材质与水面画法,6.0,2.8
+timed-q4,harbor,11,配色与冷暖,5.0,2.8
+timed-q4,harbor,12,光照与天空,7.0,2.9
+timed-q4,harbor,13,光柱与闪光,5.0,1.9
+timed-q4,harbor,14,常驻的细小动态,7.0,4.7
+timed-q4,harbor,15,阵风,3.0,1.8
+timed-q4,harbor,16,云、光与雨势,4.0,2.6
+timed-q4,harbor,17,海鸥、猫与船,6.0,3.6
+timed-q4,harbor,18,镜头操作,4.0,2.8
+timed-q4,harbor,19,加载与报错,2.0,2
+timed-q4,starship,1,统一的舰队设计语言,4.0,1.6
+timed-q4,starship,2,旗舰大形与体量级差,8.0,3.5
+timed-q4,starship,3,旗舰壳层与近景结构,7.0,3.2
+timed-q4,starship,4,两类护卫设计,5.0,2.2
+timed-q4,starship,5,舰阵规模与空间层次,5.0,1.4
+timed-q4,starship,6,共同体素媒介,3.0,1.6
+timed-q4,starship,7,四种武器实体,4.0,1.7
+timed-q4,starship,8,四类发射光效,7.0,1.6
+timed-q4,starship,9,陨石命中与体素碎裂,5.0,1.2
+timed-q4,starship,10,全队护盾,5.0,1.2
+timed-q4,starship,11,航行、推进与小艇动作,4.0,1.3
+timed-q4,starship,12,舰桥,5.0,1.7
+timed-q4,starship,13,动力核心中庭,6.0,2
+timed-q4,starship,14,贯通式机库,5.0,1.7
+timed-q4,starship,15,能量装填与导能长廊,4.0,1.3
+timed-q4,starship,16,宇宙与未受击陨石,3.0,0.8
+timed-q4,starship,17,舰外基础光照,3.0,0.3
+timed-q4,starship,18,表面材质与成像,2.0,0.5
+timed-q4,starship,19,尺度揭示与景别变化,4.0,1.1
+timed-q4,starship,20,路径、转场与运动承接,4.0,0.8
+timed-q4,starship,21,攻击段的观看组织,3.0,0.4
+timed-q4,starship,22,结尾加速与循环衔接,3.0,0.4
+timed-q4,starship,23,本地运行与确定性导出,1.0,0
+timed-q4,raytracing,1,渲染加速,100,0
+timed-q4,circuit,1,总分,100,0
+timed-q4,jelly-tank,1,接触压陷与包裹,5.0,1.7
+timed-q4,jelly-tank,2,整体大变形,8.0,2
+timed-q4,jelly-tank,3,振荡传播与回弹层次,5.0,1.4
+timed-q4,jelly-tank,4,开裂与碎块,5.0,0.6
+timed-q4,jelly-tank,5,入水飞溅,6.0,0.4
+timed-q4,jelly-tank,6,波浪发展与破碎,12.0,1.3
+timed-q4,jelly-tank,7,余波收敛,3.0,0.5
+timed-q4,jelly-tank,8,果冻透光,5.0,1
+timed-q4,jelly-tank,9,重球材质,2.0,0.5
+timed-q4,jelly-tank,10,水体质感,5.0,0.5
+timed-q4,jelly-tank,11,玻璃外观,1.0,0.2
+timed-q4,jelly-tank,12,光照塑形,4.0,0.8
+timed-q4,jelly-tank,13,重球接触反应,6.0,1.6
+timed-q4,jelly-tank,14,密度与浮沉,4.0,0.5
+timed-q4,jelly-tank,15,造浪源响应,2.0,0.4
+timed-q4,jelly-tank,16,分层运动与水流推动,7.0,0.8
+timed-q4,jelly-tank,17,刚体接触响应,4.0,1.3
+timed-q4,jelly-tank,18,参数响应,4.0,0.9
+timed-q4,jelly-tank,19,演示编排,4.0,0
+timed-q4,jelly-tank,20,演示镜头与取景,2.0,0
+timed-q4,jelly-tank,21,演示控制,2.0,0.5
+timed-q4,jelly-tank,22,视频导出,2.0,0
+timed-q4,jelly-tank,23,音效,2.0,0.7
+timed-q4,nested-os,1,调度与进程表,7.0,0.9
+timed-q4,nested-os,2,系统调用与消息,5.0,0.7
+timed-q4,nested-os,3,内核开销进入预算,4.0,0
+timed-q4,nested-os,4,文件系统,3.0,0.5
+timed-q4,nested-os,5,窗口管理与应用是程序,7.0,0.5
+timed-q4,nested-os,6,编译器自举,2.0,0
+timed-q4,nested-os,7,共享预算与逐级拨付,4.0,0.6
+timed-q4,nested-os,8,按规模计量与续行,3.0,0.7
+timed-q4,nested-os,9,内存与存储配额,3.0,1.1
+timed-q4,nested-os,10,失控程序的隔离,2.0,0.8
+timed-q4,nested-os,11,递归创建与直属管理,2.0,0.6
+timed-q4,nested-os,12,祖先运行状态与故障范围,2.0,0.4
+timed-q4,nested-os,13,实例上下文与局部时间,2.0,0.9
+timed-q4,nested-os,14,多级操作归属与文件传递,2.0,0.6
+timed-q4,nested-os,15,可复制的跨层显示边界,3.0,0.2
+timed-q4,nested-os,16,投送的输入与生命周期,3.0,0.5
+timed-q4,nested-os,17,工作簿的一致版本发布,2.0,0.4
+timed-q4,nested-os,18,子系统内的数据处理与图表,2.0,0.5
+timed-q4,nested-os,19,完整子树状态与确定续行,3.0,0.3
+timed-q4,nested-os,20,恢复与分叉的范围,3.0,0.2
+timed-q4,nested-os,21,飞控是被调度的程序,4.0,0.8
+timed-q4,nested-os,22,预算与时序改变飞行结果,4.0,0
+timed-q4,nested-os,23,播放器由系统驱动,2.0,0.3
+timed-q4,nested-os,24,场景播放与续演,2.0,0.5
+timed-q4,nested-os,25,接触与部件结果,2.0,0
+timed-q4,nested-os,26,电子表格,2.0,1.1
+timed-q4,nested-os,27,Chromium 浏览器,2.0,0
+timed-q4,nested-os,28,文件管理、小组件与设置,2.0,1
+timed-q4,nested-os,29,常规窗口与网页遮挡,3.0,1.5
+timed-q4,nested-os,30,各层桌面的视觉与信息,7.0,2.7
+timed-q4,nested-os,31,直升机造型与三维画面,3.0,1.1
+timed-q4,nested-os,32,默认演出的走向与观看,3.0,0
+timed-q4,luban,1,第01题,8,0.0
+timed-q4,luban,2,第02题,8,0.0
+timed-q4,luban,3,第03题,12,0.0
+timed-q4,luban,4,第04题,12,0.0
+timed-q4,luban,5,第05题,12,0.0
+timed-q4,luban,6,第06题,12,0.0
+timed-q4,luban,7,第07题,18,0.0
+timed-q4,luban,8,第08题,18,0.0
+timed-q4,drawing,1,第01题,3.5,0.19
+timed-q4,drawing,2,第02题,3.5,0.0
+timed-q4,drawing,3,第03题,3.5,0.0
+timed-q4,drawing,4,第04题,3.5,0.0
+timed-q4,drawing,5,第05题,3.5,0.0
+timed-q4,drawing,6,第06题,3.5,0.0
+timed-q4,drawing,7,第07题,3.5,0.0
+timed-q4,drawing,8,第08题,3.5,0.0
+timed-q4,drawing,9,第09题,4,0.0
+timed-q4,drawing,10,第10题,4,0.0
+timed-q4,drawing,11,第11题,4,0.0
+timed-q4,drawing,12,第12题,4,0.0
+timed-q4,drawing,13,第13题,4,0.0
+timed-q4,drawing,14,第14题,4,0.0
+timed-q4,drawing,15,第15题,4,0.0
+timed-q4,drawing,16,第16题,4.4,0.0
+timed-q4,drawing,17,第17题,4.4,0.0
+timed-q4,drawing,18,第18题,4.4,0.0
+timed-q4,drawing,19,第19题,4.4,0.0
+timed-q4,drawing,20,第20题,4.4,0.0
+timed-q4,drawing,21,第21题,4.4,0.0
+timed-q4,drawing,22,第22题,4.4,0.0
+timed-q4,drawing,23,第23题,4.4,0.0
+timed-q4,drawing,24,第24题,4.4,0.0
+timed-q4,drawing,25,第25题,4.4,0.0
+timed-q4,conquest,1,总分,100,7.6
+timed-q4s,formal-proof,1,第 1 题,12.5,0
+timed-q4s,formal-proof,2,第 2 题,12.5,0
+timed-q4s,formal-proof,3,第 3 题,12.5,0
+timed-q4s,formal-proof,4,第 4 题,12.5,0
+timed-q4s,formal-proof,5,第 5 题,12.5,0
+timed-q4s,formal-proof,6,第 6 题,12.5,0
+timed-q4s,formal-proof,7,第 7 题,12.5,0
+timed-q4s,formal-proof,8,第 8 题,12.5,0
+timed-q4s,math-olympiad,1,第 1 题,7.0,0
+timed-q4s,math-olympiad,2,第 2 题,7.0,0
+timed-q4s,math-olympiad,3,第 3 题,7.0,0
+timed-q4s,math-olympiad,4,第 4 题,7.0,0
+timed-q4s,math-olympiad,5,第 5 题,7.0,1
+timed-q4s,math-olympiad,6,第 6 题,7.0,0
+timed-q4s,math-olympiad,7,第 7 题,7.0,0
+timed-q4s,math-olympiad,8,第 8 题,7.0,0
+timed-q4s,math-olympiad,9,第 9 题,7.0,1
+timed-q4s,math-olympiad,10,第 10 题,7.0,1
+timed-q4s,math-olympiad,11,第 11 题,7.0,1
+timed-q4s,math-olympiad,12,第 12 题,7.0,1
+timed-q4s,math-olympiad,13,第 13 题,7.0,0
+timed-q4s,math-olympiad,14,第 14 题,7.0,0
+timed-q4s,math-olympiad,15,第 15 题,7.0,0
+timed-q4s,math-olympiad,16,第 16 题,7.0,0
+timed-q4s,math-olympiad,17,第 17 题,7.0,0
+timed-q4s,math-olympiad,18,第 18 题,7.0,0
+timed-q4s,math-olympiad,19,第 19 题,7.0,0
+timed-q4s,math-olympiad,20,第 20 题,7.0,1
+timed-q4s,math-olympiad,21,第 21 题,7.0,0
+timed-q4s,math-olympiad,22,第 22 题,7.0,0
+timed-q4s,math-olympiad,23,第 23 题,7.0,0
+timed-q4s,math-olympiad,24,第 24 题,7.0,1
+timed-q4s,ae-editor,1,关键帧与时间轴,4.0,1.2
+timed-q4s,ae-editor,2,曲线与运动路径,5.0,0.3
+timed-q4s,ae-editor,3,表达式与引用,5.0,1.9
+timed-q4s,ae-editor,4,路径与形状操作,5.0,1.1
+timed-q4s,ae-editor,5,文字与逐字动画,4.0,1.2
+timed-q4s,ae-editor,6,节点与几何输出,5.0,1.6
+timed-q4s,ae-editor,7,场与几何变形,5.0,1.3
+timed-q4s,ae-editor,8,蒙版、遮罩、效果与混合,6.0,0
+timed-q4s,ae-editor,9,预合成与时间重映射,5.0,0.3
+timed-q4s,ae-editor,10,运动模糊,3.0,0
+timed-q4s,ae-editor,11,挤出实体,4.0,2.2
+timed-q4s,ae-editor,12,材质、灯光与阴影,5.0,1.5
+timed-q4s,ae-editor,13,摄像机与景深,4.0,0.7
+timed-q4s,ae-editor,14,三维空间与编辑,4.0,0.6
+timed-q4s,ae-editor,15,发射与力场,4.0,1.8
+timed-q4s,ae-editor,16,碰撞与事件,6.0,1.1
+timed-q4s,ae-editor,17,拖尾,1.0,0.4
+timed-q4s,ae-editor,18,图层与变换编辑,3.0,0.5
+timed-q4s,ae-editor,19,取样一致,2.0,0.5
+timed-q4s,ae-editor,20,撤销重做与保存,1.0,0
+timed-q4s,ae-editor,21,界面构思与视觉层次,2.0,1.1
+timed-q4s,ae-editor,22,工作区与操作反馈,3.0,0.3
+timed-q4s,ae-editor,23,主题与段落编排,4.0,0
+timed-q4s,ae-editor,24,画面设计与渲染,3.0,0
+timed-q4s,ae-editor,25,动作、镜头与声画,3.0,0
+timed-q4s,ae-editor,26,工程化与可修改,4.0,0
+timed-q4s,tower-defense,1,地图色彩与层次,6.0,1.5
+timed-q4s,tower-defense,2,场景建模、材质与光影,6.0,1.7
+timed-q4s,tower-defense,3,场地类别辨识,4.0,1.2
+timed-q4s,tower-defense,4,环境动态与背景,4.0,0.8
+timed-q4s,tower-defense,5,塔的建模,6.0,2.5
+timed-q4s,tower-defense,6,敌人与 Boss 的建模,6.0,2.7
+timed-q4s,tower-defense,7,塔、敌人、地图的视觉区分,3.0,0.7
+timed-q4s,tower-defense,8,连续动画,5.0,1.1
+timed-q4s,tower-defense,9,特效,10.0,1.2
+timed-q4s,tower-defense,10,声音,2.0,0
+timed-q4s,tower-defense,11,界面美术,5.0,1.7
+timed-q4s,tower-defense,12,局势信息,4.0,0.7
+timed-q4s,tower-defense,13,操作与说明,4.0,0.6
+timed-q4s,tower-defense,14,寻路与改道,3.0,1.9
+timed-q4s,tower-defense,15,塔与敌人的交战,9.0,1.7
+timed-q4s,tower-defense,16,关卡与流程,5.0,0.8
+timed-q4s,tower-defense,17,实战演示,7.0,0
+timed-q4s,tower-defense,18,视频导出,1.0,0
+timed-q4s,tower-defense,19,设计思路,10.0,3.6
+timed-q4s,harbor,1,底座与布局,3.0,1.6
+timed-q4s,harbor,2,纵深层次与初始视角,5.0,0.9
+timed-q4s,harbor,3,岸壁、水下与消波块,6.0,2.3
+timed-q4s,harbor,4,堤岸、系泊与生活痕迹,5.0,1.7
+timed-q4s,harbor,5,船只与驾驶舱,9.0,3.6
+timed-q4s,harbor,6,码头道具,6.0,1.2
+timed-q4s,harbor,7,港口建筑与室内,8.0,1
+timed-q4s,harbor,8,着色与画风统一,6.0,1.8
+timed-q4s,harbor,9,轮廓线与画面清晰,3.0,0.8
+timed-q4s,harbor,10,材质与水面画法,6.0,2
+timed-q4s,harbor,11,配色与冷暖,5.0,1.4
+timed-q4s,harbor,12,光照与天空,7.0,1.1
+timed-q4s,harbor,13,光柱与闪光,5.0,0.6
+timed-q4s,harbor,14,常驻的细小动态,7.0,1
+timed-q4s,harbor,15,阵风,3.0,0.3
+timed-q4s,harbor,16,云、光与雨势,4.0,0.4
+timed-q4s,harbor,17,海鸥、猫与船,6.0,0.9
+timed-q4s,harbor,18,镜头操作,4.0,0
+timed-q4s,harbor,19,加载与报错,2.0,0
+timed-q4s,starship,1,统一的舰队设计语言,4.0,1.9
+timed-q4s,starship,2,旗舰大形与体量级差,8.0,3.7
+timed-q4s,starship,3,旗舰壳层与近景结构,7.0,3
+timed-q4s,starship,4,两类护卫设计,5.0,2.3
+timed-q4s,starship,5,舰阵规模与空间层次,5.0,1.3
+timed-q4s,starship,6,共同体素媒介,3.0,1.7
+timed-q4s,starship,7,四种武器实体,4.0,1.8
+timed-q4s,starship,8,四类发射光效,7.0,2
+timed-q4s,starship,9,陨石命中与体素碎裂,5.0,1.3
+timed-q4s,starship,10,全队护盾,5.0,1.4
+timed-q4s,starship,11,航行、推进与小艇动作,4.0,1.4
+timed-q4s,starship,12,舰桥,5.0,1.9
+timed-q4s,starship,13,动力核心中庭,6.0,2.1
+timed-q4s,starship,14,贯通式机库,5.0,1.8
+timed-q4s,starship,15,能量装填与导能长廊,4.0,1.5
+timed-q4s,starship,16,宇宙与未受击陨石,3.0,1
+timed-q4s,starship,17,舰外基础光照,3.0,0.5
+timed-q4s,starship,18,表面材质与成像,2.0,0.5
+timed-q4s,starship,19,尺度揭示与景别变化,4.0,1.2
+timed-q4s,starship,20,路径、转场与运动承接,4.0,1.1
+timed-q4s,starship,21,攻击段的观看组织,3.0,0.7
+timed-q4s,starship,22,结尾加速与循环衔接,3.0,0.9
+timed-q4s,starship,23,本地运行与确定性导出,1.0,0
+timed-q4s,raytracing,1,渲染加速,100,11.997060054261738
+timed-q4s,circuit,1,总分,100,0
+timed-q4s,jelly-tank,1,接触压陷与包裹,5.0,1.6
+timed-q4s,jelly-tank,2,整体大变形,8.0,2
+timed-q4s,jelly-tank,3,振荡传播与回弹层次,5.0,1.2
+timed-q4s,jelly-tank,4,开裂与碎块,5.0,0.8
+timed-q4s,jelly-tank,5,入水飞溅,6.0,1
+timed-q4s,jelly-tank,6,波浪发展与破碎,12.0,2.3
+timed-q4s,jelly-tank,7,余波收敛,3.0,0.6
+timed-q4s,jelly-tank,8,果冻透光,5.0,1
+timed-q4s,jelly-tank,9,重球材质,2.0,0.6
+timed-q4s,jelly-tank,10,水体质感,5.0,1
+timed-q4s,jelly-tank,11,玻璃外观,1.0,0.4
+timed-q4s,jelly-tank,12,光照塑形,4.0,0.9
+timed-q4s,jelly-tank,13,重球接触反应,6.0,1.4
+timed-q4s,jelly-tank,14,密度与浮沉,4.0,1.6
+timed-q4s,jelly-tank,15,造浪源响应,2.0,0.9
+timed-q4s,jelly-tank,16,分层运动与水流推动,7.0,1.9
+timed-q4s,jelly-tank,17,刚体接触响应,4.0,1.5
+timed-q4s,jelly-tank,18,参数响应,4.0,1.1
+timed-q4s,jelly-tank,19,演示编排,4.0,0
+timed-q4s,jelly-tank,20,演示镜头与取景,2.0,0
+timed-q4s,jelly-tank,21,演示控制,2.0,0.6
+timed-q4s,jelly-tank,22,视频导出,2.0,0
+timed-q4s,jelly-tank,23,音效,2.0,0.7
+timed-q4s,nested-os,1,调度与进程表,7.0,2.1
+timed-q4s,nested-os,2,系统调用与消息,5.0,1.1
+timed-q4s,nested-os,3,内核开销进入预算,4.0,0.4
+timed-q4s,nested-os,4,文件系统,3.0,1.9
+timed-q4s,nested-os,5,窗口管理与应用是程序,7.0,0
+timed-q4s,nested-os,6,编译器自举,2.0,0
+timed-q4s,nested-os,7,共享预算与逐级拨付,4.0,0.6
+timed-q4s,nested-os,8,按规模计量与续行,3.0,0.7
+timed-q4s,nested-os,9,内存与存储配额,3.0,0.9
+timed-q4s,nested-os,10,失控程序的隔离,2.0,0.4
+timed-q4s,nested-os,11,递归创建与直属管理,2.0,0.6
+timed-q4s,nested-os,12,祖先运行状态与故障范围,2.0,0.6
+timed-q4s,nested-os,13,实例上下文与局部时间,2.0,0.9
+timed-q4s,nested-os,14,多级操作归属与文件传递,2.0,0.2
+timed-q4s,nested-os,15,可复制的跨层显示边界,3.0,0
+timed-q4s,nested-os,16,投送的输入与生命周期,3.0,0
+timed-q4s,nested-os,17,工作簿的一致版本发布,2.0,0
+timed-q4s,nested-os,18,子系统内的数据处理与图表,2.0,0
+timed-q4s,nested-os,19,完整子树状态与确定续行,3.0,0.3
+timed-q4s,nested-os,20,恢复与分叉的范围,3.0,0.2
+timed-q4s,nested-os,21,飞控是被调度的程序,4.0,0
+timed-q4s,nested-os,22,预算与时序改变飞行结果,4.0,0
+timed-q4s,nested-os,23,播放器由系统驱动,2.0,0
+timed-q4s,nested-os,24,场景播放与续演,2.0,0
+timed-q4s,nested-os,25,接触与部件结果,2.0,0
+timed-q4s,nested-os,26,电子表格,2.0,0
+timed-q4s,nested-os,27,Chromium 浏览器,2.0,0
+timed-q4s,nested-os,28,文件管理、小组件与设置,2.0,0
+timed-q4s,nested-os,29,常规窗口与网页遮挡,3.0,0
+timed-q4s,nested-os,30,各层桌面的视觉与信息,7.0,0
+timed-q4s,nested-os,31,直升机造型与三维画面,3.0,0
+timed-q4s,nested-os,32,默认演出的走向与观看,3.0,0
+timed-q4s,luban,1,第01题,8,0.0
+timed-q4s,luban,2,第02题,8,0.0
+timed-q4s,luban,3,第03题,12,0.0
+timed-q4s,luban,4,第04题,12,0.0
+timed-q4s,luban,5,第05题,12,0.0
+timed-q4s,luban,6,第06题,12,0.0
+timed-q4s,luban,7,第07题,18,0.0
+timed-q4s,luban,8,第08题,18,0.0
+timed-q4s,drawing,1,第01题,3.5,0.38
+timed-q4s,drawing,2,第02题,3.5,0.35
+timed-q4s,drawing,3,第03题,3.5,0.0
+timed-q4s,drawing,4,第04题,3.5,0.0
+timed-q4s,drawing,5,第05题,3.5,0.0
+timed-q4s,drawing,6,第06题,3.5,0.0
+timed-q4s,drawing,7,第07题,3.5,0.0
+timed-q4s,drawing,8,第08题,3.5,0.0
+timed-q4s,drawing,9,第09题,4,0.0
+timed-q4s,drawing,10,第10题,4,0.0
+timed-q4s,drawing,11,第11题,4,0.0
+timed-q4s,drawing,12,第12题,4,0.0
+timed-q4s,drawing,13,第13题,4,0.0
+timed-q4s,drawing,14,第14题,4,0.0
+timed-q4s,drawing,15,第15题,4,0.0
+timed-q4s,drawing,16,第16题,4.4,0.0
+timed-q4s,drawing,17,第17题,4.4,0.0
+timed-q4s,drawing,18,第18题,4.4,0.0
+timed-q4s,drawing,19,第19题,4.4,0.0
+timed-q4s,drawing,20,第20题,4.4,0.0
+timed-q4s,drawing,21,第21题,4.4,0.0
+timed-q4s,drawing,22,第22题,4.4,0.0
+timed-q4s,drawing,23,第23题,4.4,0.0
+timed-q4s,drawing,24,第24题,4.4,0.0
+timed-q4s,drawing,25,第25题,4.4,0.0
+timed-q4s,conquest,1,总分,100,0.0
+timed-q38k,formal-proof,1,第 1 题,12.5,0
+timed-q38k,formal-proof,2,第 2 题,12.5,0
+timed-q38k,formal-proof,3,第 3 题,12.5,0
+timed-q38k,formal-proof,4,第 4 题,12.5,0
+timed-q38k,formal-proof,5,第 5 题,12.5,0
+timed-q38k,formal-proof,6,第 6 题,12.5,0
+timed-q38k,formal-proof,7,第 7 题,12.5,0
+timed-q38k,formal-proof,8,第 8 题,12.5,0
+timed-q38k,math-olympiad,1,第 1 题,7.0,0
+timed-q38k,math-olympiad,2,第 2 题,7.0,0
+timed-q38k,math-olympiad,3,第 3 题,7.0,0
+timed-q38k,math-olympiad,4,第 4 题,7.0,0
+timed-q38k,math-olympiad,5,第 5 题,7.0,0
+timed-q38k,math-olympiad,6,第 6 题,7.0,0
+timed-q38k,math-olympiad,7,第 7 题,7.0,0
+timed-q38k,math-olympiad,8,第 8 题,7.0,0
+timed-q38k,math-olympiad,9,第 9 题,7.0,0
+timed-q38k,math-olympiad,10,第 10 题,7.0,0
+timed-q38k,math-olympiad,11,第 11 题,7.0,0
+timed-q38k,math-olympiad,12,第 12 题,7.0,0
+timed-q38k,math-olympiad,13,第 13 题,7.0,0
+timed-q38k,math-olympiad,14,第 14 题,7.0,0
+timed-q38k,math-olympiad,15,第 15 题,7.0,0
+timed-q38k,math-olympiad,16,第 16 题,7.0,0
+timed-q38k,math-olympiad,17,第 17 题,7.0,0
+timed-q38k,math-olympiad,18,第 18 题,7.0,0
+timed-q38k,math-olympiad,19,第 19 题,7.0,0
+timed-q38k,math-olympiad,20,第 20 题,7.0,0
+timed-q38k,math-olympiad,21,第 21 题,7.0,0
+timed-q38k,math-olympiad,22,第 22 题,7.0,0
+timed-q38k,math-olympiad,23,第 23 题,7.0,0
+timed-q38k,math-olympiad,24,第 24 题,7.0,0
+timed-q38k,ae-editor,1,关键帧与时间轴,4.0,0
+timed-q38k,ae-editor,2,曲线与运动路径,5.0,0.5
+timed-q38k,ae-editor,3,表达式与引用,5.0,0
+timed-q38k,ae-editor,4,路径与形状操作,5.0,0.8
+timed-q38k,ae-editor,5,文字与逐字动画,4.0,0
+timed-q38k,ae-editor,6,节点与几何输出,5.0,0
+timed-q38k,ae-editor,7,场与几何变形,5.0,0
+timed-q38k,ae-editor,8,蒙版、遮罩、效果与混合,6.0,0
+timed-q38k,ae-editor,9,预合成与时间重映射,5.0,0
+timed-q38k,ae-editor,10,运动模糊,3.0,0
+timed-q38k,ae-editor,11,挤出实体,4.0,0
+timed-q38k,ae-editor,12,材质、灯光与阴影,5.0,0
+timed-q38k,ae-editor,13,摄像机与景深,4.0,0
+timed-q38k,ae-editor,14,三维空间与编辑,4.0,0
+timed-q38k,ae-editor,15,发射与力场,4.0,0
+timed-q38k,ae-editor,16,碰撞与事件,6.0,0
+timed-q38k,ae-editor,17,拖尾,1.0,0
+timed-q38k,ae-editor,18,图层与变换编辑,3.0,0
+timed-q38k,ae-editor,19,取样一致,2.0,0
+timed-q38k,ae-editor,20,撤销重做与保存,1.0,0
+timed-q38k,ae-editor,21,界面构思与视觉层次,2.0,0
+timed-q38k,ae-editor,22,工作区与操作反馈,3.0,0
+timed-q38k,ae-editor,23,主题与段落编排,4.0,0
+timed-q38k,ae-editor,24,画面设计与渲染,3.0,0
+timed-q38k,ae-editor,25,动作、镜头与声画,3.0,0
+timed-q38k,ae-editor,26,工程化与可修改,4.0,0
+timed-q38k,tower-defense,1,地图色彩与层次,6.0,0
+timed-q38k,tower-defense,2,场景建模、材质与光影,6.0,0
+timed-q38k,tower-defense,3,场地类别辨识,4.0,0.3
+timed-q38k,tower-defense,4,环境动态与背景,4.0,0
+timed-q38k,tower-defense,5,塔的建模,6.0,0
+timed-q38k,tower-defense,6,敌人与 Boss 的建模,6.0,0
+timed-q38k,tower-defense,7,塔、敌人、地图的视觉区分,3.0,0.2
+timed-q38k,tower-defense,8,连续动画,5.0,0.3
+timed-q38k,tower-defense,9,特效,10.0,0.2
+timed-q38k,tower-defense,10,声音,2.0,0
+timed-q38k,tower-defense,11,界面美术,5.0,1.2
+timed-q38k,tower-defense,12,局势信息,4.0,0.5
+timed-q38k,tower-defense,13,操作与说明,4.0,0.5
+timed-q38k,tower-defense,14,寻路与改道,3.0,0.6
+timed-q38k,tower-defense,15,塔与敌人的交战,9.0,2.1
+timed-q38k,tower-defense,16,关卡与流程,5.0,1
+timed-q38k,tower-defense,17,实战演示,7.0,0.6
+timed-q38k,tower-defense,18,视频导出,1.0,0
+timed-q38k,tower-defense,19,设计思路,10.0,2.8
+timed-q38k,harbor,1,底座与布局,3.0,1.1
+timed-q38k,harbor,2,纵深层次与初始视角,5.0,0.8
+timed-q38k,harbor,3,岸壁、水下与消波块,6.0,1.8
+timed-q38k,harbor,4,堤岸、系泊与生活痕迹,5.0,2.8
+timed-q38k,harbor,5,船只与驾驶舱,9.0,4.4
+timed-q38k,harbor,6,码头道具,6.0,3.4
+timed-q38k,harbor,7,港口建筑与室内,8.0,0.3
+timed-q38k,harbor,8,着色与画风统一,6.0,1.9
+timed-q38k,harbor,9,轮廓线与画面清晰,3.0,0.4
+timed-q38k,harbor,10,材质与水面画法,6.0,2.2
+timed-q38k,harbor,11,配色与冷暖,5.0,1.5
+timed-q38k,harbor,12,光照与天空,7.0,2.1
+timed-q38k,harbor,13,光柱与闪光,5.0,0.6
+timed-q38k,harbor,14,常驻的细小动态,7.0,2.6
+timed-q38k,harbor,15,阵风,3.0,1.1
+timed-q38k,harbor,16,云、光与雨势,4.0,1.8
+timed-q38k,harbor,17,海鸥、猫与船,6.0,2.8
+timed-q38k,harbor,18,镜头操作,4.0,1.5
+timed-q38k,harbor,19,加载与报错,2.0,0
+timed-q38k,starship,1,统一的舰队设计语言,4.0,1.1
+timed-q38k,starship,2,旗舰大形与体量级差,8.0,2.6
+timed-q38k,starship,3,旗舰壳层与近景结构,7.0,2.2
+timed-q38k,starship,4,两类护卫设计,5.0,1.8
+timed-q38k,starship,5,舰阵规模与空间层次,5.0,1.6
+timed-q38k,starship,6,共同体素媒介,3.0,1.2
+timed-q38k,starship,7,四种武器实体,4.0,1.5
+timed-q38k,starship,8,四类发射光效,7.0,0.9
+timed-q38k,starship,9,陨石命中与体素碎裂,5.0,0.8
+timed-q38k,starship,10,全队护盾,5.0,0.9
+timed-q38k,starship,11,航行、推进与小艇动作,4.0,0.7
+timed-q38k,starship,12,舰桥,5.0,1.4
+timed-q38k,starship,13,动力核心中庭,6.0,1.6
+timed-q38k,starship,14,贯通式机库,5.0,1.3
+timed-q38k,starship,15,能量装填与导能长廊,4.0,1.1
+timed-q38k,starship,16,宇宙与未受击陨石,3.0,1.1
+timed-q38k,starship,17,舰外基础光照,3.0,0.5
+timed-q38k,starship,18,表面材质与成像,2.0,0.5
+timed-q38k,starship,19,尺度揭示与景别变化,4.0,0
+timed-q38k,starship,20,路径、转场与运动承接,4.0,0
+timed-q38k,starship,21,攻击段的观看组织,3.0,0
+timed-q38k,starship,22,结尾加速与循环衔接,3.0,0
+timed-q38k,starship,23,本地运行与确定性导出,1.0,0
+timed-q38k,raytracing,1,渲染加速,100,0.0
+timed-q38k,circuit,1,总分,100,0
+timed-q38k,jelly-tank,1,接触压陷与包裹,5.0,0
+timed-q38k,jelly-tank,2,整体大变形,8.0,0
+timed-q38k,jelly-tank,3,振荡传播与回弹层次,5.0,0
+timed-q38k,jelly-tank,4,开裂与碎块,5.0,0
+timed-q38k,jelly-tank,5,入水飞溅,6.0,0
+timed-q38k,jelly-tank,6,波浪发展与破碎,12.0,0
+timed-q38k,jelly-tank,7,余波收敛,3.0,0
+timed-q38k,jelly-tank,8,果冻透光,5.0,0
+timed-q38k,jelly-tank,9,重球材质,2.0,0
+timed-q38k,jelly-tank,10,水体质感,5.0,0
+timed-q38k,jelly-tank,11,玻璃外观,1.0,0
+timed-q38k,jelly-tank,12,光照塑形,4.0,0
+timed-q38k,jelly-tank,13,重球接触反应,6.0,0
+timed-q38k,jelly-tank,14,密度与浮沉,4.0,0
+timed-q38k,jelly-tank,15,造浪源响应,2.0,0
+timed-q38k,jelly-tank,16,分层运动与水流推动,7.0,0
+timed-q38k,jelly-tank,17,刚体接触响应,4.0,0
+timed-q38k,jelly-tank,18,参数响应,4.0,0
+timed-q38k,jelly-tank,19,演示编排,4.0,0
+timed-q38k,jelly-tank,20,演示镜头与取景,2.0,0
+timed-q38k,jelly-tank,21,演示控制,2.0,0
+timed-q38k,jelly-tank,22,视频导出,2.0,0
+timed-q38k,jelly-tank,23,音效,2.0,0.9
+timed-q38k,nested-os,1,调度与进程表,7.0,1.4
+timed-q38k,nested-os,2,系统调用与消息,5.0,0.8
+timed-q38k,nested-os,3,内核开销进入预算,4.0,0
+timed-q38k,nested-os,4,文件系统,3.0,0
+timed-q38k,nested-os,5,窗口管理与应用是程序,7.0,0.3
+timed-q38k,nested-os,6,编译器自举,2.0,0
+timed-q38k,nested-os,7,共享预算与逐级拨付,4.0,0.3
+timed-q38k,nested-os,8,按规模计量与续行,3.0,0.4
+timed-q38k,nested-os,9,内存与存储配额,3.0,0.8
+timed-q38k,nested-os,10,失控程序的隔离,2.0,0.5
+timed-q38k,nested-os,11,递归创建与直属管理,2.0,0
+timed-q38k,nested-os,12,祖先运行状态与故障范围,2.0,0
+timed-q38k,nested-os,13,实例上下文与局部时间,2.0,0.3
+timed-q38k,nested-os,14,多级操作归属与文件传递,2.0,0
+timed-q38k,nested-os,15,可复制的跨层显示边界,3.0,0
+timed-q38k,nested-os,16,投送的输入与生命周期,3.0,0.2
+timed-q38k,nested-os,17,工作簿的一致版本发布,2.0,0
+timed-q38k,nested-os,18,子系统内的数据处理与图表,2.0,0
+timed-q38k,nested-os,19,完整子树状态与确定续行,3.0,0.9
+timed-q38k,nested-os,20,恢复与分叉的范围,3.0,0.2
+timed-q38k,nested-os,21,飞控是被调度的程序,4.0,0
+timed-q38k,nested-os,22,预算与时序改变飞行结果,4.0,0
+timed-q38k,nested-os,23,播放器由系统驱动,2.0,0
+timed-q38k,nested-os,24,场景播放与续演,2.0,0
+timed-q38k,nested-os,25,接触与部件结果,2.0,0
+timed-q38k,nested-os,26,电子表格,2.0,0
+timed-q38k,nested-os,27,Chromium 浏览器,2.0,0
+timed-q38k,nested-os,28,文件管理、小组件与设置,2.0,0
+timed-q38k,nested-os,29,常规窗口与网页遮挡,3.0,0
+timed-q38k,nested-os,30,各层桌面的视觉与信息,7.0,0.3
+timed-q38k,nested-os,31,直升机造型与三维画面,3.0,0
+timed-q38k,nested-os,32,默认演出的走向与观看,3.0,0
+timed-q38k,luban,1,第01题,8,0.0
+timed-q38k,luban,2,第02题,8,0.0
+timed-q38k,luban,3,第03题,12,0.0
+timed-q38k,luban,4,第04题,12,0.0
+timed-q38k,luban,5,第05题,12,0.0
+timed-q38k,luban,6,第06题,12,0.0
+timed-q38k,luban,7,第07题,18,0.0
+timed-q38k,luban,8,第08题,18,0.0
+timed-q38k,drawing,1,第01题,3.5,0.0
+timed-q38k,drawing,2,第02题,3.5,0.0
+timed-q38k,drawing,3,第03题,3.5,0.0
+timed-q38k,drawing,4,第04题,3.5,0.0
+timed-q38k,drawing,5,第05题,3.5,0.0
+timed-q38k,drawing,6,第06题,3.5,0.0
+timed-q38k,drawing,7,第07题,3.5,0.0
+timed-q38k,drawing,8,第08题,3.5,0.0
+timed-q38k,drawing,9,第09题,4,0.0
+timed-q38k,drawing,10,第10题,4,0.0
+timed-q38k,drawing,11,第11题,4,0.0
+timed-q38k,drawing,12,第12题,4,0.0
+timed-q38k,drawing,13,第13题,4,0.0
+timed-q38k,drawing,14,第14题,4,0.0
+timed-q38k,drawing,15,第15题,4,0.0
+timed-q38k,drawing,16,第16题,4.4,0.0
+timed-q38k,drawing,17,第17题,4.4,0.0
+timed-q38k,drawing,18,第18题,4.4,0.0
+timed-q38k,drawing,19,第19题,4.4,0.0
+timed-q38k,drawing,20,第20题,4.4,0.0
+timed-q38k,drawing,21,第21题,4.4,0.0
+timed-q38k,drawing,22,第22题,4.4,0.0
+timed-q38k,drawing,23,第23题,4.4,0.0
+timed-q38k,drawing,24,第24题,4.4,0.0
+timed-q38k,drawing,25,第25题,4.4,0.0
+timed-q38k,conquest,1,总分,100,13.0
+timed-flash,formal-proof,1,第 1 题,12.5,0
+timed-flash,formal-proof,2,第 2 题,12.5,0
+timed-flash,formal-proof,3,第 3 题,12.5,0
+timed-flash,formal-proof,4,第 4 题,12.5,0
+timed-flash,formal-proof,5,第 5 题,12.5,0
+timed-flash,formal-proof,6,第 6 题,12.5,0
+timed-flash,formal-proof,7,第 7 题,12.5,0
+timed-flash,formal-proof,8,第 8 题,12.5,0
+timed-flash,math-olympiad,1,第 1 题,7.0,0
+timed-flash,math-olympiad,2,第 2 题,7.0,0
+timed-flash,math-olympiad,3,第 3 题,7.0,0
+timed-flash,math-olympiad,4,第 4 题,7.0,0
+timed-flash,math-olympiad,5,第 5 题,7.0,0
+timed-flash,math-olympiad,6,第 6 题,7.0,0
+timed-flash,math-olympiad,7,第 7 题,7.0,0
+timed-flash,math-olympiad,8,第 8 题,7.0,0
+timed-flash,math-olympiad,9,第 9 题,7.0,0
+timed-flash,math-olympiad,10,第 10 题,7.0,0
+timed-flash,math-olympiad,11,第 11 题,7.0,0
+timed-flash,math-olympiad,12,第 12 题,7.0,0
+timed-flash,math-olympiad,13,第 13 题,7.0,0
+timed-flash,math-olympiad,14,第 14 题,7.0,0
+timed-flash,math-olympiad,15,第 15 题,7.0,0
+timed-flash,math-olympiad,16,第 16 题,7.0,0
+timed-flash,math-olympiad,17,第 17 题,7.0,0
+timed-flash,math-olympiad,18,第 18 题,7.0,0
+timed-flash,math-olympiad,19,第 19 题,7.0,0
+timed-flash,math-olympiad,20,第 20 题,7.0,0
+timed-flash,math-olympiad,21,第 21 题,7.0,0
+timed-flash,math-olympiad,22,第 22 题,7.0,0
+timed-flash,math-olympiad,23,第 23 题,7.0,0
+timed-flash,math-olympiad,24,第 24 题,7.0,0
+timed-flash,ae-editor,1,关键帧与时间轴,4.0,0
+timed-flash,ae-editor,2,曲线与运动路径,5.0,0
+timed-flash,ae-editor,3,表达式与引用,5.0,0
+timed-flash,ae-editor,4,路径与形状操作,5.0,0
+timed-flash,ae-editor,5,文字与逐字动画,4.0,0
+timed-flash,ae-editor,6,节点与几何输出,5.0,0
+timed-flash,ae-editor,7,场与几何变形,5.0,0
+timed-flash,ae-editor,8,蒙版、遮罩、效果与混合,6.0,0
+timed-flash,ae-editor,9,预合成与时间重映射,5.0,0
+timed-flash,ae-editor,10,运动模糊,3.0,0
+timed-flash,ae-editor,11,挤出实体,4.0,0
+timed-flash,ae-editor,12,材质、灯光与阴影,5.0,0
+timed-flash,ae-editor,13,摄像机与景深,4.0,0
+timed-flash,ae-editor,14,三维空间与编辑,4.0,0
+timed-flash,ae-editor,15,发射与力场,4.0,0
+timed-flash,ae-editor,16,碰撞与事件,6.0,0
+timed-flash,ae-editor,17,拖尾,1.0,0
+timed-flash,ae-editor,18,图层与变换编辑,3.0,0
+timed-flash,ae-editor,19,取样一致,2.0,0
+timed-flash,ae-editor,20,撤销重做与保存,1.0,0
+timed-flash,ae-editor,21,界面构思与视觉层次,2.0,0.6
+timed-flash,ae-editor,22,工作区与操作反馈,3.0,0.5
+timed-flash,ae-editor,23,主题与段落编排,4.0,0
+timed-flash,ae-editor,24,画面设计与渲染,3.0,0
+timed-flash,ae-editor,25,动作、镜头与声画,3.0,0
+timed-flash,ae-editor,26,工程化与可修改,4.0,0
+timed-flash,tower-defense,1,地图色彩与层次,6.0,0
+timed-flash,tower-defense,2,场景建模、材质与光影,6.0,0
+timed-flash,tower-defense,3,场地类别辨识,4.0,0
+timed-flash,tower-defense,4,环境动态与背景,4.0,0
+timed-flash,tower-defense,5,塔的建模,6.0,0
+timed-flash,tower-defense,6,敌人与 Boss 的建模,6.0,0
+timed-flash,tower-defense,7,塔、敌人、地图的视觉区分,3.0,0
+timed-flash,tower-defense,8,连续动画,5.0,0
+timed-flash,tower-defense,9,特效,10.0,0
+timed-flash,tower-defense,10,声音,2.0,0
+timed-flash,tower-defense,11,界面美术,5.0,1.7
+timed-flash,tower-defense,12,局势信息,4.0,0.4
+timed-flash,tower-defense,13,操作与说明,4.0,0.2
+timed-flash,tower-defense,14,寻路与改道,3.0,0
+timed-flash,tower-defense,15,塔与敌人的交战,9.0,0
+timed-flash,tower-defense,16,关卡与流程,5.0,0
+timed-flash,tower-defense,17,实战演示,7.0,0
+timed-flash,tower-defense,18,视频导出,1.0,0
+timed-flash,tower-defense,19,设计思路,10.0,0.3
+timed-flash,harbor,1,底座与布局,3.0,1.5
+timed-flash,harbor,2,纵深层次与初始视角,5.0,0.9
+timed-flash,harbor,3,岸壁、水下与消波块,6.0,2.3
+timed-flash,harbor,4,堤岸、系泊与生活痕迹,5.0,2.4
+timed-flash,harbor,5,船只与驾驶舱,9.0,4.3
+timed-flash,harbor,6,码头道具,6.0,1.1
+timed-flash,harbor,7,港口建筑与室内,8.0,0.3
+timed-flash,harbor,8,着色与画风统一,6.0,1.9
+timed-flash,harbor,9,轮廓线与画面清晰,3.0,0.9
+timed-flash,harbor,10,材质与水面画法,6.0,2.7
+timed-flash,harbor,11,配色与冷暖,5.0,1.5
+timed-flash,harbor,12,光照与天空,7.0,2.6
+timed-flash,harbor,13,光柱与闪光,5.0,0.8
+timed-flash,harbor,14,常驻的细小动态,7.0,2
+timed-flash,harbor,15,阵风,3.0,1
+timed-flash,harbor,16,云、光与雨势,4.0,1.4
+timed-flash,harbor,17,海鸥、猫与船,6.0,1.6
+timed-flash,harbor,18,镜头操作,4.0,0
+timed-flash,harbor,19,加载与报错,2.0,0
+timed-flash,starship,1,统一的舰队设计语言,4.0,0
+timed-flash,starship,2,旗舰大形与体量级差,8.0,0
+timed-flash,starship,3,旗舰壳层与近景结构,7.0,0
+timed-flash,starship,4,两类护卫设计,5.0,0
+timed-flash,starship,5,舰阵规模与空间层次,5.0,0
+timed-flash,starship,6,共同体素媒介,3.0,0
+timed-flash,starship,7,四种武器实体,4.0,0
+timed-flash,starship,8,四类发射光效,7.0,0
+timed-flash,starship,9,陨石命中与体素碎裂,5.0,0
+timed-flash,starship,10,全队护盾,5.0,0
+timed-flash,starship,11,航行、推进与小艇动作,4.0,0
+timed-flash,starship,12,舰桥,5.0,0
+timed-flash,starship,13,动力核心中庭,6.0,0
+timed-flash,starship,14,贯通式机库,5.0,0
+timed-flash,starship,15,能量装填与导能长廊,4.0,0
+timed-flash,starship,16,宇宙与未受击陨石,3.0,0
+timed-flash,starship,17,舰外基础光照,3.0,0
+timed-flash,starship,18,表面材质与成像,2.0,0
+timed-flash,starship,19,尺度揭示与景别变化,4.0,0
+timed-flash,starship,20,路径、转场与运动承接,4.0,0
+timed-flash,starship,21,攻击段的观看组织,3.0,0
+timed-flash,starship,22,结尾加速与循环衔接,3.0,0
+timed-flash,starship,23,本地运行与确定性导出,1.0,0
+timed-flash,raytracing,1,渲染加速,100,11.979209473327066
+timed-flash,circuit,1,总分,100,0
+timed-flash,jelly-tank,1,接触压陷与包裹,5.0,0
+timed-flash,jelly-tank,2,整体大变形,8.0,0
+timed-flash,jelly-tank,3,振荡传播与回弹层次,5.0,0
+timed-flash,jelly-tank,4,开裂与碎块,5.0,0
+timed-flash,jelly-tank,5,入水飞溅,6.0,0
+timed-flash,jelly-tank,6,波浪发展与破碎,12.0,0
+timed-flash,jelly-tank,7,余波收敛,3.0,0
+timed-flash,jelly-tank,8,果冻透光,5.0,0
+timed-flash,jelly-tank,9,重球材质,2.0,0
+timed-flash,jelly-tank,10,水体质感,5.0,0
+timed-flash,jelly-tank,11,玻璃外观,1.0,0
+timed-flash,jelly-tank,12,光照塑形,4.0,0
+timed-flash,jelly-tank,13,重球接触反应,6.0,0
+timed-flash,jelly-tank,14,密度与浮沉,4.0,0
+timed-flash,jelly-tank,15,造浪源响应,2.0,0
+timed-flash,jelly-tank,16,分层运动与水流推动,7.0,0
+timed-flash,jelly-tank,17,刚体接触响应,4.0,0
+timed-flash,jelly-tank,18,参数响应,4.0,0
+timed-flash,jelly-tank,19,演示编排,4.0,0
+timed-flash,jelly-tank,20,演示镜头与取景,2.0,0
+timed-flash,jelly-tank,21,演示控制,2.0,0
+timed-flash,jelly-tank,22,视频导出,2.0,0
+timed-flash,jelly-tank,23,音效,2.0,0
+timed-flash,nested-os,1,调度与进程表,7.0,0
+timed-flash,nested-os,2,系统调用与消息,5.0,0
+timed-flash,nested-os,3,内核开销进入预算,4.0,0
+timed-flash,nested-os,4,文件系统,3.0,0
+timed-flash,nested-os,5,窗口管理与应用是程序,7.0,0
+timed-flash,nested-os,6,编译器自举,2.0,0
+timed-flash,nested-os,7,共享预算与逐级拨付,4.0,0
+timed-flash,nested-os,8,按规模计量与续行,3.0,0
+timed-flash,nested-os,9,内存与存储配额,3.0,0
+timed-flash,nested-os,10,失控程序的隔离,2.0,0
+timed-flash,nested-os,11,递归创建与直属管理,2.0,0
+timed-flash,nested-os,12,祖先运行状态与故障范围,2.0,0
+timed-flash,nested-os,13,实例上下文与局部时间,2.0,0
+timed-flash,nested-os,14,多级操作归属与文件传递,2.0,0
+timed-flash,nested-os,15,可复制的跨层显示边界,3.0,0
+timed-flash,nested-os,16,投送的输入与生命周期,3.0,0
+timed-flash,nested-os,17,工作簿的一致版本发布,2.0,0
+timed-flash,nested-os,18,子系统内的数据处理与图表,2.0,0
+timed-flash,nested-os,19,完整子树状态与确定续行,3.0,0
+timed-flash,nested-os,20,恢复与分叉的范围,3.0,0
+timed-flash,nested-os,21,飞控是被调度的程序,4.0,0
+timed-flash,nested-os,22,预算与时序改变飞行结果,4.0,0
+timed-flash,nested-os,23,播放器由系统驱动,2.0,0
+timed-flash,nested-os,24,场景播放与续演,2.0,0
+timed-flash,nested-os,25,接触与部件结果,2.0,0
+timed-flash,nested-os,26,电子表格,2.0,0.1
+timed-flash,nested-os,27,Chromium 浏览器,2.0,0
+timed-flash,nested-os,28,文件管理、小组件与设置,2.0,0
+timed-flash,nested-os,29,常规窗口与网页遮挡,3.0,0
+timed-flash,nested-os,30,各层桌面的视觉与信息,7.0,0
+timed-flash,nested-os,31,直升机造型与三维画面,3.0,0
+timed-flash,nested-os,32,默认演出的走向与观看,3.0,0
+timed-flash,luban,1,第01题,8,0.0
+timed-flash,luban,2,第02题,8,0.0
+timed-flash,luban,3,第03题,12,0.0
+timed-flash,luban,4,第04题,12,0.0
+timed-flash,luban,5,第05题,12,0.0
+timed-flash,luban,6,第06题,12,0.0
+timed-flash,luban,7,第07题,18,0.0
+timed-flash,luban,8,第08题,18,0.0
+timed-flash,drawing,1,第01题,3.5,0.0
+timed-flash,drawing,2,第02题,3.5,0.0
+timed-flash,drawing,3,第03题,3.5,0.0
+timed-flash,drawing,4,第04题,3.5,0.0
+timed-flash,drawing,5,第05题,3.5,0.0
+timed-flash,drawing,6,第06题,3.5,0.0
+timed-flash,drawing,7,第07题,3.5,0.0
+timed-flash,drawing,8,第08题,3.5,0.0
+timed-flash,drawing,9,第09题,4,0.0
+timed-flash,drawing,10,第10题,4,0.0
+timed-flash,drawing,11,第11题,4,0.0
+timed-flash,drawing,12,第12题,4,0.0
+timed-flash,drawing,13,第13题,4,0.0
+timed-flash,drawing,14,第14题,4,0.0
+timed-flash,drawing,15,第15题,4,0.0
+timed-flash,drawing,16,第16题,4.4,0.0
+timed-flash,drawing,17,第17题,4.4,0.0
+timed-flash,drawing,18,第18题,4.4,0.0
+timed-flash,drawing,19,第19题,4.4,0.0
+timed-flash,drawing,20,第20题,4.4,0.0
+timed-flash,drawing,21,第21题,4.4,0.0
+timed-flash,drawing,22,第22题,4.4,0.0
+timed-flash,drawing,23,第23题,4.4,0.0
+timed-flash,drawing,24,第24题,4.4,0.0
+timed-flash,drawing,25,第25题,4.4,0.0
+timed-flash,conquest,1,总分,100,0
+timed-q38l,formal-proof,1,第 1 题,12.5,0
+timed-q38l,formal-proof,2,第 2 题,12.5,0
+timed-q38l,formal-proof,3,第 3 题,12.5,0
+timed-q38l,formal-proof,4,第 4 题,12.5,0
+timed-q38l,formal-proof,5,第 5 题,12.5,0
+timed-q38l,formal-proof,6,第 6 题,12.5,0
+timed-q38l,formal-proof,7,第 7 题,12.5,0
+timed-q38l,formal-proof,8,第 8 题,12.5,0
+timed-q38l,math-olympiad,1,第 1 题,7.0,0
+timed-q38l,math-olympiad,2,第 2 题,7.0,0
+timed-q38l,math-olympiad,3,第 3 题,7.0,0
+timed-q38l,math-olympiad,4,第 4 题,7.0,0
+timed-q38l,math-olympiad,5,第 5 题,7.0,0
+timed-q38l,math-olympiad,6,第 6 题,7.0,0
+timed-q38l,math-olympiad,7,第 7 题,7.0,0
+timed-q38l,math-olympiad,8,第 8 题,7.0,0
+timed-q38l,math-olympiad,9,第 9 题,7.0,0
+timed-q38l,math-olympiad,10,第 10 题,7.0,0
+timed-q38l,math-olympiad,11,第 11 题,7.0,0
+timed-q38l,math-olympiad,12,第 12 题,7.0,0
+timed-q38l,math-olympiad,13,第 13 题,7.0,0
+timed-q38l,math-olympiad,14,第 14 题,7.0,0
+timed-q38l,math-olympiad,15,第 15 题,7.0,0
+timed-q38l,math-olympiad,16,第 16 题,7.0,0
+timed-q38l,math-olympiad,17,第 17 题,7.0,0
+timed-q38l,math-olympiad,18,第 18 题,7.0,0
+timed-q38l,math-olympiad,19,第 19 题,7.0,0
+timed-q38l,math-olympiad,20,第 20 题,7.0,0
+timed-q38l,math-olympiad,21,第 21 题,7.0,0
+timed-q38l,math-olympiad,22,第 22 题,7.0,0
+timed-q38l,math-olympiad,23,第 23 题,7.0,0
+timed-q38l,math-olympiad,24,第 24 题,7.0,0
+timed-q38l,ae-editor,1,关键帧与时间轴,4.0,0
+timed-q38l,ae-editor,2,曲线与运动路径,5.0,0
+timed-q38l,ae-editor,3,表达式与引用,5.0,0
+timed-q38l,ae-editor,4,路径与形状操作,5.0,0
+timed-q38l,ae-editor,5,文字与逐字动画,4.0,0
+timed-q38l,ae-editor,6,节点与几何输出,5.0,0
+timed-q38l,ae-editor,7,场与几何变形,5.0,0
+timed-q38l,ae-editor,8,蒙版、遮罩、效果与混合,6.0,0
+timed-q38l,ae-editor,9,预合成与时间重映射,5.0,0
+timed-q38l,ae-editor,10,运动模糊,3.0,0
+timed-q38l,ae-editor,11,挤出实体,4.0,0
+timed-q38l,ae-editor,12,材质、灯光与阴影,5.0,0
+timed-q38l,ae-editor,13,摄像机与景深,4.0,0
+timed-q38l,ae-editor,14,三维空间与编辑,4.0,0
+timed-q38l,ae-editor,15,发射与力场,4.0,0
+timed-q38l,ae-editor,16,碰撞与事件,6.0,0
+timed-q38l,ae-editor,17,拖尾,1.0,0
+timed-q38l,ae-editor,18,图层与变换编辑,3.0,0
+timed-q38l,ae-editor,19,取样一致,2.0,0
+timed-q38l,ae-editor,20,撤销重做与保存,1.0,0
+timed-q38l,ae-editor,21,界面构思与视觉层次,2.0,0
+timed-q38l,ae-editor,22,工作区与操作反馈,3.0,0
+timed-q38l,ae-editor,23,主题与段落编排,4.0,0
+timed-q38l,ae-editor,24,画面设计与渲染,3.0,0
+timed-q38l,ae-editor,25,动作、镜头与声画,3.0,0
+timed-q38l,ae-editor,26,工程化与可修改,4.0,0
+timed-q38l,tower-defense,1,地图色彩与层次,6.0,0
+timed-q38l,tower-defense,2,场景建模、材质与光影,6.0,0
+timed-q38l,tower-defense,3,场地类别辨识,4.0,0
+timed-q38l,tower-defense,4,环境动态与背景,4.0,0
+timed-q38l,tower-defense,5,塔的建模,6.0,0
+timed-q38l,tower-defense,6,敌人与 Boss 的建模,6.0,0
+timed-q38l,tower-defense,7,塔、敌人、地图的视觉区分,3.0,0
+timed-q38l,tower-defense,8,连续动画,5.0,0
+timed-q38l,tower-defense,9,特效,10.0,0
+timed-q38l,tower-defense,10,声音,2.0,0
+timed-q38l,tower-defense,11,界面美术,5.0,0.7
+timed-q38l,tower-defense,12,局势信息,4.0,0
+timed-q38l,tower-defense,13,操作与说明,4.0,0
+timed-q38l,tower-defense,14,寻路与改道,3.0,0
+timed-q38l,tower-defense,15,塔与敌人的交战,9.0,0
+timed-q38l,tower-defense,16,关卡与流程,5.0,0
+timed-q38l,tower-defense,17,实战演示,7.0,0
+timed-q38l,tower-defense,18,视频导出,1.0,0
+timed-q38l,tower-defense,19,设计思路,10.0,0
+timed-q38l,harbor,1,底座与布局,3.0,1.7
+timed-q38l,harbor,2,纵深层次与初始视角,5.0,0.7
+timed-q38l,harbor,3,岸壁、水下与消波块,6.0,3.1
+timed-q38l,harbor,4,堤岸、系泊与生活痕迹,5.0,2.5
+timed-q38l,harbor,5,船只与驾驶舱,9.0,1.4
+timed-q38l,harbor,6,码头道具,6.0,2.5
+timed-q38l,harbor,7,港口建筑与室内,8.0,4
+timed-q38l,harbor,8,着色与画风统一,6.0,1.3
+timed-q38l,harbor,9,轮廓线与画面清晰,3.0,0.3
+timed-q38l,harbor,10,材质与水面画法,6.0,1.8
+timed-q38l,harbor,11,配色与冷暖,5.0,1.2
+timed-q38l,harbor,12,光照与天空,7.0,0.5
+timed-q38l,harbor,13,光柱与闪光,5.0,0.7
+timed-q38l,harbor,14,常驻的细小动态,7.0,0
+timed-q38l,harbor,15,阵风,3.0,0
+timed-q38l,harbor,16,云、光与雨势,4.0,0
+timed-q38l,harbor,17,海鸥、猫与船,6.0,0
+timed-q38l,harbor,18,镜头操作,4.0,1.5
+timed-q38l,harbor,19,加载与报错,2.0,0
+timed-q38l,starship,1,统一的舰队设计语言,4.0,0
+timed-q38l,starship,2,旗舰大形与体量级差,8.0,0
+timed-q38l,starship,3,旗舰壳层与近景结构,7.0,0
+timed-q38l,starship,4,两类护卫设计,5.0,0
+timed-q38l,starship,5,舰阵规模与空间层次,5.0,0
+timed-q38l,starship,6,共同体素媒介,3.0,0.6
+timed-q38l,starship,7,四种武器实体,4.0,0
+timed-q38l,starship,8,四类发射光效,7.0,0
+timed-q38l,starship,9,陨石命中与体素碎裂,5.0,0
+timed-q38l,starship,10,全队护盾,5.0,0
+timed-q38l,starship,11,航行、推进与小艇动作,4.0,0
+timed-q38l,starship,12,舰桥,5.0,0
+timed-q38l,starship,13,动力核心中庭,6.0,0
+timed-q38l,starship,14,贯通式机库,5.0,0
+timed-q38l,starship,15,能量装填与导能长廊,4.0,0
+timed-q38l,starship,16,宇宙与未受击陨石,3.0,0
+timed-q38l,starship,17,舰外基础光照,3.0,0
+timed-q38l,starship,18,表面材质与成像,2.0,0
+timed-q38l,starship,19,尺度揭示与景别变化,4.0,0
+timed-q38l,starship,20,路径、转场与运动承接,4.0,0
+timed-q38l,starship,21,攻击段的观看组织,3.0,0
+timed-q38l,starship,22,结尾加速与循环衔接,3.0,0
+timed-q38l,starship,23,本地运行与确定性导出,1.0,0
+timed-q38l,raytracing,1,渲染加速,100,11.990655846448767
+timed-q38l,circuit,1,总分,100,0
+timed-q38l,jelly-tank,1,接触压陷与包裹,5.0,0
+timed-q38l,jelly-tank,2,整体大变形,8.0,0
+timed-q38l,jelly-tank,3,振荡传播与回弹层次,5.0,0
+timed-q38l,jelly-tank,4,开裂与碎块,5.0,0
+timed-q38l,jelly-tank,5,入水飞溅,6.0,0
+timed-q38l,jelly-tank,6,波浪发展与破碎,12.0,0
+timed-q38l,jelly-tank,7,余波收敛,3.0,0
+timed-q38l,jelly-tank,8,果冻透光,5.0,0
+timed-q38l,jelly-tank,9,重球材质,2.0,0
+timed-q38l,jelly-tank,10,水体质感,5.0,0
+timed-q38l,jelly-tank,11,玻璃外观,1.0,0
+timed-q38l,jelly-tank,12,光照塑形,4.0,0
+timed-q38l,jelly-tank,13,重球接触反应,6.0,0
+timed-q38l,jelly-tank,14,密度与浮沉,4.0,0
+timed-q38l,jelly-tank,15,造浪源响应,2.0,0
+timed-q38l,jelly-tank,16,分层运动与水流推动,7.0,0
+timed-q38l,jelly-tank,17,刚体接触响应,4.0,0
+timed-q38l,jelly-tank,18,参数响应,4.0,0
+timed-q38l,jelly-tank,19,演示编排,4.0,0
+timed-q38l,jelly-tank,20,演示镜头与取景,2.0,0
+timed-q38l,jelly-tank,21,演示控制,2.0,0
+timed-q38l,jelly-tank,22,视频导出,2.0,0
+timed-q38l,jelly-tank,23,音效,2.0,0
+timed-q38l,nested-os,1,调度与进程表,7.0,0
+timed-q38l,nested-os,2,系统调用与消息,5.0,0
+timed-q38l,nested-os,3,内核开销进入预算,4.0,0
+timed-q38l,nested-os,4,文件系统,3.0,0
+timed-q38l,nested-os,5,窗口管理与应用是程序,7.0,0
+timed-q38l,nested-os,6,编译器自举,2.0,0
+timed-q38l,nested-os,7,共享预算与逐级拨付,4.0,0
+timed-q38l,nested-os,8,按规模计量与续行,3.0,0
+timed-q38l,nested-os,9,内存与存储配额,3.0,0
+timed-q38l,nested-os,10,失控程序的隔离,2.0,0
+timed-q38l,nested-os,11,递归创建与直属管理,2.0,0
+timed-q38l,nested-os,12,祖先运行状态与故障范围,2.0,0
+timed-q38l,nested-os,13,实例上下文与局部时间,2.0,0
+timed-q38l,nested-os,14,多级操作归属与文件传递,2.0,0
+timed-q38l,nested-os,15,可复制的跨层显示边界,3.0,0
+timed-q38l,nested-os,16,投送的输入与生命周期,3.0,0
+timed-q38l,nested-os,17,工作簿的一致版本发布,2.0,0
+timed-q38l,nested-os,18,子系统内的数据处理与图表,2.0,0
+timed-q38l,nested-os,19,完整子树状态与确定续行,3.0,0
+timed-q38l,nested-os,20,恢复与分叉的范围,3.0,0
+timed-q38l,nested-os,21,飞控是被调度的程序,4.0,0
+timed-q38l,nested-os,22,预算与时序改变飞行结果,4.0,0
+timed-q38l,nested-os,23,播放器由系统驱动,2.0,0
+timed-q38l,nested-os,24,场景播放与续演,2.0,0
+timed-q38l,nested-os,25,接触与部件结果,2.0,0
+timed-q38l,nested-os,26,电子表格,2.0,0
+timed-q38l,nested-os,27,Chromium 浏览器,2.0,0
+timed-q38l,nested-os,28,文件管理、小组件与设置,2.0,0
+timed-q38l,nested-os,29,常规窗口与网页遮挡,3.0,0
+timed-q38l,nested-os,30,各层桌面的视觉与信息,7.0,0
+timed-q38l,nested-os,31,直升机造型与三维画面,3.0,0
+timed-q38l,nested-os,32,默认演出的走向与观看,3.0,0
+timed-q38l,luban,1,第01题,8,0.0
+timed-q38l,luban,2,第02题,8,0.0
+timed-q38l,luban,3,第03题,12,0.0
+timed-q38l,luban,4,第04题,12,0.0
+timed-q38l,luban,5,第05题,12,0.0
+timed-q38l,luban,6,第06题,12,0.0
+timed-q38l,luban,7,第07题,18,0.0
+timed-q38l,luban,8,第08题,18,0.0
+timed-q38l,drawing,1,第01题,3.5,0.0
+timed-q38l,drawing,2,第02题,3.5,0.0
+timed-q38l,drawing,3,第03题,3.5,0.0
+timed-q38l,drawing,4,第04题,3.5,0.0
+timed-q38l,drawing,5,第05题,3.5,0.0
+timed-q38l,drawing,6,第06题,3.5,0.0
+timed-q38l,drawing,7,第07题,3.5,0.0
+timed-q38l,drawing,8,第08题,3.5,0.0
+timed-q38l,drawing,9,第09题,4,0.0
+timed-q38l,drawing,10,第10题,4,0.0
+timed-q38l,drawing,11,第11题,4,0.0
+timed-q38l,drawing,12,第12题,4,0.0
+timed-q38l,drawing,13,第13题,4,0.0
+timed-q38l,drawing,14,第14题,4,0.0
+timed-q38l,drawing,15,第15题,4,0.0
+timed-q38l,drawing,16,第16题,4.4,0.0
+timed-q38l,drawing,17,第17题,4.4,0.0
+timed-q38l,drawing,18,第18题,4.4,0.0
+timed-q38l,drawing,19,第19题,4.4,0.0
+timed-q38l,drawing,20,第20题,4.4,0.0
+timed-q38l,drawing,21,第21题,4.4,0.0
+timed-q38l,drawing,22,第22题,4.4,0.0
+timed-q38l,drawing,23,第23题,4.4,0.0
+timed-q38l,drawing,24,第24题,4.4,0.0
+timed-q38l,drawing,25,第25题,4.4,0.0
+timed-q38l,conquest,1,总分,100,0
+timed-flashs,formal-proof,1,第 1 题,12.5,0
+timed-flashs,formal-proof,2,第 2 题,12.5,0
+timed-flashs,formal-proof,3,第 3 题,12.5,0
+timed-flashs,formal-proof,4,第 4 题,12.5,0
+timed-flashs,formal-proof,5,第 5 题,12.5,0
+timed-flashs,formal-proof,6,第 6 题,12.5,0
+timed-flashs,formal-proof,7,第 7 题,12.5,0
+timed-flashs,formal-proof,8,第 8 题,12.5,0
+timed-flashs,math-olympiad,1,第 1 题,7.0,0
+timed-flashs,math-olympiad,2,第 2 题,7.0,0
+timed-flashs,math-olympiad,3,第 3 题,7.0,0
+timed-flashs,math-olympiad,4,第 4 题,7.0,0
+timed-flashs,math-olympiad,5,第 5 题,7.0,0
+timed-flashs,math-olympiad,6,第 6 题,7.0,0
+timed-flashs,math-olympiad,7,第 7 题,7.0,0
+timed-flashs,math-olympiad,8,第 8 题,7.0,0
+timed-flashs,math-olympiad,9,第 9 题,7.0,0
+timed-flashs,math-olympiad,10,第 10 题,7.0,0
+timed-flashs,math-olympiad,11,第 11 题,7.0,0
+timed-flashs,math-olympiad,12,第 12 题,7.0,0
+timed-flashs,math-olympiad,13,第 13 题,7.0,0
+timed-flashs,math-olympiad,14,第 14 题,7.0,0
+timed-flashs,math-olympiad,15,第 15 题,7.0,0
+timed-flashs,math-olympiad,16,第 16 题,7.0,0
+timed-flashs,math-olympiad,17,第 17 题,7.0,0
+timed-flashs,math-olympiad,18,第 18 题,7.0,0
+timed-flashs,math-olympiad,19,第 19 题,7.0,0
+timed-flashs,math-olympiad,20,第 20 题,7.0,0
+timed-flashs,math-olympiad,21,第 21 题,7.0,0
+timed-flashs,math-olympiad,22,第 22 题,7.0,0
+timed-flashs,math-olympiad,23,第 23 题,7.0,0
+timed-flashs,math-olympiad,24,第 24 题,7.0,0
+timed-flashs,ae-editor,1,关键帧与时间轴,4.0,0.1
+timed-flashs,ae-editor,2,曲线与运动路径,5.0,0.3
+timed-flashs,ae-editor,3,表达式与引用,5.0,0
+timed-flashs,ae-editor,4,路径与形状操作,5.0,0
+timed-flashs,ae-editor,5,文字与逐字动画,4.0,0
+timed-flashs,ae-editor,6,节点与几何输出,5.0,0
+timed-flashs,ae-editor,7,场与几何变形,5.0,0
+timed-flashs,ae-editor,8,蒙版、遮罩、效果与混合,6.0,0
+timed-flashs,ae-editor,9,预合成与时间重映射,5.0,0
+timed-flashs,ae-editor,10,运动模糊,3.0,0
+timed-flashs,ae-editor,11,挤出实体,4.0,0
+timed-flashs,ae-editor,12,材质、灯光与阴影,5.0,0
+timed-flashs,ae-editor,13,摄像机与景深,4.0,0
+timed-flashs,ae-editor,14,三维空间与编辑,4.0,0
+timed-flashs,ae-editor,15,发射与力场,4.0,0
+timed-flashs,ae-editor,16,碰撞与事件,6.0,0
+timed-flashs,ae-editor,17,拖尾,1.0,0
+timed-flashs,ae-editor,18,图层与变换编辑,3.0,0
+timed-flashs,ae-editor,19,取样一致,2.0,0
+timed-flashs,ae-editor,20,撤销重做与保存,1.0,0
+timed-flashs,ae-editor,21,界面构思与视觉层次,2.0,0.3
+timed-flashs,ae-editor,22,工作区与操作反馈,3.0,0.2
+timed-flashs,ae-editor,23,主题与段落编排,4.0,0
+timed-flashs,ae-editor,24,画面设计与渲染,3.0,0
+timed-flashs,ae-editor,25,动作、镜头与声画,3.0,0
+timed-flashs,ae-editor,26,工程化与可修改,4.0,0
+timed-flashs,tower-defense,1,地图色彩与层次,6.0,0
+timed-flashs,tower-defense,2,场景建模、材质与光影,6.0,0
+timed-flashs,tower-defense,3,场地类别辨识,4.0,0
+timed-flashs,tower-defense,4,环境动态与背景,4.0,0
+timed-flashs,tower-defense,5,塔的建模,6.0,0
+timed-flashs,tower-defense,6,敌人与 Boss 的建模,6.0,0
+timed-flashs,tower-defense,7,塔、敌人、地图的视觉区分,3.0,0
+timed-flashs,tower-defense,8,连续动画,5.0,0
+timed-flashs,tower-defense,9,特效,10.0,0
+timed-flashs,tower-defense,10,声音,2.0,0
+timed-flashs,tower-defense,11,界面美术,5.0,1.8
+timed-flashs,tower-defense,12,局势信息,4.0,0.4
+timed-flashs,tower-defense,13,操作与说明,4.0,0.3
+timed-flashs,tower-defense,14,寻路与改道,3.0,0
+timed-flashs,tower-defense,15,塔与敌人的交战,9.0,0
+timed-flashs,tower-defense,16,关卡与流程,5.0,0
+timed-flashs,tower-defense,17,实战演示,7.0,0
+timed-flashs,tower-defense,18,视频导出,1.0,0
+timed-flashs,tower-defense,19,设计思路,10.0,0
+timed-flashs,harbor,1,底座与布局,3.0,0
+timed-flashs,harbor,2,纵深层次与初始视角,5.0,0
+timed-flashs,harbor,3,岸壁、水下与消波块,6.0,0
+timed-flashs,harbor,4,堤岸、系泊与生活痕迹,5.0,0
+timed-flashs,harbor,5,船只与驾驶舱,9.0,0
+timed-flashs,harbor,6,码头道具,6.0,0
+timed-flashs,harbor,7,港口建筑与室内,8.0,0
+timed-flashs,harbor,8,着色与画风统一,6.0,0.6
+timed-flashs,harbor,9,轮廓线与画面清晰,3.0,0.4
+timed-flashs,harbor,10,材质与水面画法,6.0,0.8
+timed-flashs,harbor,11,配色与冷暖,5.0,0.5
+timed-flashs,harbor,12,光照与天空,7.0,0.6
+timed-flashs,harbor,13,光柱与闪光,5.0,0.1
+timed-flashs,harbor,14,常驻的细小动态,7.0,0.2
+timed-flashs,harbor,15,阵风,3.0,0
+timed-flashs,harbor,16,云、光与雨势,4.0,0.2
+timed-flashs,harbor,17,海鸥、猫与船,6.0,0
+timed-flashs,harbor,18,镜头操作,4.0,0
+timed-flashs,harbor,19,加载与报错,2.0,0
+timed-flashs,starship,1,统一的舰队设计语言,4.0,0
+timed-flashs,starship,2,旗舰大形与体量级差,8.0,0
+timed-flashs,starship,3,旗舰壳层与近景结构,7.0,0
+timed-flashs,starship,4,两类护卫设计,5.0,0
+timed-flashs,starship,5,舰阵规模与空间层次,5.0,0
+timed-flashs,starship,6,共同体素媒介,3.0,0.7
+timed-flashs,starship,7,四种武器实体,4.0,0
+timed-flashs,starship,8,四类发射光效,7.0,0.4
+timed-flashs,starship,9,陨石命中与体素碎裂,5.0,0
+timed-flashs,starship,10,全队护盾,5.0,0
+timed-flashs,starship,11,航行、推进与小艇动作,4.0,0
+timed-flashs,starship,12,舰桥,5.0,0
+timed-flashs,starship,13,动力核心中庭,6.0,0
+timed-flashs,starship,14,贯通式机库,5.0,0
+timed-flashs,starship,15,能量装填与导能长廊,4.0,0
+timed-flashs,starship,16,宇宙与未受击陨石,3.0,0.8
+timed-flashs,starship,17,舰外基础光照,3.0,0
+timed-flashs,starship,18,表面材质与成像,2.0,0.5
+timed-flashs,starship,19,尺度揭示与景别变化,4.0,0
+timed-flashs,starship,20,路径、转场与运动承接,4.0,0
+timed-flashs,starship,21,攻击段的观看组织,3.0,0
+timed-flashs,starship,22,结尾加速与循环衔接,3.0,0
+timed-flashs,starship,23,本地运行与确定性导出,1.0,0
+timed-flashs,raytracing,1,渲染加速,100,0
+timed-flashs,circuit,1,总分,100,0
+timed-flashs,jelly-tank,1,接触压陷与包裹,5.0,0
+timed-flashs,jelly-tank,2,整体大变形,8.0,0
+timed-flashs,jelly-tank,3,振荡传播与回弹层次,5.0,0
+timed-flashs,jelly-tank,4,开裂与碎块,5.0,0
+timed-flashs,jelly-tank,5,入水飞溅,6.0,0
+timed-flashs,jelly-tank,6,波浪发展与破碎,12.0,0
+timed-flashs,jelly-tank,7,余波收敛,3.0,0
+timed-flashs,jelly-tank,8,果冻透光,5.0,0
+timed-flashs,jelly-tank,9,重球材质,2.0,0
+timed-flashs,jelly-tank,10,水体质感,5.0,0
+timed-flashs,jelly-tank,11,玻璃外观,1.0,0
+timed-flashs,jelly-tank,12,光照塑形,4.0,0
+timed-flashs,jelly-tank,13,重球接触反应,6.0,0
+timed-flashs,jelly-tank,14,密度与浮沉,4.0,0
+timed-flashs,jelly-tank,15,造浪源响应,2.0,0
+timed-flashs,jelly-tank,16,分层运动与水流推动,7.0,0
+timed-flashs,jelly-tank,17,刚体接触响应,4.0,0
+timed-flashs,jelly-tank,18,参数响应,4.0,0
+timed-flashs,jelly-tank,19,演示编排,4.0,0
+timed-flashs,jelly-tank,20,演示镜头与取景,2.0,0
+timed-flashs,jelly-tank,21,演示控制,2.0,0
+timed-flashs,jelly-tank,22,视频导出,2.0,0
+timed-flashs,jelly-tank,23,音效,2.0,0
+timed-flashs,nested-os,1,调度与进程表,7.0,0
+timed-flashs,nested-os,2,系统调用与消息,5.0,0
+timed-flashs,nested-os,3,内核开销进入预算,4.0,0
+timed-flashs,nested-os,4,文件系统,3.0,0
+timed-flashs,nested-os,5,窗口管理与应用是程序,7.0,0
+timed-flashs,nested-os,6,编译器自举,2.0,0.4
+timed-flashs,nested-os,7,共享预算与逐级拨付,4.0,0
+timed-flashs,nested-os,8,按规模计量与续行,3.0,0.2
+timed-flashs,nested-os,9,内存与存储配额,3.0,0
+timed-flashs,nested-os,10,失控程序的隔离,2.0,0
+timed-flashs,nested-os,11,递归创建与直属管理,2.0,0
+timed-flashs,nested-os,12,祖先运行状态与故障范围,2.0,0
+timed-flashs,nested-os,13,实例上下文与局部时间,2.0,0
+timed-flashs,nested-os,14,多级操作归属与文件传递,2.0,0
+timed-flashs,nested-os,15,可复制的跨层显示边界,3.0,0
+timed-flashs,nested-os,16,投送的输入与生命周期,3.0,0
+timed-flashs,nested-os,17,工作簿的一致版本发布,2.0,0
+timed-flashs,nested-os,18,子系统内的数据处理与图表,2.0,0
+timed-flashs,nested-os,19,完整子树状态与确定续行,3.0,0
+timed-flashs,nested-os,20,恢复与分叉的范围,3.0,0
+timed-flashs,nested-os,21,飞控是被调度的程序,4.0,0
+timed-flashs,nested-os,22,预算与时序改变飞行结果,4.0,0
+timed-flashs,nested-os,23,播放器由系统驱动,2.0,0
+timed-flashs,nested-os,24,场景播放与续演,2.0,0
+timed-flashs,nested-os,25,接触与部件结果,2.0,0
+timed-flashs,nested-os,26,电子表格,2.0,0
+timed-flashs,nested-os,27,Chromium 浏览器,2.0,0
+timed-flashs,nested-os,28,文件管理、小组件与设置,2.0,0
+timed-flashs,nested-os,29,常规窗口与网页遮挡,3.0,0
+timed-flashs,nested-os,30,各层桌面的视觉与信息,7.0,0.7
+timed-flashs,nested-os,31,直升机造型与三维画面,3.0,0
+timed-flashs,nested-os,32,默认演出的走向与观看,3.0,0
+timed-flashs,luban,1,第01题,8,0.0
+timed-flashs,luban,2,第02题,8,0.0
+timed-flashs,luban,3,第03题,12,0.0
+timed-flashs,luban,4,第04题,12,0.0
+timed-flashs,luban,5,第05题,12,0.0
+timed-flashs,luban,6,第06题,12,0.0
+timed-flashs,luban,7,第07题,18,0.0
+timed-flashs,luban,8,第08题,18,0.0
+timed-flashs,drawing,1,第01题,3.5,0.0
+timed-flashs,drawing,2,第02题,3.5,0.0
+timed-flashs,drawing,3,第03题,3.5,0.0
+timed-flashs,drawing,4,第04题,3.5,0.0
+timed-flashs,drawing,5,第05题,3.5,0.0
+timed-flashs,drawing,6,第06题,3.5,0.0
+timed-flashs,drawing,7,第07题,3.5,0.0
+timed-flashs,drawing,8,第08题,3.5,0.0
+timed-flashs,drawing,9,第09题,4,0.0
+timed-flashs,drawing,10,第10题,4,0.0
+timed-flashs,drawing,11,第11题,4,0.0
+timed-flashs,drawing,12,第12题,4,0.0
+timed-flashs,drawing,13,第13题,4,0.0
+timed-flashs,drawing,14,第14题,4,0.0
+timed-flashs,drawing,15,第15题,4,0.0
+timed-flashs,drawing,16,第16题,4.4,0.0
+timed-flashs,drawing,17,第17题,4.4,0.0
+timed-flashs,drawing,18,第18题,4.4,0.0
+timed-flashs,drawing,19,第19题,4.4,0.0
+timed-flashs,drawing,20,第20题,4.4,0.0
+timed-flashs,drawing,21,第21题,4.4,0.0
+timed-flashs,drawing,22,第22题,4.4,0.0
+timed-flashs,drawing,23,第23题,4.4,0.0
+timed-flashs,drawing,24,第24题,4.4,0.0
+timed-flashs,drawing,25,第25题,4.4,0.0
+timed-flashs,conquest,1,总分,100,0
+extended-q4,formal-proof,1,第 1 题,12.5,0
+extended-q4,formal-proof,2,第 2 题,12.5,0
+extended-q4,formal-proof,3,第 3 题,12.5,0
+extended-q4,formal-proof,4,第 4 题,12.5,0
+extended-q4,formal-proof,5,第 5 题,12.5,0
+extended-q4,formal-proof,6,第 6 题,12.5,0
+extended-q4,formal-proof,7,第 7 题,12.5,0
+extended-q4,formal-proof,8,第 8 题,12.5,0
+extended-q4,math-olympiad,1,第 1 题,7.0,0
+extended-q4,math-olympiad,2,第 2 题,7.0,0
+extended-q4,math-olympiad,3,第 3 题,7.0,1
+extended-q4,math-olympiad,4,第 4 题,7.0,0
+extended-q4,math-olympiad,5,第 5 题,7.0,3
+extended-q4,math-olympiad,6,第 6 题,7.0,1
+extended-q4,math-olympiad,7,第 7 题,7.0,0
+extended-q4,math-olympiad,8,第 8 题,7.0,0
+extended-q4,math-olympiad,9,第 9 题,7.0,1
+extended-q4,math-olympiad,10,第 10 题,7.0,1
+extended-q4,math-olympiad,11,第 11 题,7.0,2
+extended-q4,math-olympiad,12,第 12 题,7.0,1
+extended-q4,math-olympiad,13,第 13 题,7.0,1
+extended-q4,math-olympiad,14,第 14 题,7.0,0
+extended-q4,math-olympiad,15,第 15 题,7.0,0
+extended-q4,math-olympiad,16,第 16 题,7.0,1
+extended-q4,math-olympiad,17,第 17 题,7.0,0
+extended-q4,math-olympiad,18,第 18 题,7.0,0
+extended-q4,math-olympiad,19,第 19 题,7.0,0
+extended-q4,math-olympiad,20,第 20 题,7.0,1
+extended-q4,math-olympiad,21,第 21 题,7.0,0
+extended-q4,math-olympiad,22,第 22 题,7.0,1
+extended-q4,math-olympiad,23,第 23 题,7.0,0
+extended-q4,math-olympiad,24,第 24 题,7.0,1
+extended-q4,ae-editor,1,关键帧与时间轴,4.0,1.5
+extended-q4,ae-editor,2,曲线与运动路径,5.0,0.3
+extended-q4,ae-editor,3,表达式与引用,5.0,2.1
+extended-q4,ae-editor,4,路径与形状操作,5.0,1.7
+extended-q4,ae-editor,5,文字与逐字动画,4.0,0.3
+extended-q4,ae-editor,6,节点与几何输出,5.0,0
+extended-q4,ae-editor,7,场与几何变形,5.0,0
+extended-q4,ae-editor,8,蒙版、遮罩、效果与混合,6.0,0
+extended-q4,ae-editor,9,预合成与时间重映射,5.0,0
+extended-q4,ae-editor,10,运动模糊,3.0,0
+extended-q4,ae-editor,11,挤出实体,4.0,1.8
+extended-q4,ae-editor,12,材质、灯光与阴影,5.0,0
+extended-q4,ae-editor,13,摄像机与景深,4.0,0
+extended-q4,ae-editor,14,三维空间与编辑,4.0,0
+extended-q4,ae-editor,15,发射与力场,4.0,1.7
+extended-q4,ae-editor,16,碰撞与事件,6.0,1.6
+extended-q4,ae-editor,17,拖尾,1.0,0
+extended-q4,ae-editor,18,图层与变换编辑,3.0,0.7
+extended-q4,ae-editor,19,取样一致,2.0,0
+extended-q4,ae-editor,20,撤销重做与保存,1.0,0
+extended-q4,ae-editor,21,界面构思与视觉层次,2.0,1.1
+extended-q4,ae-editor,22,工作区与操作反馈,3.0,0.4
+extended-q4,ae-editor,23,主题与段落编排,4.0,0
+extended-q4,ae-editor,24,画面设计与渲染,3.0,0
+extended-q4,ae-editor,25,动作、镜头与声画,3.0,0
+extended-q4,ae-editor,26,工程化与可修改,4.0,0
+extended-q4,tower-defense,1,地图色彩与层次,6.0,1.4
+extended-q4,tower-defense,2,场景建模、材质与光影,6.0,2.2
+extended-q4,tower-defense,3,场地类别辨识,4.0,1.3
+extended-q4,tower-defense,4,环境动态与背景,4.0,1.1
+extended-q4,tower-defense,5,塔的建模,6.0,2.7
+extended-q4,tower-defense,6,敌人与 Boss 的建模,6.0,2.8
+extended-q4,tower-defense,7,塔、敌人、地图的视觉区分,3.0,0.6
+extended-q4,tower-defense,8,连续动画,5.0,1.4
+extended-q4,tower-defense,9,特效,10.0,2
+extended-q4,tower-defense,10,声音,2.0,0.7
+extended-q4,tower-defense,11,界面美术,5.0,2.3
+extended-q4,tower-defense,12,局势信息,4.0,1.1
+extended-q4,tower-defense,13,操作与说明,4.0,1.1
+extended-q4,tower-defense,14,寻路与改道,3.0,1.1
+extended-q4,tower-defense,15,塔与敌人的交战,9.0,2.9
+extended-q4,tower-defense,16,关卡与流程,5.0,1.1
+extended-q4,tower-defense,17,实战演示,7.0,0
+extended-q4,tower-defense,18,视频导出,1.0,0
+extended-q4,tower-defense,19,设计思路,10.0,3.1
+extended-q4,harbor,1,底座与布局,3.0,2.4
+extended-q4,harbor,2,纵深层次与初始视角,5.0,3
+extended-q4,harbor,3,岸壁、水下与消波块,6.0,3.7
+extended-q4,harbor,4,堤岸、系泊与生活痕迹,5.0,3.5
+extended-q4,harbor,5,船只与驾驶舱,9.0,4.4
+extended-q4,harbor,6,码头道具,6.0,3.7
+extended-q4,harbor,7,港口建筑与室内,8.0,4.1
+extended-q4,harbor,8,着色与画风统一,6.0,2.9
+extended-q4,harbor,9,轮廓线与画面清晰,3.0,1.2
+extended-q4,harbor,10,材质与水面画法,6.0,2.8
+extended-q4,harbor,11,配色与冷暖,5.0,2.8
+extended-q4,harbor,12,光照与天空,7.0,2.9
+extended-q4,harbor,13,光柱与闪光,5.0,1.9
+extended-q4,harbor,14,常驻的细小动态,7.0,4.7
+extended-q4,harbor,15,阵风,3.0,1.8
+extended-q4,harbor,16,云、光与雨势,4.0,2.6
+extended-q4,harbor,17,海鸥、猫与船,6.0,4
+extended-q4,harbor,18,镜头操作,4.0,2.8
+extended-q4,harbor,19,加载与报错,2.0,2
+extended-q4,starship,1,统一的舰队设计语言,4.0,1.6
+extended-q4,starship,2,旗舰大形与体量级差,8.0,3.5
+extended-q4,starship,3,旗舰壳层与近景结构,7.0,3.2
+extended-q4,starship,4,两类护卫设计,5.0,2.2
+extended-q4,starship,5,舰阵规模与空间层次,5.0,1.9
+extended-q4,starship,6,共同体素媒介,3.0,1.6
+extended-q4,starship,7,四种武器实体,4.0,2.1
+extended-q4,starship,8,四类发射光效,7.0,1.9
+extended-q4,starship,9,陨石命中与体素碎裂,5.0,1.2
+extended-q4,starship,10,全队护盾,5.0,1.6
+extended-q4,starship,11,航行、推进与小艇动作,4.0,1.6
+extended-q4,starship,12,舰桥,5.0,1.7
+extended-q4,starship,13,动力核心中庭,6.0,2
+extended-q4,starship,14,贯通式机库,5.0,1.7
+extended-q4,starship,15,能量装填与导能长廊,4.0,1.3
+extended-q4,starship,16,宇宙与未受击陨石,3.0,0.8
+extended-q4,starship,17,舰外基础光照,3.0,0.3
+extended-q4,starship,18,表面材质与成像,2.0,0.5
+extended-q4,starship,19,尺度揭示与景别变化,4.0,1.1
+extended-q4,starship,20,路径、转场与运动承接,4.0,0.8
+extended-q4,starship,21,攻击段的观看组织,3.0,0.6
+extended-q4,starship,22,结尾加速与循环衔接,3.0,0.6
+extended-q4,starship,23,本地运行与确定性导出,1.0,0
+extended-q4,raytracing,1,渲染加速,100,0
+extended-q4,circuit,1,总分,100,0.0
+extended-q4,jelly-tank,1,接触压陷与包裹,5.0,2.2
+extended-q4,jelly-tank,2,整体大变形,8.0,3
+extended-q4,jelly-tank,3,振荡传播与回弹层次,5.0,2.1
+extended-q4,jelly-tank,4,开裂与碎块,5.0,0.6
+extended-q4,jelly-tank,5,入水飞溅,6.0,0.2
+extended-q4,jelly-tank,6,波浪发展与破碎,12.0,0.6
+extended-q4,jelly-tank,7,余波收敛,3.0,1.2
+extended-q4,jelly-tank,8,果冻透光,5.0,2.4
+extended-q4,jelly-tank,9,重球材质,2.0,1.3
+extended-q4,jelly-tank,10,水体质感,5.0,0.3
+extended-q4,jelly-tank,11,玻璃外观,1.0,0.5
+extended-q4,jelly-tank,12,光照塑形,4.0,2.2
+extended-q4,jelly-tank,13,重球接触反应,6.0,2.6
+extended-q4,jelly-tank,14,密度与浮沉,4.0,0.3
+extended-q4,jelly-tank,15,造浪源响应,2.0,0.7
+extended-q4,jelly-tank,16,分层运动与水流推动,7.0,0.3
+extended-q4,jelly-tank,17,刚体接触响应,4.0,1.8
+extended-q4,jelly-tank,18,参数响应,4.0,1.6
+extended-q4,jelly-tank,19,演示编排,4.0,2.1
+extended-q4,jelly-tank,20,演示镜头与取景,2.0,0.9
+extended-q4,jelly-tank,21,演示控制,2.0,1.8
+extended-q4,jelly-tank,22,视频导出,2.0,1.3
+extended-q4,jelly-tank,23,音效,2.0,1.6
+extended-q4,nested-os,1,调度与进程表,7.0,0.9
+extended-q4,nested-os,2,系统调用与消息,5.0,0.7
+extended-q4,nested-os,3,内核开销进入预算,4.0,0
+extended-q4,nested-os,4,文件系统,3.0,0.5
+extended-q4,nested-os,5,窗口管理与应用是程序,7.0,0.5
+extended-q4,nested-os,6,编译器自举,2.0,0
+extended-q4,nested-os,7,共享预算与逐级拨付,4.0,0.7
+extended-q4,nested-os,8,按规模计量与续行,3.0,0.7
+extended-q4,nested-os,9,内存与存储配额,3.0,1.1
+extended-q4,nested-os,10,失控程序的隔离,2.0,0.8
+extended-q4,nested-os,11,递归创建与直属管理,2.0,0.6
+extended-q4,nested-os,12,祖先运行状态与故障范围,2.0,0.5
+extended-q4,nested-os,13,实例上下文与局部时间,2.0,0.9
+extended-q4,nested-os,14,多级操作归属与文件传递,2.0,0.4
+extended-q4,nested-os,15,可复制的跨层显示边界,3.0,0.2
+extended-q4,nested-os,16,投送的输入与生命周期,3.0,0.5
+extended-q4,nested-os,17,工作簿的一致版本发布,2.0,0.4
+extended-q4,nested-os,18,子系统内的数据处理与图表,2.0,0.5
+extended-q4,nested-os,19,完整子树状态与确定续行,3.0,0.3
+extended-q4,nested-os,20,恢复与分叉的范围,3.0,0.2
+extended-q4,nested-os,21,飞控是被调度的程序,4.0,0.6
+extended-q4,nested-os,22,预算与时序改变飞行结果,4.0,0
+extended-q4,nested-os,23,播放器由系统驱动,2.0,0.3
+extended-q4,nested-os,24,场景播放与续演,2.0,0.5
+extended-q4,nested-os,25,接触与部件结果,2.0,0
+extended-q4,nested-os,26,电子表格,2.0,1.1
+extended-q4,nested-os,27,Chromium 浏览器,2.0,0
+extended-q4,nested-os,28,文件管理、小组件与设置,2.0,0.8
+extended-q4,nested-os,29,常规窗口与网页遮挡,3.0,1.5
+extended-q4,nested-os,30,各层桌面的视觉与信息,7.0,2.6
+extended-q4,nested-os,31,直升机造型与三维画面,3.0,1.1
+extended-q4,nested-os,32,默认演出的走向与观看,3.0,0
+extended-q4,luban,1,第01题,8,0.0
+extended-q4,luban,2,第02题,8,0.0
+extended-q4,luban,3,第03题,12,0.0
+extended-q4,luban,4,第04题,12,0.0
+extended-q4,luban,5,第05题,12,0.0
+extended-q4,luban,6,第06题,12,0.0
+extended-q4,luban,7,第07题,18,0.0
+extended-q4,luban,8,第08题,18,0.0
+extended-q4,drawing,1,第01题,3.5,0.19
+extended-q4,drawing,2,第02题,3.5,0.97
+extended-q4,drawing,3,第03题,3.5,0.66
+extended-q4,drawing,4,第04题,3.5,0.0
+extended-q4,drawing,5,第05题,3.5,0.0
+extended-q4,drawing,6,第06题,3.5,0.0
+extended-q4,drawing,7,第07题,3.5,0.0
+extended-q4,drawing,8,第08题,3.5,0.0
+extended-q4,drawing,9,第09题,4,0.0
+extended-q4,drawing,10,第10题,4,0.0
+extended-q4,drawing,11,第11题,4,0.0
+extended-q4,drawing,12,第12题,4,0.0
+extended-q4,drawing,13,第13题,4,0.0
+extended-q4,drawing,14,第14题,4,0.0
+extended-q4,drawing,15,第15题,4,0.0
+extended-q4,drawing,16,第16题,4.4,0.0
+extended-q4,drawing,17,第17题,4.4,0.0
+extended-q4,drawing,18,第18题,4.4,0.0
+extended-q4,drawing,19,第19题,4.4,0.0
+extended-q4,drawing,20,第20题,4.4,0.0
+extended-q4,drawing,21,第21题,4.4,0.0
+extended-q4,drawing,22,第22题,4.4,0.0
+extended-q4,drawing,23,第23题,4.4,0.0
+extended-q4,drawing,24,第24题,4.4,0.0
+extended-q4,drawing,25,第25题,4.4,0.0
+extended-q4,conquest,1,总分,100,7.2
+extended-q4s,formal-proof,1,第 1 题,12.5,0
+extended-q4s,formal-proof,2,第 2 题,12.5,0
+extended-q4s,formal-proof,3,第 3 题,12.5,0
+extended-q4s,formal-proof,4,第 4 题,12.5,0
+extended-q4s,formal-proof,5,第 5 题,12.5,0
+extended-q4s,formal-proof,6,第 6 题,12.5,0
+extended-q4s,formal-proof,7,第 7 题,12.5,0
+extended-q4s,formal-proof,8,第 8 题,12.5,0
+extended-q4s,math-olympiad,1,第 1 题,7.0,0
+extended-q4s,math-olympiad,2,第 2 题,7.0,0
+extended-q4s,math-olympiad,3,第 3 题,7.0,0
+extended-q4s,math-olympiad,4,第 4 题,7.0,0
+extended-q4s,math-olympiad,5,第 5 题,7.0,1
+extended-q4s,math-olympiad,6,第 6 题,7.0,0
+extended-q4s,math-olympiad,7,第 7 题,7.0,0
+extended-q4s,math-olympiad,8,第 8 题,7.0,0
+extended-q4s,math-olympiad,9,第 9 题,7.0,1
+extended-q4s,math-olympiad,10,第 10 题,7.0,1
+extended-q4s,math-olympiad,11,第 11 题,7.0,1
+extended-q4s,math-olympiad,12,第 12 题,7.0,1
+extended-q4s,math-olympiad,13,第 13 题,7.0,0
+extended-q4s,math-olympiad,14,第 14 题,7.0,0
+extended-q4s,math-olympiad,15,第 15 题,7.0,0
+extended-q4s,math-olympiad,16,第 16 题,7.0,0
+extended-q4s,math-olympiad,17,第 17 题,7.0,0
+extended-q4s,math-olympiad,18,第 18 题,7.0,0
+extended-q4s,math-olympiad,19,第 19 题,7.0,0
+extended-q4s,math-olympiad,20,第 20 题,7.0,1
+extended-q4s,math-olympiad,21,第 21 题,7.0,0
+extended-q4s,math-olympiad,22,第 22 题,7.0,1
+extended-q4s,math-olympiad,23,第 23 题,7.0,0
+extended-q4s,math-olympiad,24,第 24 题,7.0,1
+extended-q4s,ae-editor,1,关键帧与时间轴,4.0,1.2
+extended-q4s,ae-editor,2,曲线与运动路径,5.0,0.3
+extended-q4s,ae-editor,3,表达式与引用,5.0,1.9
+extended-q4s,ae-editor,4,路径与形状操作,5.0,1.1
+extended-q4s,ae-editor,5,文字与逐字动画,4.0,1.2
+extended-q4s,ae-editor,6,节点与几何输出,5.0,1.6
+extended-q4s,ae-editor,7,场与几何变形,5.0,1.3
+extended-q4s,ae-editor,8,蒙版、遮罩、效果与混合,6.0,0
+extended-q4s,ae-editor,9,预合成与时间重映射,5.0,0.3
+extended-q4s,ae-editor,10,运动模糊,3.0,0
+extended-q4s,ae-editor,11,挤出实体,4.0,2.2
+extended-q4s,ae-editor,12,材质、灯光与阴影,5.0,1.5
+extended-q4s,ae-editor,13,摄像机与景深,4.0,0.7
+extended-q4s,ae-editor,14,三维空间与编辑,4.0,0.6
+extended-q4s,ae-editor,15,发射与力场,4.0,1.8
+extended-q4s,ae-editor,16,碰撞与事件,6.0,1.1
+extended-q4s,ae-editor,17,拖尾,1.0,0.4
+extended-q4s,ae-editor,18,图层与变换编辑,3.0,0.5
+extended-q4s,ae-editor,19,取样一致,2.0,0.5
+extended-q4s,ae-editor,20,撤销重做与保存,1.0,0
+extended-q4s,ae-editor,21,界面构思与视觉层次,2.0,1.1
+extended-q4s,ae-editor,22,工作区与操作反馈,3.0,0.3
+extended-q4s,ae-editor,23,主题与段落编排,4.0,0
+extended-q4s,ae-editor,24,画面设计与渲染,3.0,0
+extended-q4s,ae-editor,25,动作、镜头与声画,3.0,0
+extended-q4s,ae-editor,26,工程化与可修改,4.0,0
+extended-q4s,tower-defense,1,地图色彩与层次,6.0,1.5
+extended-q4s,tower-defense,2,场景建模、材质与光影,6.0,1.7
+extended-q4s,tower-defense,3,场地类别辨识,4.0,1.2
+extended-q4s,tower-defense,4,环境动态与背景,4.0,0.8
+extended-q4s,tower-defense,5,塔的建模,6.0,2.5
+extended-q4s,tower-defense,6,敌人与 Boss 的建模,6.0,2.7
+extended-q4s,tower-defense,7,塔、敌人、地图的视觉区分,3.0,0.7
+extended-q4s,tower-defense,8,连续动画,5.0,1.1
+extended-q4s,tower-defense,9,特效,10.0,1.2
+extended-q4s,tower-defense,10,声音,2.0,0
+extended-q4s,tower-defense,11,界面美术,5.0,1.7
+extended-q4s,tower-defense,12,局势信息,4.0,0.7
+extended-q4s,tower-defense,13,操作与说明,4.0,0.6
+extended-q4s,tower-defense,14,寻路与改道,3.0,1.9
+extended-q4s,tower-defense,15,塔与敌人的交战,9.0,1.7
+extended-q4s,tower-defense,16,关卡与流程,5.0,0.8
+extended-q4s,tower-defense,17,实战演示,7.0,0
+extended-q4s,tower-defense,18,视频导出,1.0,0
+extended-q4s,tower-defense,19,设计思路,10.0,3.6
+extended-q4s,harbor,1,底座与布局,3.0,1.6
+extended-q4s,harbor,2,纵深层次与初始视角,5.0,0.9
+extended-q4s,harbor,3,岸壁、水下与消波块,6.0,2.3
+extended-q4s,harbor,4,堤岸、系泊与生活痕迹,5.0,1.7
+extended-q4s,harbor,5,船只与驾驶舱,9.0,3.6
+extended-q4s,harbor,6,码头道具,6.0,1.2
+extended-q4s,harbor,7,港口建筑与室内,8.0,1
+extended-q4s,harbor,8,着色与画风统一,6.0,1.8
+extended-q4s,harbor,9,轮廓线与画面清晰,3.0,0.8
+extended-q4s,harbor,10,材质与水面画法,6.0,2
+extended-q4s,harbor,11,配色与冷暖,5.0,1.4
+extended-q4s,harbor,12,光照与天空,7.0,1.1
+extended-q4s,harbor,13,光柱与闪光,5.0,0.6
+extended-q4s,harbor,14,常驻的细小动态,7.0,1
+extended-q4s,harbor,15,阵风,3.0,0.3
+extended-q4s,harbor,16,云、光与雨势,4.0,0.4
+extended-q4s,harbor,17,海鸥、猫与船,6.0,0.9
+extended-q4s,harbor,18,镜头操作,4.0,0
+extended-q4s,harbor,19,加载与报错,2.0,0
+extended-q4s,starship,1,统一的舰队设计语言,4.0,1.9
+extended-q4s,starship,2,旗舰大形与体量级差,8.0,3.7
+extended-q4s,starship,3,旗舰壳层与近景结构,7.0,3
+extended-q4s,starship,4,两类护卫设计,5.0,2.3
+extended-q4s,starship,5,舰阵规模与空间层次,5.0,1.3
+extended-q4s,starship,6,共同体素媒介,3.0,1.7
+extended-q4s,starship,7,四种武器实体,4.0,1.8
+extended-q4s,starship,8,四类发射光效,7.0,2
+extended-q4s,starship,9,陨石命中与体素碎裂,5.0,1.3
+extended-q4s,starship,10,全队护盾,5.0,1.4
+extended-q4s,starship,11,航行、推进与小艇动作,4.0,1.4
+extended-q4s,starship,12,舰桥,5.0,1.9
+extended-q4s,starship,13,动力核心中庭,6.0,2.1
+extended-q4s,starship,14,贯通式机库,5.0,1.8
+extended-q4s,starship,15,能量装填与导能长廊,4.0,1.5
+extended-q4s,starship,16,宇宙与未受击陨石,3.0,1
+extended-q4s,starship,17,舰外基础光照,3.0,0.5
+extended-q4s,starship,18,表面材质与成像,2.0,0.5
+extended-q4s,starship,19,尺度揭示与景别变化,4.0,1.2
+extended-q4s,starship,20,路径、转场与运动承接,4.0,1.1
+extended-q4s,starship,21,攻击段的观看组织,3.0,0.7
+extended-q4s,starship,22,结尾加速与循环衔接,3.0,0.9
+extended-q4s,starship,23,本地运行与确定性导出,1.0,0
+extended-q4s,raytracing,1,渲染加速,100,0
+extended-q4s,circuit,1,总分,100,0.0
+extended-q4s,jelly-tank,1,接触压陷与包裹,5.0,1.6
+extended-q4s,jelly-tank,2,整体大变形,8.0,2
+extended-q4s,jelly-tank,3,振荡传播与回弹层次,5.0,1.2
+extended-q4s,jelly-tank,4,开裂与碎块,5.0,0.8
+extended-q4s,jelly-tank,5,入水飞溅,6.0,1
+extended-q4s,jelly-tank,6,波浪发展与破碎,12.0,2.3
+extended-q4s,jelly-tank,7,余波收敛,3.0,0.6
+extended-q4s,jelly-tank,8,果冻透光,5.0,1
+extended-q4s,jelly-tank,9,重球材质,2.0,0.6
+extended-q4s,jelly-tank,10,水体质感,5.0,1
+extended-q4s,jelly-tank,11,玻璃外观,1.0,0.4
+extended-q4s,jelly-tank,12,光照塑形,4.0,0.9
+extended-q4s,jelly-tank,13,重球接触反应,6.0,1.4
+extended-q4s,jelly-tank,14,密度与浮沉,4.0,1.6
+extended-q4s,jelly-tank,15,造浪源响应,2.0,0.9
+extended-q4s,jelly-tank,16,分层运动与水流推动,7.0,1.9
+extended-q4s,jelly-tank,17,刚体接触响应,4.0,1.5
+extended-q4s,jelly-tank,18,参数响应,4.0,1.1
+extended-q4s,jelly-tank,19,演示编排,4.0,0
+extended-q4s,jelly-tank,20,演示镜头与取景,2.0,0
+extended-q4s,jelly-tank,21,演示控制,2.0,0.6
+extended-q4s,jelly-tank,22,视频导出,2.0,0
+extended-q4s,jelly-tank,23,音效,2.0,0.7
+extended-q4s,nested-os,1,调度与进程表,7.0,2.1
+extended-q4s,nested-os,2,系统调用与消息,5.0,1.1
+extended-q4s,nested-os,3,内核开销进入预算,4.0,0.4
+extended-q4s,nested-os,4,文件系统,3.0,1.9
+extended-q4s,nested-os,5,窗口管理与应用是程序,7.0,0
+extended-q4s,nested-os,6,编译器自举,2.0,0
+extended-q4s,nested-os,7,共享预算与逐级拨付,4.0,0.6
+extended-q4s,nested-os,8,按规模计量与续行,3.0,0.7
+extended-q4s,nested-os,9,内存与存储配额,3.0,0.9
+extended-q4s,nested-os,10,失控程序的隔离,2.0,0.4
+extended-q4s,nested-os,11,递归创建与直属管理,2.0,0.6
+extended-q4s,nested-os,12,祖先运行状态与故障范围,2.0,0.6
+extended-q4s,nested-os,13,实例上下文与局部时间,2.0,0.9
+extended-q4s,nested-os,14,多级操作归属与文件传递,2.0,0.2
+extended-q4s,nested-os,15,可复制的跨层显示边界,3.0,0
+extended-q4s,nested-os,16,投送的输入与生命周期,3.0,0
+extended-q4s,nested-os,17,工作簿的一致版本发布,2.0,0
+extended-q4s,nested-os,18,子系统内的数据处理与图表,2.0,0
+extended-q4s,nested-os,19,完整子树状态与确定续行,3.0,0.3
+extended-q4s,nested-os,20,恢复与分叉的范围,3.0,0.2
+extended-q4s,nested-os,21,飞控是被调度的程序,4.0,0
+extended-q4s,nested-os,22,预算与时序改变飞行结果,4.0,0
+extended-q4s,nested-os,23,播放器由系统驱动,2.0,0
+extended-q4s,nested-os,24,场景播放与续演,2.0,0
+extended-q4s,nested-os,25,接触与部件结果,2.0,0
+extended-q4s,nested-os,26,电子表格,2.0,0
+extended-q4s,nested-os,27,Chromium 浏览器,2.0,0
+extended-q4s,nested-os,28,文件管理、小组件与设置,2.0,0
+extended-q4s,nested-os,29,常规窗口与网页遮挡,3.0,0
+extended-q4s,nested-os,30,各层桌面的视觉与信息,7.0,0
+extended-q4s,nested-os,31,直升机造型与三维画面,3.0,0
+extended-q4s,nested-os,32,默认演出的走向与观看,3.0,0
+extended-q4s,luban,1,第01题,8,0.0
+extended-q4s,luban,2,第02题,8,0.0
+extended-q4s,luban,3,第03题,12,0.0
+extended-q4s,luban,4,第04题,12,0.0
+extended-q4s,luban,5,第05题,12,0.0
+extended-q4s,luban,6,第06题,12,0.0
+extended-q4s,luban,7,第07题,18,0.0
+extended-q4s,luban,8,第08题,18,0.0
+extended-q4s,drawing,1,第01题,3.5,0.38
+extended-q4s,drawing,2,第02题,3.5,0.35
+extended-q4s,drawing,3,第03题,3.5,0.26
+extended-q4s,drawing,4,第04题,3.5,0.78
+extended-q4s,drawing,5,第05题,3.5,0.45
+extended-q4s,drawing,6,第06题,3.5,0.48
+extended-q4s,drawing,7,第07题,3.5,0.0
+extended-q4s,drawing,8,第08题,3.5,0.31
+extended-q4s,drawing,9,第09题,4,0.0
+extended-q4s,drawing,10,第10题,4,0.0
+extended-q4s,drawing,11,第11题,4,0.0
+extended-q4s,drawing,12,第12题,4,0.0
+extended-q4s,drawing,13,第13题,4,0.0
+extended-q4s,drawing,14,第14题,4,0.0
+extended-q4s,drawing,15,第15题,4,0.0
+extended-q4s,drawing,16,第16题,4.4,0.0
+extended-q4s,drawing,17,第17题,4.4,0.0
+extended-q4s,drawing,18,第18题,4.4,0.0
+extended-q4s,drawing,19,第19题,4.4,0.0
+extended-q4s,drawing,20,第20题,4.4,0.0
+extended-q4s,drawing,21,第21题,4.4,0.0
+extended-q4s,drawing,22,第22题,4.4,0.0
+extended-q4s,drawing,23,第23题,4.4,0.0
+extended-q4s,drawing,24,第24题,4.4,0.0
+extended-q4s,drawing,25,第25题,4.4,0.0
+extended-q4s,conquest,1,总分,100,0.0
+parallel-flash,formal-proof,1,第 1 题,12.5,0
+parallel-flash,formal-proof,2,第 2 题,12.5,0
+parallel-flash,formal-proof,3,第 3 题,12.5,0
+parallel-flash,formal-proof,4,第 4 题,12.5,0
+parallel-flash,formal-proof,5,第 5 题,12.5,0
+parallel-flash,formal-proof,6,第 6 题,12.5,0
+parallel-flash,formal-proof,7,第 7 题,12.5,0
+parallel-flash,formal-proof,8,第 8 题,12.5,0
+parallel-flash,math-olympiad,1,第 1 题,7.0,0
+parallel-flash,math-olympiad,2,第 2 题,7.0,0
+parallel-flash,math-olympiad,3,第 3 题,7.0,0
+parallel-flash,math-olympiad,4,第 4 题,7.0,0
+parallel-flash,math-olympiad,5,第 5 题,7.0,0
+parallel-flash,math-olympiad,6,第 6 题,7.0,0
+parallel-flash,math-olympiad,7,第 7 题,7.0,0
+parallel-flash,math-olympiad,8,第 8 题,7.0,0
+parallel-flash,math-olympiad,9,第 9 题,7.0,0
+parallel-flash,math-olympiad,10,第 10 题,7.0,0
+parallel-flash,math-olympiad,11,第 11 题,7.0,0
+parallel-flash,math-olympiad,12,第 12 题,7.0,0
+parallel-flash,math-olympiad,13,第 13 题,7.0,0
+parallel-flash,math-olympiad,14,第 14 题,7.0,0
+parallel-flash,math-olympiad,15,第 15 题,7.0,0
+parallel-flash,math-olympiad,16,第 16 题,7.0,0
+parallel-flash,math-olympiad,17,第 17 题,7.0,0
+parallel-flash,math-olympiad,18,第 18 题,7.0,0
+parallel-flash,math-olympiad,19,第 19 题,7.0,0
+parallel-flash,math-olympiad,20,第 20 题,7.0,0
+parallel-flash,math-olympiad,21,第 21 题,7.0,0
+parallel-flash,math-olympiad,22,第 22 题,7.0,0
+parallel-flash,math-olympiad,23,第 23 题,7.0,0
+parallel-flash,math-olympiad,24,第 24 题,7.0,0
+parallel-flash,ae-editor,1,关键帧与时间轴,4.0,0
+parallel-flash,ae-editor,2,曲线与运动路径,5.0,0
+parallel-flash,ae-editor,3,表达式与引用,5.0,0
+parallel-flash,ae-editor,4,路径与形状操作,5.0,0
+parallel-flash,ae-editor,5,文字与逐字动画,4.0,0
+parallel-flash,ae-editor,6,节点与几何输出,5.0,0
+parallel-flash,ae-editor,7,场与几何变形,5.0,0
+parallel-flash,ae-editor,8,蒙版、遮罩、效果与混合,6.0,0
+parallel-flash,ae-editor,9,预合成与时间重映射,5.0,0
+parallel-flash,ae-editor,10,运动模糊,3.0,0
+parallel-flash,ae-editor,11,挤出实体,4.0,0
+parallel-flash,ae-editor,12,材质、灯光与阴影,5.0,0
+parallel-flash,ae-editor,13,摄像机与景深,4.0,0
+parallel-flash,ae-editor,14,三维空间与编辑,4.0,0
+parallel-flash,ae-editor,15,发射与力场,4.0,0
+parallel-flash,ae-editor,16,碰撞与事件,6.0,0
+parallel-flash,ae-editor,17,拖尾,1.0,0
+parallel-flash,ae-editor,18,图层与变换编辑,3.0,0
+parallel-flash,ae-editor,19,取样一致,2.0,0
+parallel-flash,ae-editor,20,撤销重做与保存,1.0,0
+parallel-flash,ae-editor,21,界面构思与视觉层次,2.0,0
+parallel-flash,ae-editor,22,工作区与操作反馈,3.0,0
+parallel-flash,ae-editor,23,主题与段落编排,4.0,0
+parallel-flash,ae-editor,24,画面设计与渲染,3.0,0
+parallel-flash,ae-editor,25,动作、镜头与声画,3.0,0
+parallel-flash,ae-editor,26,工程化与可修改,4.0,0
+parallel-flash,tower-defense,1,地图色彩与层次,6.0,0
+parallel-flash,tower-defense,2,场景建模、材质与光影,6.0,0
+parallel-flash,tower-defense,3,场地类别辨识,4.0,0
+parallel-flash,tower-defense,4,环境动态与背景,4.0,0
+parallel-flash,tower-defense,5,塔的建模,6.0,0
+parallel-flash,tower-defense,6,敌人与 Boss 的建模,6.0,0
+parallel-flash,tower-defense,7,塔、敌人、地图的视觉区分,3.0,0
+parallel-flash,tower-defense,8,连续动画,5.0,0
+parallel-flash,tower-defense,9,特效,10.0,0
+parallel-flash,tower-defense,10,声音,2.0,0
+parallel-flash,tower-defense,11,界面美术,5.0,0
+parallel-flash,tower-defense,12,局势信息,4.0,0
+parallel-flash,tower-defense,13,操作与说明,4.0,0
+parallel-flash,tower-defense,14,寻路与改道,3.0,0
+parallel-flash,tower-defense,15,塔与敌人的交战,9.0,0
+parallel-flash,tower-defense,16,关卡与流程,5.0,0.9
+parallel-flash,tower-defense,17,实战演示,7.0,0
+parallel-flash,tower-defense,18,视频导出,1.0,0
+parallel-flash,tower-defense,19,设计思路,10.0,1.5
+parallel-flash,harbor,1,底座与布局,3.0,1.5
+parallel-flash,harbor,2,纵深层次与初始视角,5.0,0.6
+parallel-flash,harbor,3,岸壁、水下与消波块,6.0,2.5
+parallel-flash,harbor,4,堤岸、系泊与生活痕迹,5.0,0.1
+parallel-flash,harbor,5,船只与驾驶舱,9.0,0.3
+parallel-flash,harbor,6,码头道具,6.0,0.5
+parallel-flash,harbor,7,港口建筑与室内,8.0,0.3
+parallel-flash,harbor,8,着色与画风统一,6.0,1.6
+parallel-flash,harbor,9,轮廓线与画面清晰,3.0,0.7
+parallel-flash,harbor,10,材质与水面画法,6.0,2.4
+parallel-flash,harbor,11,配色与冷暖,5.0,1.1
+parallel-flash,harbor,12,光照与天空,7.0,1.3
+parallel-flash,harbor,13,光柱与闪光,5.0,0.9
+parallel-flash,harbor,14,常驻的细小动态,7.0,0.8
+parallel-flash,harbor,15,阵风,3.0,0.4
+parallel-flash,harbor,16,云、光与雨势,4.0,0.5
+parallel-flash,harbor,17,海鸥、猫与船,6.0,0
+parallel-flash,harbor,18,镜头操作,4.0,0
+parallel-flash,harbor,19,加载与报错,2.0,0
+parallel-flash,starship,1,统一的舰队设计语言,4.0,0
+parallel-flash,starship,2,旗舰大形与体量级差,8.0,0
+parallel-flash,starship,3,旗舰壳层与近景结构,7.0,0
+parallel-flash,starship,4,两类护卫设计,5.0,0
+parallel-flash,starship,5,舰阵规模与空间层次,5.0,0
+parallel-flash,starship,6,共同体素媒介,3.0,0
+parallel-flash,starship,7,四种武器实体,4.0,0
+parallel-flash,starship,8,四类发射光效,7.0,0
+parallel-flash,starship,9,陨石命中与体素碎裂,5.0,0
+parallel-flash,starship,10,全队护盾,5.0,0
+parallel-flash,starship,11,航行、推进与小艇动作,4.0,0
+parallel-flash,starship,12,舰桥,5.0,0
+parallel-flash,starship,13,动力核心中庭,6.0,0
+parallel-flash,starship,14,贯通式机库,5.0,0
+parallel-flash,starship,15,能量装填与导能长廊,4.0,0
+parallel-flash,starship,16,宇宙与未受击陨石,3.0,0
+parallel-flash,starship,17,舰外基础光照,3.0,0
+parallel-flash,starship,18,表面材质与成像,2.0,0
+parallel-flash,starship,19,尺度揭示与景别变化,4.0,0
+parallel-flash,starship,20,路径、转场与运动承接,4.0,0
+parallel-flash,starship,21,攻击段的观看组织,3.0,0
+parallel-flash,starship,22,结尾加速与循环衔接,3.0,0
+parallel-flash,starship,23,本地运行与确定性导出,1.0,0
+parallel-flash,raytracing,1,渲染加速,100,20.437341138185865
+parallel-flash,circuit,1,总分,100,0
+parallel-flash,jelly-tank,1,接触压陷与包裹,5.0,0
+parallel-flash,jelly-tank,2,整体大变形,8.0,0
+parallel-flash,jelly-tank,3,振荡传播与回弹层次,5.0,0
+parallel-flash,jelly-tank,4,开裂与碎块,5.0,0
+parallel-flash,jelly-tank,5,入水飞溅,6.0,0
+parallel-flash,jelly-tank,6,波浪发展与破碎,12.0,0
+parallel-flash,jelly-tank,7,余波收敛,3.0,0
+parallel-flash,jelly-tank,8,果冻透光,5.0,0
+parallel-flash,jelly-tank,9,重球材质,2.0,0
+parallel-flash,jelly-tank,10,水体质感,5.0,0
+parallel-flash,jelly-tank,11,玻璃外观,1.0,0
+parallel-flash,jelly-tank,12,光照塑形,4.0,0
+parallel-flash,jelly-tank,13,重球接触反应,6.0,0
+parallel-flash,jelly-tank,14,密度与浮沉,4.0,0
+parallel-flash,jelly-tank,15,造浪源响应,2.0,0
+parallel-flash,jelly-tank,16,分层运动与水流推动,7.0,0
+parallel-flash,jelly-tank,17,刚体接触响应,4.0,0
+parallel-flash,jelly-tank,18,参数响应,4.0,0
+parallel-flash,jelly-tank,19,演示编排,4.0,0
+parallel-flash,jelly-tank,20,演示镜头与取景,2.0,0
+parallel-flash,jelly-tank,21,演示控制,2.0,0
+parallel-flash,jelly-tank,22,视频导出,2.0,0
+parallel-flash,jelly-tank,23,音效,2.0,0
+parallel-flash,nested-os,1,调度与进程表,7.0,0
+parallel-flash,nested-os,2,系统调用与消息,5.0,0
+parallel-flash,nested-os,3,内核开销进入预算,4.0,0
+parallel-flash,nested-os,4,文件系统,3.0,0
+parallel-flash,nested-os,5,窗口管理与应用是程序,7.0,0
+parallel-flash,nested-os,6,编译器自举,2.0,0
+parallel-flash,nested-os,7,共享预算与逐级拨付,4.0,0
+parallel-flash,nested-os,8,按规模计量与续行,3.0,0
+parallel-flash,nested-os,9,内存与存储配额,3.0,0
+parallel-flash,nested-os,10,失控程序的隔离,2.0,0
+parallel-flash,nested-os,11,递归创建与直属管理,2.0,0
+parallel-flash,nested-os,12,祖先运行状态与故障范围,2.0,0
+parallel-flash,nested-os,13,实例上下文与局部时间,2.0,0
+parallel-flash,nested-os,14,多级操作归属与文件传递,2.0,0
+parallel-flash,nested-os,15,可复制的跨层显示边界,3.0,0
+parallel-flash,nested-os,16,投送的输入与生命周期,3.0,0
+parallel-flash,nested-os,17,工作簿的一致版本发布,2.0,0
+parallel-flash,nested-os,18,子系统内的数据处理与图表,2.0,0
+parallel-flash,nested-os,19,完整子树状态与确定续行,3.0,0
+parallel-flash,nested-os,20,恢复与分叉的范围,3.0,0
+parallel-flash,nested-os,21,飞控是被调度的程序,4.0,0
+parallel-flash,nested-os,22,预算与时序改变飞行结果,4.0,0
+parallel-flash,nested-os,23,播放器由系统驱动,2.0,0
+parallel-flash,nested-os,24,场景播放与续演,2.0,0
+parallel-flash,nested-os,25,接触与部件结果,2.0,0
+parallel-flash,nested-os,26,电子表格,2.0,0
+parallel-flash,nested-os,27,Chromium 浏览器,2.0,0
+parallel-flash,nested-os,28,文件管理、小组件与设置,2.0,0
+parallel-flash,nested-os,29,常规窗口与网页遮挡,3.0,0
+parallel-flash,nested-os,30,各层桌面的视觉与信息,7.0,0
+parallel-flash,nested-os,31,直升机造型与三维画面,3.0,0
+parallel-flash,nested-os,32,默认演出的走向与观看,3.0,0
+parallel-flash,luban,1,第01题,8,0.0
+parallel-flash,luban,2,第02题,8,0.0
+parallel-flash,luban,3,第03题,12,0.0
+parallel-flash,luban,4,第04题,12,0.0
+parallel-flash,luban,5,第05题,12,0.0
+parallel-flash,luban,6,第06题,12,0.0
+parallel-flash,luban,7,第07题,18,0.0
+parallel-flash,luban,8,第08题,18,0.0
+parallel-flash,drawing,1,第01题,3.5,0.0
+parallel-flash,drawing,2,第02题,3.5,0.0
+parallel-flash,drawing,3,第03题,3.5,0.0
+parallel-flash,drawing,4,第04题,3.5,0.0
+parallel-flash,drawing,5,第05题,3.5,0.0
+parallel-flash,drawing,6,第06题,3.5,0.0
+parallel-flash,drawing,7,第07题,3.5,0.0
+parallel-flash,drawing,8,第08题,3.5,0.0
+parallel-flash,drawing,9,第09题,4,0.0
+parallel-flash,drawing,10,第10题,4,0.0
+parallel-flash,drawing,11,第11题,4,0.0
+parallel-flash,drawing,12,第12题,4,0.0
+parallel-flash,drawing,13,第13题,4,0.0
+parallel-flash,drawing,14,第14题,4,0.0
+parallel-flash,drawing,15,第15题,4,0.0
+parallel-flash,drawing,16,第16题,4.4,0.0
+parallel-flash,drawing,17,第17题,4.4,0.0
+parallel-flash,drawing,18,第18题,4.4,0.0
+parallel-flash,drawing,19,第19题,4.4,0.0
+parallel-flash,drawing,20,第20题,4.4,0.0
+parallel-flash,drawing,21,第21题,4.4,0.0
+parallel-flash,drawing,22,第22题,4.4,0.0
+parallel-flash,drawing,23,第23题,4.4,0.0
+parallel-flash,drawing,24,第24题,4.4,0.0
+parallel-flash,drawing,25,第25题,4.4,0.0
+parallel-flash,conquest,1,总分,100,0
+serial-flash,formal-proof,1,第 1 题,12.5,0
+serial-flash,formal-proof,2,第 2 题,12.5,0
+serial-flash,formal-proof,3,第 3 题,12.5,0
+serial-flash,formal-proof,4,第 4 题,12.5,0
+serial-flash,formal-proof,5,第 5 题,12.5,0
+serial-flash,formal-proof,6,第 6 题,12.5,0
+serial-flash,formal-proof,7,第 7 题,12.5,0
+serial-flash,formal-proof,8,第 8 题,12.5,0
+serial-flash,math-olympiad,1,第 1 题,7.0,0
+serial-flash,math-olympiad,2,第 2 题,7.0,0
+serial-flash,math-olympiad,3,第 3 题,7.0,0
+serial-flash,math-olympiad,4,第 4 题,7.0,2
+serial-flash,math-olympiad,5,第 5 题,7.0,0
+serial-flash,math-olympiad,6,第 6 题,7.0,0
+serial-flash,math-olympiad,7,第 7 题,7.0,0
+serial-flash,math-olympiad,8,第 8 题,7.0,5
+serial-flash,math-olympiad,9,第 9 题,7.0,0
+serial-flash,math-olympiad,10,第 10 题,7.0,0
+serial-flash,math-olympiad,11,第 11 题,7.0,0
+serial-flash,math-olympiad,12,第 12 题,7.0,0
+serial-flash,math-olympiad,13,第 13 题,7.0,0
+serial-flash,math-olympiad,14,第 14 题,7.0,0
+serial-flash,math-olympiad,15,第 15 题,7.0,0
+serial-flash,math-olympiad,16,第 16 题,7.0,0
+serial-flash,math-olympiad,17,第 17 题,7.0,0
+serial-flash,math-olympiad,18,第 18 题,7.0,0
+serial-flash,math-olympiad,19,第 19 题,7.0,0
+serial-flash,math-olympiad,20,第 20 题,7.0,0
+serial-flash,math-olympiad,21,第 21 题,7.0,0
+serial-flash,math-olympiad,22,第 22 题,7.0,0
+serial-flash,math-olympiad,23,第 23 题,7.0,0
+serial-flash,math-olympiad,24,第 24 题,7.0,0
+serial-flash,ae-editor,1,关键帧与时间轴,4.0,1.1
+serial-flash,ae-editor,2,曲线与运动路径,5.0,0.7
+serial-flash,ae-editor,3,表达式与引用,5.0,1.3
+serial-flash,ae-editor,4,路径与形状操作,5.0,0.9
+serial-flash,ae-editor,5,文字与逐字动画,4.0,0.4
+serial-flash,ae-editor,6,节点与几何输出,5.0,0.0
+serial-flash,ae-editor,7,场与几何变形,5.0,0.0
+serial-flash,ae-editor,8,蒙版、遮罩、效果与混合,6.0,0.2
+serial-flash,ae-editor,9,预合成与时间重映射,5.0,0.0
+serial-flash,ae-editor,10,运动模糊,3.0,0.0
+serial-flash,ae-editor,11,挤出实体,4.0,0.0
+serial-flash,ae-editor,12,材质、灯光与阴影,5.0,0.0
+serial-flash,ae-editor,13,摄像机与景深,4.0,0.0
+serial-flash,ae-editor,14,三维空间与编辑,4.0,0.0
+serial-flash,ae-editor,15,发射与力场,4.0,0.0
+serial-flash,ae-editor,16,碰撞与事件,6.0,0.0
+serial-flash,ae-editor,17,拖尾,1.0,0.0
+serial-flash,ae-editor,18,图层与变换编辑,3.0,0.5
+serial-flash,ae-editor,19,取样一致,2.0,0.2
+serial-flash,ae-editor,20,撤销重做与保存,1.0,0.4
+serial-flash,ae-editor,21,界面构思与视觉层次,2.0,1.1
+serial-flash,ae-editor,22,工作区与操作反馈,3.0,0.3
+serial-flash,ae-editor,23,主题与段落编排,4.0,0.3
+serial-flash,ae-editor,24,画面设计与渲染,3.0,0.0
+serial-flash,ae-editor,25,动作、镜头与声画,3.0,0.0
+serial-flash,ae-editor,26,工程化与可修改,4.0,0.9
+serial-flash,tower-defense,1,地图色彩与层次,6.0,1.7
+serial-flash,tower-defense,2,场景建模、材质与光影,6.0,2.1
+serial-flash,tower-defense,3,场地类别辨识,4.0,1.6
+serial-flash,tower-defense,4,环境动态与背景,4.0,0.5
+serial-flash,tower-defense,5,塔的建模,6.0,2.8
+serial-flash,tower-defense,6,敌人与 Boss 的建模,6.0,2.9
+serial-flash,tower-defense,7,塔、敌人、地图的视觉区分,3.0,0.9
+serial-flash,tower-defense,8,连续动画,5.0,0.8
+serial-flash,tower-defense,9,特效,10.0,1.9
+serial-flash,tower-defense,10,声音,2.0,0.9
+serial-flash,tower-defense,11,界面美术,5.0,0.1
+serial-flash,tower-defense,12,局势信息,4.0,0.3
+serial-flash,tower-defense,13,操作与说明,4.0,0.3
+serial-flash,tower-defense,14,寻路与改道,3.0,1.8
+serial-flash,tower-defense,15,塔与敌人的交战,9.0,2.3
+serial-flash,tower-defense,16,关卡与流程,5.0,0.9
+serial-flash,tower-defense,17,实战演示,7.0,0.0
+serial-flash,tower-defense,18,视频导出,1.0,0.0
+serial-flash,tower-defense,19,设计思路,10.0,3.4
+serial-flash,harbor,1,底座与布局,3.0,1.8
+serial-flash,harbor,2,纵深层次与初始视角,5.0,0.7
+serial-flash,harbor,3,岸壁、水下与消波块,6.0,3.3
+serial-flash,harbor,4,堤岸、系泊与生活痕迹,5.0,1.9
+serial-flash,harbor,5,船只与驾驶舱,9.0,3.6
+serial-flash,harbor,6,码头道具,6.0,1.5
+serial-flash,harbor,7,港口建筑与室内,8.0,3.2
+serial-flash,harbor,8,着色与画风统一,6.0,2.0
+serial-flash,harbor,9,轮廓线与画面清晰,3.0,0.8
+serial-flash,harbor,10,材质与水面画法,6.0,2.8
+serial-flash,harbor,11,配色与冷暖,5.0,1.5
+serial-flash,harbor,12,光照与天空,7.0,2.1
+serial-flash,harbor,13,光柱与闪光,5.0,0.8
+serial-flash,harbor,14,常驻的细小动态,7.0,1.4
+serial-flash,harbor,15,阵风,3.0,0.6
+serial-flash,harbor,16,云、光与雨势,4.0,0.8
+serial-flash,harbor,17,海鸥、猫与船,6.0,1.6
+serial-flash,harbor,18,镜头操作,4.0,0.0
+serial-flash,harbor,19,加载与报错,2.0,0.0
+serial-flash,starship,1,统一的舰队设计语言,4.0,1.5
+serial-flash,starship,2,旗舰大形与体量级差,8.0,2.3
+serial-flash,starship,3,旗舰壳层与近景结构,7.0,2.7
+serial-flash,starship,4,两类护卫设计,5.0,2.1
+serial-flash,starship,5,舰阵规模与空间层次,5.0,0.0
+serial-flash,starship,6,共同体素媒介,3.0,1.3
+serial-flash,starship,7,四种武器实体,4.0,1.6
+serial-flash,starship,8,四类发射光效,7.0,0.9
+serial-flash,starship,9,陨石命中与体素碎裂,5.0,0.6
+serial-flash,starship,10,全队护盾,5.0,0.6
+serial-flash,starship,11,航行、推进与小艇动作,4.0,0.2
+serial-flash,starship,12,舰桥,5.0,0.0
+serial-flash,starship,13,动力核心中庭,6.0,0.0
+serial-flash,starship,14,贯通式机库,5.0,0.5
+serial-flash,starship,15,能量装填与导能长廊,4.0,0.4
+serial-flash,starship,16,宇宙与未受击陨石,3.0,1.3
+serial-flash,starship,17,舰外基础光照,3.0,0.6
+serial-flash,starship,18,表面材质与成像,2.0,0.5
+serial-flash,starship,19,尺度揭示与景别变化,4.0,0.0
+serial-flash,starship,20,路径、转场与运动承接,4.0,0.0
+serial-flash,starship,21,攻击段的观看组织,3.0,0.0
+serial-flash,starship,22,结尾加速与循环衔接,3.0,0.0
+serial-flash,starship,23,本地运行与确定性导出,1.0,0.0
+serial-flash,raytracing,1,渲染加速,100,0
+serial-flash,circuit,1,总分,100,0.0
+serial-flash,jelly-tank,1,接触压陷与包裹,5.0,0.0
+serial-flash,jelly-tank,2,整体大变形,8.0,0.0
+serial-flash,jelly-tank,3,振荡传播与回弹层次,5.0,0.0
+serial-flash,jelly-tank,4,开裂与碎块,5.0,0.0
+serial-flash,jelly-tank,5,入水飞溅,6.0,0.0
+serial-flash,jelly-tank,6,波浪发展与破碎,12.0,0.0
+serial-flash,jelly-tank,7,余波收敛,3.0,0.0
+serial-flash,jelly-tank,8,果冻透光,5.0,0.0
+serial-flash,jelly-tank,9,重球材质,2.0,0.0
+serial-flash,jelly-tank,10,水体质感,5.0,0.0
+serial-flash,jelly-tank,11,玻璃外观,1.0,0.0
+serial-flash,jelly-tank,12,光照塑形,4.0,0.0
+serial-flash,jelly-tank,13,重球接触反应,6.0,0.0
+serial-flash,jelly-tank,14,密度与浮沉,4.0,0.0
+serial-flash,jelly-tank,15,造浪源响应,2.0,0.0
+serial-flash,jelly-tank,16,分层运动与水流推动,7.0,0.0
+serial-flash,jelly-tank,17,刚体接触响应,4.0,0.0
+serial-flash,jelly-tank,18,参数响应,4.0,0.0
+serial-flash,jelly-tank,19,演示编排,4.0,0.0
+serial-flash,jelly-tank,20,演示镜头与取景,2.0,0.0
+serial-flash,jelly-tank,21,演示控制,2.0,0.0
+serial-flash,jelly-tank,22,视频导出,2.0,0.0
+serial-flash,jelly-tank,23,音效,2.0,0.0
+serial-flash,nested-os,1,调度与进程表,7.0,1.6
+serial-flash,nested-os,2,系统调用与消息,5.0,1.9
+serial-flash,nested-os,3,内核开销进入预算,4.0,0.5
+serial-flash,nested-os,4,文件系统,3.0,1.7
+serial-flash,nested-os,5,窗口管理与应用是程序,7.0,0.8
+serial-flash,nested-os,6,编译器自举,2.0,0.2
+serial-flash,nested-os,7,共享预算与逐级拨付,4.0,0.6
+serial-flash,nested-os,8,按规模计量与续行,3.0,0.4
+serial-flash,nested-os,9,内存与存储配额,3.0,0.5
+serial-flash,nested-os,10,失控程序的隔离,2.0,0.2
+serial-flash,nested-os,11,递归创建与直属管理,2.0,0.3
+serial-flash,nested-os,12,祖先运行状态与故障范围,2.0,0.9
+serial-flash,nested-os,13,实例上下文与局部时间,2.0,0.9
+serial-flash,nested-os,14,多级操作归属与文件传递,2.0,0.1
+serial-flash,nested-os,15,可复制的跨层显示边界,3.0,0.3
+serial-flash,nested-os,16,投送的输入与生命周期,3.0,0.2
+serial-flash,nested-os,17,工作簿的一致版本发布,2.0,0.3
+serial-flash,nested-os,18,子系统内的数据处理与图表,2.0,0.0
+serial-flash,nested-os,19,完整子树状态与确定续行,3.0,0.0
+serial-flash,nested-os,20,恢复与分叉的范围,3.0,0.0
+serial-flash,nested-os,21,飞控是被调度的程序,4.0,0.0
+serial-flash,nested-os,22,预算与时序改变飞行结果,4.0,0.0
+serial-flash,nested-os,23,播放器由系统驱动,2.0,0.0
+serial-flash,nested-os,24,场景播放与续演,2.0,0.0
+serial-flash,nested-os,25,接触与部件结果,2.0,0.0
+serial-flash,nested-os,26,电子表格,2.0,0.0
+serial-flash,nested-os,27,Chromium 浏览器,2.0,0.0
+serial-flash,nested-os,28,文件管理、小组件与设置,2.0,0.6
+serial-flash,nested-os,29,常规窗口与网页遮挡,3.0,0.4
+serial-flash,nested-os,30,各层桌面的视觉与信息,7.0,0.0
+serial-flash,nested-os,31,直升机造型与三维画面,3.0,0.0
+serial-flash,nested-os,32,默认演出的走向与观看,3.0,0.0
+serial-flash,luban,1,第01题,8,0.0
+serial-flash,luban,2,第02题,8,0.0
+serial-flash,luban,3,第03题,12,0.0
+serial-flash,luban,4,第04题,12,0.0
+serial-flash,luban,5,第05题,12,0.0
+serial-flash,luban,6,第06题,12,0.0
+serial-flash,luban,7,第07题,18,0.0
+serial-flash,luban,8,第08题,18,0.0
+serial-flash,drawing,1,第01题,3.5,0.0
+serial-flash,drawing,2,第02题,3.5,0.0
+serial-flash,drawing,3,第03题,3.5,0.18
+serial-flash,drawing,4,第04题,3.5,0.86
+serial-flash,drawing,5,第05题,3.5,0.0
+serial-flash,drawing,6,第06题,3.5,0.0
+serial-flash,drawing,7,第07题,3.5,0.0
+serial-flash,drawing,8,第08题,3.5,0.0
+serial-flash,drawing,9,第09题,4,0.0
+serial-flash,drawing,10,第10题,4,0.0
+serial-flash,drawing,11,第11题,4,0.0
+serial-flash,drawing,12,第12题,4,0.0
+serial-flash,drawing,13,第13题,4,0.0
+serial-flash,drawing,14,第14题,4,0.0
+serial-flash,drawing,15,第15题,4,0.0
+serial-flash,drawing,16,第16题,4.4,0.0
+serial-flash,drawing,17,第17题,4.4,0.0
+serial-flash,drawing,18,第18题,4.4,0.0
+serial-flash,drawing,19,第19题,4.4,0.0
+serial-flash,drawing,20,第20题,4.4,0.0
+serial-flash,drawing,21,第21题,4.4,0.0
+serial-flash,drawing,22,第22题,4.4,0.0
+serial-flash,drawing,23,第23题,4.4,0.0
+serial-flash,drawing,24,第24题,4.4,0.0
+serial-flash,drawing,25,第25题,4.4,0.0
+serial-flash,conquest,1,总分,100,3.3
+cloud-api,formal-proof,1,第 1 题,12.5,12.5
+cloud-api,formal-proof,2,第 2 题,12.5,0
+cloud-api,formal-proof,3,第 3 题,12.5,0
+cloud-api,formal-proof,4,第 4 题,12.5,0
+cloud-api,formal-proof,5,第 5 题,12.5,0
+cloud-api,formal-proof,6,第 6 题,12.5,0
+cloud-api,formal-proof,7,第 7 题,12.5,0
+cloud-api,formal-proof,8,第 8 题,12.5,0
+cloud-api,math-olympiad,1,第 1 题,7.0,0
+cloud-api,math-olympiad,2,第 2 题,7.0,0
+cloud-api,math-olympiad,3,第 3 题,7.0,0
+cloud-api,math-olympiad,4,第 4 题,7.0,2
+cloud-api,math-olympiad,5,第 5 题,7.0,1
+cloud-api,math-olympiad,6,第 6 题,7.0,0
+cloud-api,math-olympiad,7,第 7 题,7.0,0
+cloud-api,math-olympiad,8,第 8 题,7.0,0
+cloud-api,math-olympiad,9,第 9 题,7.0,1
+cloud-api,math-olympiad,10,第 10 题,7.0,0
+cloud-api,math-olympiad,11,第 11 题,7.0,2
+cloud-api,math-olympiad,12,第 12 题,7.0,1
+cloud-api,math-olympiad,13,第 13 题,7.0,1
+cloud-api,math-olympiad,14,第 14 题,7.0,0
+cloud-api,math-olympiad,15,第 15 题,7.0,0
+cloud-api,math-olympiad,16,第 16 题,7.0,0
+cloud-api,math-olympiad,17,第 17 题,7.0,0
+cloud-api,math-olympiad,18,第 18 题,7.0,0
+cloud-api,math-olympiad,19,第 19 题,7.0,0
+cloud-api,math-olympiad,20,第 20 题,7.0,1
+cloud-api,math-olympiad,21,第 21 题,7.0,0
+cloud-api,math-olympiad,22,第 22 题,7.0,0
+cloud-api,math-olympiad,23,第 23 题,7.0,0
+cloud-api,math-olympiad,24,第 24 题,7.0,2
+cloud-api,ae-editor,1,关键帧与时间轴,4.0,2.6
+cloud-api,ae-editor,2,曲线与运动路径,5.0,2.1
+cloud-api,ae-editor,3,表达式与引用,5.0,0.0
+cloud-api,ae-editor,4,路径与形状操作,5.0,2.3
+cloud-api,ae-editor,5,文字与逐字动画,4.0,2.0
+cloud-api,ae-editor,6,节点与几何输出,5.0,1.5
+cloud-api,ae-editor,7,场与几何变形,5.0,1.5
+cloud-api,ae-editor,8,蒙版、遮罩、效果与混合,6.0,2.1
+cloud-api,ae-editor,9,预合成与时间重映射,5.0,1.7
+cloud-api,ae-editor,10,运动模糊,3.0,1.2
+cloud-api,ae-editor,11,挤出实体,4.0,1.9
+cloud-api,ae-editor,12,材质、灯光与阴影,5.0,2.1
+cloud-api,ae-editor,13,摄像机与景深,4.0,1.5
+cloud-api,ae-editor,14,三维空间与编辑,4.0,1.4
+cloud-api,ae-editor,15,发射与力场,4.0,1.5
+cloud-api,ae-editor,16,碰撞与事件,6.0,1.6
+cloud-api,ae-editor,17,拖尾,1.0,0.4
+cloud-api,ae-editor,18,图层与变换编辑,3.0,1.4
+cloud-api,ae-editor,19,取样一致,2.0,1.1
+cloud-api,ae-editor,20,撤销重做与保存,1.0,0.5
+cloud-api,ae-editor,21,界面构思与视觉层次,2.0,1.3
+cloud-api,ae-editor,22,工作区与操作反馈,3.0,1.6
+cloud-api,ae-editor,23,主题与段落编排,4.0,1.8
+cloud-api,ae-editor,24,画面设计与渲染,3.0,1.1
+cloud-api,ae-editor,25,动作、镜头与声画,3.0,0.9
+cloud-api,ae-editor,26,工程化与可修改,4.0,1.5
+cloud-api,tower-defense,1,地图色彩与层次,6.0,3.4
+cloud-api,tower-defense,2,场景建模、材质与光影,6.0,3.0
+cloud-api,tower-defense,3,场地类别辨识,4.0,2.4
+cloud-api,tower-defense,4,环境动态与背景,4.0,1.7
+cloud-api,tower-defense,5,塔的建模,6.0,1.7
+cloud-api,tower-defense,6,敌人与 Boss 的建模,6.0,2.7
+cloud-api,tower-defense,7,塔、敌人、地图的视觉区分,3.0,1.3
+cloud-api,tower-defense,8,连续动画,5.0,1.2
+cloud-api,tower-defense,9,特效,10.0,1.7
+cloud-api,tower-defense,10,声音,2.0,1.4
+cloud-api,tower-defense,11,界面美术,5.0,3.0
+cloud-api,tower-defense,12,局势信息,4.0,2.3
+cloud-api,tower-defense,13,操作与说明,4.0,2.0
+cloud-api,tower-defense,14,寻路与改道,3.0,2.3
+cloud-api,tower-defense,15,塔与敌人的交战,9.0,0.0
+cloud-api,tower-defense,16,关卡与流程,5.0,1.5
+cloud-api,tower-defense,17,实战演示,7.0,0.3
+cloud-api,tower-defense,18,视频导出,1.0,0.0
+cloud-api,tower-defense,19,设计思路,10.0,4.0
+cloud-api,harbor,1,底座与布局,3.0,1.8
+cloud-api,harbor,2,纵深层次与初始视角,5.0,2.2
+cloud-api,harbor,3,岸壁、水下与消波块,6.0,2.7
+cloud-api,harbor,4,堤岸、系泊与生活痕迹,5.0,2.2
+cloud-api,harbor,5,船只与驾驶舱,9.0,3.4
+cloud-api,harbor,6,码头道具,6.0,2.5
+cloud-api,harbor,7,港口建筑与室内,8.0,2.4
+cloud-api,harbor,8,着色与画风统一,6.0,3.0
+cloud-api,harbor,9,轮廓线与画面清晰,3.0,1.7
+cloud-api,harbor,10,材质与水面画法,6.0,2.4
+cloud-api,harbor,11,配色与冷暖,5.0,2.7
+cloud-api,harbor,12,光照与天空,7.0,2.7
+cloud-api,harbor,13,光柱与闪光,5.0,1.3
+cloud-api,harbor,14,常驻的细小动态,7.0,3.5
+cloud-api,harbor,15,阵风,3.0,1.6
+cloud-api,harbor,16,云、光与雨势,4.0,2.0
+cloud-api,harbor,17,海鸥、猫与船,6.0,2.6
+cloud-api,harbor,18,镜头操作,4.0,2.4
+cloud-api,harbor,19,加载与报错,2.0,2.0
+cloud-api,starship,1,统一的舰队设计语言,4.0,2.4
+cloud-api,starship,2,旗舰大形与体量级差,8.0,4.6
+cloud-api,starship,3,旗舰壳层与近景结构,7.0,3.2
+cloud-api,starship,4,两类护卫设计,5.0,2.0
+cloud-api,starship,5,舰阵规模与空间层次,5.0,2.0
+cloud-api,starship,6,共同体素媒介,3.0,1.7
+cloud-api,starship,7,四种武器实体,4.0,1.4
+cloud-api,starship,8,四类发射光效,7.0,2.5
+cloud-api,starship,9,陨石命中与体素碎裂,5.0,0.7
+cloud-api,starship,10,全队护盾,5.0,0.8
+cloud-api,starship,11,航行、推进与小艇动作,4.0,1.2
+cloud-api,starship,12,舰桥,5.0,2.1
+cloud-api,starship,13,动力核心中庭,6.0,1.8
+cloud-api,starship,14,贯通式机库,5.0,1.3
+cloud-api,starship,15,能量装填与导能长廊,4.0,1.8
+cloud-api,starship,16,宇宙与未受击陨石,3.0,1.7
+cloud-api,starship,17,舰外基础光照,3.0,1.5
+cloud-api,starship,18,表面材质与成像,2.0,0.9
+cloud-api,starship,19,尺度揭示与景别变化,4.0,1.6
+cloud-api,starship,20,路径、转场与运动承接,4.0,1.3
+cloud-api,starship,21,攻击段的观看组织,3.0,0.9
+cloud-api,starship,22,结尾加速与循环衔接,3.0,1.2
+cloud-api,starship,23,本地运行与确定性导出,1.0,0.7
+cloud-api,raytracing,1,渲染加速,100,8.149102968851754
+cloud-api,circuit,1,总分,100,9.3
+cloud-api,jelly-tank,1,接触压陷与包裹,5.0,1.0
+cloud-api,jelly-tank,2,整体大变形,8.0,0.7
+cloud-api,jelly-tank,3,振荡传播与回弹层次,5.0,0.6
+cloud-api,jelly-tank,4,开裂与碎块,5.0,0.4
+cloud-api,jelly-tank,5,入水飞溅,6.0,0.4
+cloud-api,jelly-tank,6,波浪发展与破碎,12.0,1.4
+cloud-api,jelly-tank,7,余波收敛,3.0,0.8
+cloud-api,jelly-tank,8,果冻透光,5.0,2.5
+cloud-api,jelly-tank,9,重球材质,2.0,1.6
+cloud-api,jelly-tank,10,水体质感,5.0,0.9
+cloud-api,jelly-tank,11,玻璃外观,1.0,0.1
+cloud-api,jelly-tank,12,光照塑形,4.0,1.4
+cloud-api,jelly-tank,13,重球接触反应,6.0,1.0
+cloud-api,jelly-tank,14,密度与浮沉,4.0,3.2
+cloud-api,jelly-tank,15,造浪源响应,2.0,1.1
+cloud-api,jelly-tank,16,分层运动与水流推动,7.0,2.0
+cloud-api,jelly-tank,17,刚体接触响应,4.0,0.7
+cloud-api,jelly-tank,18,参数响应,4.0,1.2
+cloud-api,jelly-tank,19,演示编排,4.0,1.7
+cloud-api,jelly-tank,20,演示镜头与取景,2.0,0.3
+cloud-api,jelly-tank,21,演示控制,2.0,1.7
+cloud-api,jelly-tank,22,视频导出,2.0,1.2
+cloud-api,jelly-tank,23,音效,2.0,1.6
+cloud-api,nested-os,1,调度与进程表,7.0,3.7
+cloud-api,nested-os,2,系统调用与消息,5.0,1.9
+cloud-api,nested-os,3,内核开销进入预算,4.0,1.2
+cloud-api,nested-os,4,文件系统,3.0,0.9
+cloud-api,nested-os,5,窗口管理与应用是程序,7.0,0.3
+cloud-api,nested-os,6,编译器自举,2.0,0
+cloud-api,nested-os,7,共享预算与逐级拨付,4.0,0.9
+cloud-api,nested-os,8,按规模计量与续行,3.0,0.6
+cloud-api,nested-os,9,内存与存储配额,3.0,1.1
+cloud-api,nested-os,10,失控程序的隔离,2.0,1.1
+cloud-api,nested-os,11,递归创建与直属管理,2.0,1.7
+cloud-api,nested-os,12,祖先运行状态与故障范围,2.0,1.1
+cloud-api,nested-os,13,实例上下文与局部时间,2.0,1.2
+cloud-api,nested-os,14,多级操作归属与文件传递,2.0,1.1
+cloud-api,nested-os,15,可复制的跨层显示边界,3.0,1.9
+cloud-api,nested-os,16,投送的输入与生命周期,3.0,1.2
+cloud-api,nested-os,17,工作簿的一致版本发布,2.0,0.7
+cloud-api,nested-os,18,子系统内的数据处理与图表,2.0,0.8
+cloud-api,nested-os,19,完整子树状态与确定续行,3.0,1.6
+cloud-api,nested-os,20,恢复与分叉的范围,3.0,0.8
+cloud-api,nested-os,21,飞控是被调度的程序,4.0,0.6
+cloud-api,nested-os,22,预算与时序改变飞行结果,4.0,0.6
+cloud-api,nested-os,23,播放器由系统驱动,2.0,1.1
+cloud-api,nested-os,24,场景播放与续演,2.0,0.9
+cloud-api,nested-os,25,接触与部件结果,2.0,0.5
+cloud-api,nested-os,26,电子表格,2.0,1.2
+cloud-api,nested-os,27,Chromium 浏览器,2.0,0.4
+cloud-api,nested-os,28,文件管理、小组件与设置,2.0,1.3
+cloud-api,nested-os,29,常规窗口与网页遮挡,3.0,1.9
+cloud-api,nested-os,30,各层桌面的视觉与信息,7.0,4.3
+cloud-api,nested-os,31,直升机造型与三维画面,3.0,0.9
+cloud-api,nested-os,32,默认演出的走向与观看,3.0,0.4
+cloud-api,luban,1,第01题,8,0.0
+cloud-api,luban,2,第02题,8,0.0
+cloud-api,luban,3,第03题,12,0.0
+cloud-api,luban,4,第04题,12,0.0
+cloud-api,luban,5,第05题,12,0.0
+cloud-api,luban,6,第06题,12,0.0
+cloud-api,luban,7,第07题,18,0.0
+cloud-api,luban,8,第08题,18,0.0
+cloud-api,drawing,1,第01题,3.5,0.45
+cloud-api,drawing,2,第02题,3.5,0.98
+cloud-api,drawing,3,第03题,3.5,0.25
+cloud-api,drawing,4,第04题,3.5,0.91
+cloud-api,drawing,5,第05题,3.5,0.44
+cloud-api,drawing,6,第06题,3.5,0.34
+cloud-api,drawing,7,第07题,3.5,0.57
+cloud-api,drawing,8,第08题,3.5,0.5
+cloud-api,drawing,9,第09题,4,0.22
+cloud-api,drawing,10,第10题,4,0.25
+cloud-api,drawing,11,第11题,4,0.2
+cloud-api,drawing,12,第12题,4,0.49
+cloud-api,drawing,13,第13题,4,0.21
+cloud-api,drawing,14,第14题,4,0.25
+cloud-api,drawing,15,第15题,4,0.29
+cloud-api,drawing,16,第16题,4.4,0.14
+cloud-api,drawing,17,第17题,4.4,0.06
+cloud-api,drawing,18,第18题,4.4,0.14
+cloud-api,drawing,19,第19题,4.4,0.09
+cloud-api,drawing,20,第20题,4.4,0.09
+cloud-api,drawing,21,第21题,4.4,0.14
+cloud-api,drawing,22,第22题,4.4,0.05
+cloud-api,drawing,23,第23题,4.4,0.04
+cloud-api,drawing,24,第24题,4.4,0.07
+cloud-api,drawing,25,第25题,4.4,0.04
+cloud-api,conquest,1,总分,100,9.2

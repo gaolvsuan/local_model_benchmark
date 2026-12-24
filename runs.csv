@@ -1,0 +1,12 @@
+run,mode,model,engine,quant,total,display,positive,design_50,performance_20,math_space_30
+timed-q4,本地首轮限时,Qwen4-35B-A3B,Basalt,NVFP4,12.857571428571429,12.9,9,11.9,0.76,0.1975714286
+timed-q4s,本地首轮限时,Qwen4-35B-A3B SC117,Basalt,NVFP4,11.56118633604642,11.6,9,10.68,0.5998530027,0.2813333333
+timed-q38k,本地首轮限时,Qwen3.8-27B,KVMem,GSQ-RCO-IQ3_S,5.985,6.0,7,4.685,1.3,0.0
+timed-flash,本地首轮限时,Qwen3.8 Flash,Strata,GSQ-RCO-IQ3_S,2.4389604736663535,2.4,5,1.84,0.5989604737,0.0
+timed-q38l,本地首轮限时,Qwen3.8-27B,llama.cpp,GSQ-RCO-IQ3_S,1.8595327923224383,1.9,4,1.26,0.5995327923,0.0
+timed-flashs,本地首轮限时,Qwen3.8 Flash SC117,Strata,GSQ-RCO-IQ3_S,0.76,0.8,5,0.76,0.0,0.0
+extended-q4,本地原卷续做,Qwen4-35B-A3B,Basalt,NVFP4,15.158428571428571,15.2,9,13.81,0.72,0.6284285714
+extended-q4s,本地原卷续做,Qwen4-35B-A3B SC117,Basalt,NVFP4,11.218095238095238,11.2,8,10.68,0.0,0.5380952381
+parallel-flash,Flash 并行复测,Qwen3.8 Flash,Strata,GSQ-RCO-IQ3_S,2.0368670569092933,2.0,3,1.015,1.0218670569,0.0
+serial-flash,Flash 逐题复测,Qwen3.8 Flash,Strata,GSQ-RCO-IQ3_S,7.607333333333333,7.6,8,6.965,0.33,0.3123333333
+cloud-api,百炼云端自由用时,Qwen4-35B-A3B,百炼 · DeepSeek Harness,未披露,21.67483610082354,21.7,12,18.21,1.7924551484,1.6723809524
